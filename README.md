@@ -13,6 +13,7 @@ Status: **version 4 (model 4.0.0), paused for review.** All data in this reposit
 | `canonical-model/` | The model: Pydantic v2 classes (`canonical_model/`), the exported JSON Schema, YAML examples, the tests, and `DECISIONS.md` (every design decision with its alternatives, plus the open trade-offs T1 to T25) |
 | `reviews/round1` to `round4` | The critique and test rounds: reports from separate reviewer agents and the scripts they used |
 | `reviews/round4/e2e/` | The end-to-end test: a synthetic pharma-distribution dataset (`gen.py`), the semantic model filled in from the model's own guidance (`pharma.yaml`), 31 questions with hand-written reference SQL (`questions.py`), the test agent (`agent.py`), and results (28 of 31 right) |
+| `analytics-ontology-instance/` | A full, explicit instance of the v4 model for the pharma case (every table, column, glossary term, rule and access policy described), a graph layer an agent can walk (`ontology_graph.py`), an agent that answers only from graph facts (`graph_agent.py`), and a before/after rerun of the 31 questions (31 of 31 right and clear, up from 1 clear). The v4 classes are unchanged |
 | `notes/` | Working notes from the v3 and v4 builds: ownership contracts, decision logs, findings status, the type matrix. `v5-plan-not-started.md` is the planned next round, which has not been run |
 | `history/` | Earlier drafts (v0 and v1, YAML) |
 
@@ -44,6 +45,28 @@ To rerun the end-to-end test from the repository root:
 ```
 python reviews/round4/e2e/run.py
 ```
+
+To rebuild the full instance, check it, and rerun the before/after test:
+
+```
+python analytics-ontology-instance/build_instance.py
+python analytics-ontology-instance/validate.py analytics-ontology-instance/pharma_full.yaml
+python analytics-ontology-instance/run_compare.py
+```
+
+To walk the graph from Python, run from the repository root:
+
+```
+import sys; sys.path[:0] = ['canonical-model', 'analytics-ontology-instance']
+from canonical_model import load_document, Catalog
+from ontology_graph import OntologyGraph
+from gen_full import build
+cat = Catalog(load_document(open('analytics-ontology-instance/pharma_full.yaml').read()))
+g = OntologyGraph(cat, build())
+g.find('FY2025'); g.explain('net sales'); g.path('pd.order_lines.net_sales', 'pd.ship_to.region')
+```
+
+The whole graph is also exported as `analytics-ontology-instance/pharma_full_graph.json`.
 
 ## SQL corpus (not included)
 
