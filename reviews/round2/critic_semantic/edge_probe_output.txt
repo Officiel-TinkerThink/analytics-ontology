@@ -1,0 +1,34 @@
+1 additivity per measure (facade):
+   edge.orders.revenue_local          additive       unit=None
+   edge.orders.revenue_usd            additive       unit=USD
+   edge.orders.buyers                 non_additive   unit=None
+   edge.orders.buyers_sketch          non_additive   unit=None
+   edge.orders.avg_discount           non_additive   unit=None
+   edge.balances.ending_balance       semi_additive  unit=None
+   edge.aov                           non_additive   unit=None
+   edge.net_revenue                   non_additive   unit=None
+   edge.orders.margin_pct_avg         non_additive   unit=None
+2 MeasureInfo fields available to say WHICH dimension is non-additive: ['path', 'name', 'kind', 'label', 'description', 'synonyms', 'additivity', 'unit', 'inputs', 'certified']
+3 fan-out: does the facade expose a join planner / fan-out check? ['path_of']
+4 NonAdditiveSpec on a non-time dimension (currency_code):
+   accepted by the class, but the link target is {'x-link': {'kind': 'association', 'target': 'TimeDimension'}}
+5 Duration in a custom grain (1 fiscal_year):
+   rejected: Input should be 'microsecond', 'millisecond', 'second', 'minute', 'hour', 'day',
+6 grain typo 'retail_wek' in a view filter caught? no
+7 decomposition of AVG and STDDEV: {'avg': ['sum', 'count'], 'stddev': ['sum', 'count'], 'variance': []}
+8 approx_count_distinct linked to a mergeable sketch? None ()
+9 duplicate-insensitive flag on aggregates (min/max/count distinct survive fan-out)? []
+10 SCD2 relationship: which key pair is the range key?
+   match is per relationship: range over 2 key pairs; KeyPair fields: ['id', 'from_key', 'to_key']
+11 role-playing in the view: two members, same target, no path:
+    [('ship_country', 'edge.addresses.country'), ('bill_country', 'edge.addresses.country')] ExposedMember fields: ['id', 'target', 'alias', 'label', 'description', 'presentation']
+12 many-to-many bridge: keys only describe one hop: [('edge.accounts.account', 'edge.account_holders.account')]
+13 measure-as-dimension filter context field? ['ai_context']
+14 pre-aggregation matching on daily_rollup (prototype planner over model facts):
+   edge.orders.revenue_usd      by ['edge.orders.status'] @month: yes (re-aggregate with sum)
+   edge.orders.buyers           by [] @month: non_additive: only exact grain -> False
+   edge.orders.buyers           by ['edge.orders.status'] @day: non_additive: only exact grain -> True
+   edge.orders.avg_discount     by [] @month: non_additive: only exact grain -> False
+   edge.orders.buyers_sketch    by [] @month: non_additive: only exact grain -> False
+   edge.aov                     by [] @month: facade says non_additive; inputs in rollup=True
+   ending_balance @month from balance_rollup: semi_additive: only exact grain -> False | rollup holds the 'within' entity account? False

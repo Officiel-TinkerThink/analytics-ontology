@@ -1,0 +1,710 @@
+model_version: 3.0.0
+projects:
+- kind: semantic_project
+  extensions:
+  - vendor: lookml
+    content:
+      connection: warehouse
+      datagroups:
+      - max_cache_age: 24 hours
+        name: nightly
+        sql_trigger: SELECT CURRENT_DATE
+      persist_with: nightly
+  name: ecommerce
+  models:
+  - kind: semantic_model
+    name: orders
+    source:
+      kind: path_source
+      path:
+      - mart
+      - orders
+    fields:
+    - kind: entity
+      name: id
+      expression:
+        kind: column_ref
+        column: id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: entity
+      name: customer_id
+      expression:
+        kind: column_ref
+        column: customer_id
+        outer_join_marker: false
+      presentation:
+        kind: presentation
+        extensions:
+        - vendor: cam_v2
+          content:
+            hidden: true
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: entity
+      name: ship_to_id
+      expression:
+        kind: column_ref
+        column: ship_to_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: entity
+      name: bill_to_id
+      expression:
+        kind: column_ref
+        column: bill_to_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: dimension
+      name: is_test
+      expression:
+        kind: column_ref
+        column: is_test
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: boolean
+    - kind: fact
+      name: amount
+      expression:
+        kind: column_ref
+        column: amount
+        outer_join_marker: false
+      presentation:
+        kind: presentation
+        format: usd
+      visibility: normal
+    - kind: dimension
+      extensions:
+      - vendor: lookml
+        content:
+          style: integer
+          tiers:
+          - 0
+          - 10
+          - 50
+          - 100
+      name: amount_tier
+      source_text:
+      - kind: expression_text
+        text: ${amount}
+        language: liquid_sql
+      visibility: normal
+      dimension_type: tier
+    - kind: dimension
+      name: status
+      expression:
+        kind: column_ref
+        column: status
+        outer_join_marker: false
+      presentation:
+        kind: presentation
+        folder: Status
+      visibility: normal
+      value_domain:
+        kind: enum_domain
+        values:
+        - kind: domain_value
+          value: p
+          label: Paid
+        is_complete: false
+      dimension_type: categorical
+    - kind: dimension
+      name: currency
+      expression:
+        kind: column_ref
+        column: currency_code
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: time_dimension
+      extensions:
+      - vendor: lookml
+        content:
+          convert_tz: true
+          timeframes:
+          - raw
+          - date
+          - week
+          - month
+          - fiscal_quarter
+      name: created
+      expression:
+        kind: column_ref
+        column: created_at
+        outer_join_marker: false
+      visibility: normal
+      min_grain: microsecond
+      timezone: UTC
+      calendar: ecommerce.fiscal
+    - kind: dimension
+      extensions:
+      - vendor: lookml
+        content:
+          intervals:
+          - day
+          - hour
+          type: duration
+      name: to_ship
+      source_text:
+      - kind: expression_text
+        text: DATEDIFF(day, ${created_raw}, ${TABLE}.shipped_at)
+        language: liquid_sql
+      visibility: normal
+      dimension_type: numeric
+    measures:
+    - kind: base_measure
+      name: count
+      presentation:
+        kind: presentation
+        drill_members:
+        - id
+        - status
+      visibility: normal
+      function: count
+      distinct: false
+      join_to_timespine: false
+    - kind: base_measure
+      name: total_revenue
+      presentation:
+        kind: presentation
+        format: usd
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: amount
+      distinct: false
+      agg_time_dimension: created
+      join_to_timespine: false
+    - kind: base_measure
+      name: paid_revenue
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: amount
+      distinct: false
+      filters:
+      - kind: filter
+        predicate:
+          kind: comparison
+          op: eq
+          left:
+            kind: semantic_ref
+            target: status
+          right:
+            kind: literal
+            value: p
+      join_to_timespine: false
+    - kind: base_measure
+      name: buyers
+      visibility: normal
+      function: count
+      value:
+        kind: semantic_ref
+        target: customer_id
+      distinct: true
+      join_to_timespine: false
+    - kind: base_measure
+      name: revenue_dedup
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: amount
+      distinct: false
+      dedupe_by:
+      - id
+      join_to_timespine: false
+    - kind: base_measure
+      name: median_amount
+      visibility: normal
+      function: median
+      value:
+        kind: semantic_ref
+        target: amount
+      distinct: false
+      join_to_timespine: false
+    - kind: base_measure
+      name: p90_amount
+      visibility: normal
+      function: percentile_cont
+      params:
+      - kind: literal
+        value: '0.9'
+        numeric: exact
+      distinct: false
+      order_by:
+      - kind: sort_key
+        value:
+          kind: semantic_ref
+          target: amount
+      join_to_timespine: false
+    - kind: base_measure
+      name: status_list
+      visibility: normal
+      function: string_agg
+      value:
+        kind: semantic_ref
+        target: status
+      distinct: true
+      join_to_timespine: false
+    - kind: derived_measure
+      name: aov
+      visibility: normal
+      calculation:
+        kind: ratio
+        numerator:
+          kind: measure_input
+          measure: total_revenue
+          alias: r
+        denominator:
+          kind: measure_input
+          measure: count
+          alias: n
+        on_zero: 'null'
+    - kind: derived_measure
+      name: revenue_share
+      visibility: normal
+      calculation:
+        kind: window_calculation
+        input:
+          kind: measure_input
+          measure: total_revenue
+          alias: r
+        function: percent_of_total
+        partition_mode: listed
+    - kind: derived_measure
+      name: revenue_running
+      visibility: normal
+      calculation:
+        kind: window_calculation
+        input:
+          kind: measure_input
+          measure: total_revenue
+          alias: r
+        function: sum
+        partition_mode: listed
+        frame:
+          kind: window_frame
+          unit: rows
+          start:
+            kind: frame_bound
+            bound: unbounded_preceding
+          end:
+            kind: frame_bound
+            bound: current_row
+    - kind: derived_measure
+      name: revenue_vs_prev
+      visibility: normal
+      calculation:
+        kind: window_calculation
+        input:
+          kind: measure_input
+          measure: total_revenue
+          alias: r
+        function: percent_of_previous
+        partition_mode: listed
+    - kind: derived_measure
+      extensions:
+      - vendor: cam_v2
+        content:
+          agg_time_dimension: created
+      name: revenue_last_year
+      visibility: normal
+      calculation:
+        kind: period_comparison
+        input:
+          kind: measure_input
+          measure: total_revenue
+          alias: r
+        offset:
+          kind: grain_duration
+          quantity: 1
+          grain: year
+        comparison: value
+        on_zero: 'null'
+        ratio_input: components
+    - kind: derived_measure
+      name: last_order
+      visibility: normal
+      calculation:
+        kind: formula
+        expression:
+          kind: aggregate_call
+          name: max
+          args:
+          - kind: semantic_ref
+            target: created
+          distinct: false
+        inline_aggregate_scope: per_model
+    visibility: normal
+  - kind: semantic_model
+    extensions:
+    - vendor: lookml
+      content:
+        extends:
+        - base_address
+    name: addresses
+    source:
+      kind: path_source
+      path:
+      - mart
+      - addresses
+    fields:
+    - kind: entity
+      name: id
+      expression:
+        kind: column_ref
+        column: id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: dimension
+      name: country
+      expression:
+        kind: column_ref
+        column: country
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    visibility: normal
+  - kind: semantic_model
+    name: customers
+    source:
+      kind: sql_source
+      sql:
+        kind: expression_text
+        text: 'explore_source: orders {column: id {field: customers.id} column: ltv
+          {field: orders.total_revenue}}'
+        language: liquid_sql
+    fields:
+    - kind: entity
+      name: id
+      expression:
+        kind: column_ref
+        column: id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: dimension
+      name: region
+      expression:
+        kind: column_ref
+        column: region
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: fact
+      name: ltv
+      expression:
+        kind: column_ref
+        column: ltv
+        outer_join_marker: false
+      visibility: normal
+    - kind: dimension
+      name: ltv_bucket
+      expression:
+        kind: case
+        branches:
+        - kind: case_branch
+          when:
+            kind: comparison
+            op: lt
+            left:
+              kind: semantic_ref
+              target: ltv
+            right:
+              kind: literal
+              value: 100
+          then:
+            kind: literal
+            value: 0 to 99
+        - kind: case_branch
+          when:
+            kind: comparison
+            op: lt
+            left:
+              kind: semantic_ref
+              target: ltv
+            right:
+              kind: literal
+              value: 1000
+          then:
+            kind: literal
+            value: 100 to 999
+        else:
+          kind: literal
+          value: 1000 or above
+      visibility: normal
+      dimension_type: tier
+    visibility: normal
+  - kind: semantic_model
+    name: line_items
+    source:
+      kind: path_source
+      path:
+      - mart
+      - line_items
+    fields:
+    - kind: entity
+      name: order_id
+      expression:
+        kind: column_ref
+        column: order_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    visibility: normal
+  relationships:
+  - kind: semantic_relationship
+    name: customers
+    from_model: orders
+    to_model: customers
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: ecommerce.orders.customer_id
+      to_key:
+        kind: semantic_ref
+        target: ecommerce.customers.id
+      match: equality
+      null_safe: false
+    join_type: left
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    name: ship_to
+    from_model: orders
+    to_model: addresses
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: ecommerce.orders.ship_to_id
+      to_key:
+        kind: semantic_ref
+        target: ecommerce.addresses.id
+      match: equality
+      null_safe: false
+    join_type: left
+    role: ship_to
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    name: bill_to
+    from_model: orders
+    to_model: addresses
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: ecommerce.orders.bill_to_id
+      to_key:
+        kind: semantic_ref
+        target: ecommerce.addresses.id
+      match: equality
+      null_safe: false
+    join_type: left
+    role: bill_to
+    is_default: false
+    visibility: normal
+  - kind: semantic_relationship
+    name: line_items
+    from_model: orders
+    to_model: line_items
+    cardinality: one_to_many
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: ecommerce.orders.id
+      to_key:
+        kind: semantic_ref
+        target: ecommerce.line_items.order_id
+      match: equality
+      null_safe: false
+    join_type: left
+    is_default: true
+    visibility: normal
+  views:
+  - kind: semantic_view
+    name: orders_explore
+    label: Orders
+    base_model: orders
+    members:
+    - kind: exposed_member
+      member:
+        kind: member_path
+        target: ecommerce.addresses.country
+      alias: ship_to_country
+      label: Ship to Country
+    - kind: exposed_member
+      member:
+        kind: member_path
+        target: ecommerce.addresses.country
+      alias: bill_to_country
+    include_all_from:
+    - orders
+    - customers
+    filters:
+    - kind: view_filter
+      filter:
+        kind: filter
+        predicate:
+          kind: comparison
+          op: eq
+          left:
+            kind: semantic_ref
+            target: is_test
+          right:
+            kind: literal
+            value: false
+        stage: row
+      mode: always
+    - kind: view_filter
+      filter:
+        kind: filter
+        predicate:
+          kind: comparison
+          op: gt
+          left:
+            kind: semantic_ref
+            target: count
+          right:
+            kind: literal
+            value: 0
+        stage: group
+      mode: always
+    - kind: view_filter
+      filter:
+        kind: filter
+        predicate:
+          kind: opaque
+          text: 'orders.created_date: last 7 days'
+          reason: Looker filter expression
+      mode: required
+    - kind: view_filter
+      filter:
+        kind: filter
+        predicate:
+          kind: opaque
+          text: 'orders.created_date: 1 year'
+          reason: Looker filter expression
+      mode: default
+      unless:
+      - ecommerce.orders.id
+    join_paths:
+    - via_ship_to
+    - via_bill_to
+    access_policies:
+    - orders_access_filter
+    visibility: normal
+  join_paths:
+  - kind: join_path
+    name: via_ship_to
+    steps:
+    - ship_to
+  - kind: join_path
+    name: via_bill_to
+    steps:
+    - bill_to
+  parameters:
+  - kind: semantic_parameter
+    name: target_currency
+    data_type:
+      kind: string_type
+      fixed: false
+      length_unit: characters
+    default:
+      kind: literal
+      value: USD
+    allowed_values:
+    - kind: domain_value
+      value: USD
+    - kind: domain_value
+      value: EUR
+    multiple: false
+  - kind: semantic_parameter
+    extensions:
+    - vendor: lookml
+      content:
+        kind: templated_filter
+    name: date_filter
+    data_type:
+      kind: simple_type
+      name: date
+    multiple: false
+  calendars:
+  - kind: calendar
+    name: fiscal
+    calendar_kind: fiscal
+    fiscal_year_start_month: 2
+    week_start: monday
+  pre_aggregations:
+  - kind: pre_aggregation_spec
+    name: monthly_revenue
+    strategy: rollup
+    measures:
+    - ecommerce.orders.total_revenue
+    - ecommerce.orders.count
+    dimensions:
+    - kind: member_path
+      target: ecommerce.customers.region
+    time_dimension: ecommerce.orders.created
+    grain: month
+    refresh:
+      kind: refresh_policy
+      strategy: on_upstream_change
+      check_sql: SELECT CURRENT_DATE
+user_attributes:
+- kind: user_attribute
+  name: sales_region
+  data_type:
+    kind: string_type
+    fixed: false
+    length_unit: characters
+  multiple: false
+  source: identity_provider
+- kind: user_attribute
+  name: department
+  data_type:
+    kind: string_type
+    fixed: false
+    length_unit: characters
+  multiple: false
+  source: identity_provider
+access_policies:
+- kind: access_policy
+  name: orders_access_filter
+  rule:
+    kind: row_filter_rule
+    predicate:
+      kind: comparison
+      op: eq
+      left:
+        kind: semantic_ref
+        target: ecommerce.customers.region
+      right:
+        kind: parameter
+        style: session_variable
+        name: sales_region
+    binds:
+    - sales_region
+  applies_to:
+  - ecommerce.orders_explore
+  enabled: true

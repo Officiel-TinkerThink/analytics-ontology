@@ -1,0 +1,48 @@
+==================== cube.cam.yaml
+  loaded: shim (10 validation errors for CanonicalDocument)
+  REF03 error sales_rep_mask: ColumnMaskRule.targets: 'cube.orders' resolves to a SemanticModel, which does not play Maskable
+  KN01 warning None: sales_rep_mask: cube.orders: does not resolve
+==================== edge.cam.yaml
+  loaded: shim (3 validation errors for CanonicalDocument)
+  note: projects.models.fields.data_type: timestamp_tz -> timestamp(instant); review offset semantics
+  REF01 error edge.orders_view: Grain.custom: 'retail_wek': 0 matches for role CustomGrain from scope 'edge.orders_view'
+  SEM04 error edge.orders_view: edge.addresses.country is not reachable from edge.orders
+  SEM04 error edge.orders_view: edge.addresses.country is not reachable from edge.orders
+==================== hex.cam.yaml
+  loaded: plain
+  note: projects.models.fields.data_type: timestamp_tz -> timestamp(instant); review offset semantics
+  SEM04 error hex.sales_view: hex.customers.region is not reachable from hex.orders
+  SEM04 error hex.sales_view: hex.customers.segment is not reachable from hex.orders
+  SEM04 error hex.sales_view: hex.customers.region is not reachable from hex.orders
+==================== lookml.cam.yaml
+  loaded: shim (5 validation errors for CanonicalDocument)
+  REF01 error ecommerce.orders_explore: SemanticRef.target: 'is_test': 0 matches for role SemanticMember from scope 'ecommerce.orders_explore'
+  REF01 error ecommerce.orders_explore: SemanticRef.target: 'count': 0 matches for role SemanticMember from scope 'ecommerce.orders_explore'
+  SEM04 error ecommerce.orders_explore: ecommerce.addresses.country is not reachable from ecommerce.orders
+  SEM04 error ecommerce.orders_explore: ecommerce.addresses.country is not reachable from ecommerce.orders
+==================== metricflow.cam.yaml
+  loaded: shim (1 validation error for CanonicalDocument)
+  REF01 error jaffle.aov: MeasureInput.measure: 'revenue': 0 matches for role Measure from scope 'jaffle.aov'
+  REF03 error jaffle.aov: MeasureInput.measure: 'orders' resolves to a SemanticModel, which does not play Measure
+  REF01 error jaffle.aov: SemanticRef.target: 'order_status': 0 matches for role SemanticMember from scope 'jaffle.aov'
+  REF01 error jaffle.revenue_t30d: MeasureInput.measure: 'revenue': 0 matches for role Measure from scope 'jaffle.revenue_t30d'
+  REF01 error jaffle.revenue_qtd: MeasureInput.measure: 'revenue': 0 matches for role Measure from scope 'jaffle.revenue_qtd'
+  REF01 error jaffle.revenue_wow: MeasureInput.measure: 'revenue': 0 matches for role Measure from scope 'jaffle.revenue_wow'
+  REF01 error jaffle.revenue_wow: MeasureInput.measure: 'revenue': 0 matches for role Measure from scope 'jaffle.revenue_wow'
+  REF01 error jaffle.revenue_fqtd_start: MeasureInput.measure: 'revenue': 0 matches for role Measure from scope 'jaffle.revenue_fqtd_start'
+  REF03 error jaffle.signup_to_paid: MeasureInput.measure: 'signups' resolves to a SemanticModel, which does not play Measure
+  REF01 error jaffle.signup_to_paid: MeasureInput.measure: 'paid_signups': 0 matches for role Measure from scope 'jaffle.signup_to_paid'
+  REF01 error jaffle.revenue_by_region: SemanticRef.target: 'revenue': 0 matches for role SemanticMember from scope 'jaffle.revenue_by_region'
+  REF01 error jaffle.revenue_by_region: SemanticRef.target: 'ordered_at': 0 matches for role SemanticMember from scope 'jaffle.revenue_by_region'
+  REF01 error jaffle.revenue_by_region: SemanticRef.target: 'ordered_at': 0 matches for role SemanticMember from scope 'jaffle.revenue_by_region'
+  REF01 error jaffle.revenue_by_region: SemanticRef.target: 'revenue': 0 matches for role SemanticMember from scope 'jaffle.revenue_by_region'
+==================== osi.cam.yaml
+  loaded: plain
+  REF01 error ecommerce_analytics.orders.order_id: Presentation.default_aggregation: 'none': 0 matches for role AggregateFunction from scope 'ecommerce_analytics.orders.order_id'
+  REF01 error ecommerce_analytics.orders.order_date: Grain.custom: 'auto': 0 matches for role CustomGrain from scope 'ecommerce_analytics.orders.order_date'
+==================== palantir.cam.yaml
+  loaded: shim (3 validation errors for CanonicalDocument)
+  note: employee: v2 certified without an owner -> in_review (no approver to record)
+==================== snowflake.cam.yaml
+  loaded: shim (2 validation errors for CanonicalDocument)
+  REF01 error q1: Actor.principal: 'Ana': 0 matches for role Principal from scope 'q1'

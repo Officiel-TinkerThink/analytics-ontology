@@ -1,0 +1,1328 @@
+# Canonical Analytics Metamodel (CAM) v1.0
+# A class model of databases, SQL queries and analytics, in the style of Palantir's Ontology.
+# Cardinality: "1" required single value, "0..1" optional, "0..n" optional list, "1..n" required list.
+meta:
+  name: Canonical Analytics Metamodel
+  version: "1.0"
+  status: draft
+  as_of: "2026-12-11"
+  modules: [core, physical, logical, values, query, semantic, governance, interaction]
+
+value_types:
+  DataTypeFamily: [integer, decimal, float, string, boolean, date, time, timestamp, timestamp_tz, interval, binary, json, array, struct, map, geography, uuid, null, unknown]
+  RelationRole: [fact_transaction, fact_periodic_snapshot, fact_accumulating_snapshot, factless_fact, dimension, bridge, junk_dimension, aggregate, time_spine, staging, raw, reference, other]
+  FieldRole: [identifier, foreign_key, dimension_attribute, time_attribute, measure_input, degenerate_dimension, scd_validity, audit, technical, unknown]
+  KeyType: [primary, unique, foreign, natural, surrogate, composite_part]
+  Enforcement: [enforced, declared, tested, inferred]
+  ScdType: [type_0, type_1, type_2, type_3, type_4, type_6, none]
+  Cardinality: [one_to_one, one_to_many, many_to_one, many_to_many]
+  JoinType: [inner, left, right, full, cross, semi, anti]
+  JoinSyntax: [join_on, join_using, natural, comma, cross_join, lateral, semantic]
+  JoinKeyOrigin: [on_clause, using_clause, natural, where_clause_implicit, semantic_entity, foreign_key_constraint]
+  QueryBlockRole: [root, cte_body, derived_table, lateral, scalar_subquery, in_subquery, exists_subquery, any_all_subquery, set_operand, view_body, preaggregation_body]
+  SetOperator: [union, union_all, intersect, intersect_all, except, except_all]
+  FilterStage: [join, row, group, window, result]
+  ComparisonOperator: [eq, neq, lt, lte, gt, gte, between, not_between, in, not_in, like, not_like, ilike, regex_match, is_null, is_not_null, is_distinct_from, exists, not_exists, any, all, overlaps, adjacent]
+  LogicalOperator: [and, or, not, xor]
+  ExpressionKind: [column_reference, literal, parameter, star, operator, function_call, aggregate_call, window_call, conditional, cast, interval, subquery, tuple, path_access, lambda, condition, condition_group]
+  FunctionCategory: [scalar, aggregate, window, table, ordered_set, lambda_higher_order]
+  AggregationFunction: [sum, count, count_distinct, approx_count_distinct, avg, min, max, median, percentile, stddev, variance, first, last, any_value, array_agg, string_agg, bool_and, bool_or, sum_boolean]
+  GroupingMode: [none, simple, rollup, cube, grouping_sets, all]
+  SortDirection: [asc, desc]
+  NullsOrder: [first, last, default]
+  FrameUnit: [rows, range, groups]
+  Additivity: [additive, semi_additive, non_additive]
+  MetricKind: [base, ratio, derived, cumulative, conversion, period_offset, window, snapshot]
+  DimensionType: [categorical, time, boolean, numeric_attribute, tier, geographic, entity_key]
+  EntityKeyType: [primary, unique, foreign, natural]
+  TimeGrainName: [second, minute, hour, day, week, month, quarter, year, fiscal_week, fiscal_month, fiscal_quarter, fiscal_year, custom]
+  PreAggregationType: [rollup, original_sql, rollup_join, rollup_lambda, materialized_view, aggregate_table]
+  RefreshStrategy: [schedule, on_upstream_change, incremental, sql_change_check, manual]
+  ValueDomainKind: [enumerated, range, pattern, reference, free_text]
+  CertificationStatus: [draft, in_review, certified, deprecated]
+  Sensitivity: [public, internal, confidential, pii, phi, restricted]
+  PolicyKind: [row_filter, column_mask, object_grant]
+  CheckType: [unique, not_null, accepted_values, relationship, range, freshness, row_count, custom_sql]
+  LineageTransform: [identity, rename, cast, expression, aggregation, filter, join_key, window, union, unknown]
+  ClassificationStatus: [classified, ambiguous, new_pattern]
+  Visibility: [public, internal, private]
+  LinkKind: [composition, aggregation, association]
+
+interfaces:
+  Identified:
+    description: Has a stable identity.
+    properties:
+      id: {type: string, card: "1", description: Unique, immutable id (primary key in Palantir terms).}
+      qualified_name: {type: string, card: "0..1", description: Dotted path for physical objects, e.g. db.schema.table.column.}
+  Describable:
+    description: Can be found and understood by people and agents.
+    properties:
+      name: {type: string, card: "1"}
+      display_name: {type: string, card: "0..1"}
+      description: {type: text, card: "0..1"}
+      synonyms: {type: string, card: "0..n", description: Other words people use, any language.}
+      abbreviations: {type: string, card: "0..n"}
+  Governed:
+    description: Has an owner, a trust level and a sensitivity.
+    properties:
+      owner: {type: ref(Principal), card: "0..1"}
+      certification_status: {type: CertificationStatus, card: "1", default: draft}
+      sensitivity: {type: Sensitivity, card: "0..1"}
+      tags: {type: string, card: "0..n"}
+  Versioned:
+    properties:
+      version: {type: string, card: "0..1"}
+      valid_from: {type: timestamp, card: "0..1"}
+      valid_to: {type: timestamp, card: "0..1"}
+  Typed:
+    description: Produces values of one data type.
+    properties:
+      data_type: {type: ref(DataType), card: "1"}
+      nullable: {type: boolean, card: "0..1"}
+  RowProducer:
+    description: Can appear in FROM. Implemented by every Relation and by QueryExpression.
+    properties:
+      output_grain: {type: text, card: "0..1", description: Sentence saying what one output row is.}
+  Filterable:
+    description: Owns filters at one or more stages.
+  Classifiable:
+    description: Can be classified from a raw artifact (see classification guide).
+    properties:
+      classification_status: {type: ClassificationStatus, card: "1", default: classified}
+      source_text: {type: text, card: "0..1", description: Raw SQL or YAML this instance was parsed from.}
+
+classes:
+  # ---------------- core ----------------
+  OntologyObject:
+    module: core
+    abstract: true
+    implements: [Identified, Describable, Classifiable]
+    description: Root of every class. Holds identity and naming.
+  DataType:
+    module: core
+    generic: {T: "element type, for array, map and struct"}
+    implements: [Identified]
+    description: A value type. Generic over its element type, e.g. array<decimal(18,2)>.
+    properties:
+      family: {type: DataTypeFamily, card: "1"}
+      native_name: {type: string, card: "0..1", description: Engine spelling, e.g. NUMERIC(18,2).}
+      precision: {type: integer, card: "0..1"}
+      scale: {type: integer, card: "0..1"}
+      length: {type: integer, card: "0..1"}
+      timezone: {type: string, card: "0..1"}
+      element_type: {type: ref(DataType), card: "0..1", description: For array and map values.}
+      fields: {type: ref(DataType), card: "0..n", description: For struct members.}
+
+  # ---------------- physical ----------------
+  DataSource:
+    module: physical
+    extends: OntologyObject
+    implements: [Governed]
+    description: A connection to one engine or warehouse.
+    properties:
+      engine: {type: string, card: "1", description: postgres, bigquery, snowflake, sqlserver, duckdb ...}
+      dialect: {type: string, card: "1"}
+      connection_ref: {type: string, card: "0..1", description: Name of a secret, never the secret.}
+  Database:
+    module: physical
+    extends: OntologyObject
+    description: A database (catalog, project) inside a source.
+  Schema:
+    module: physical
+    extends: OntologyObject
+    description: A named group of relations (dataset, namespace).
+    properties:
+      layer: {type: string, card: "0..1", description: raw, staging, intermediate, marts, semantic.}
+  Relation:
+    module: physical
+    abstract: true
+    extends: OntologyObject
+    implements: [RowProducer, Governed]
+    description: Anything that yields rows and has fields. Stored, query-defined or generated.
+    properties:
+      grain: {type: text, card: "0..1", description: What one row represents.}
+      row_count_estimate: {type: integer, card: "0..1"}
+  StoredRelation:
+    module: physical
+    abstract: true
+    extends: Relation
+    implements: [Versioned]
+    description: A relation kept by the engine, not computed inside the query.
+    properties:
+      relation_role: {type: RelationRole, card: "0..1"}
+      scd_type: {type: ScdType, card: "0..1"}
+  Table:
+    module: physical
+    extends: StoredRelation
+    description: Rows stored by the engine.
+  View:
+    module: physical
+    extends: StoredRelation
+    description: A stored query that behaves like a table.
+    properties:
+      definition_sql: {type: text, card: "1"}
+  MaterializedView:
+    module: physical
+    extends: StoredRelation
+    description: A stored query whose result is also stored and refreshed.
+    properties:
+      definition_sql: {type: text, card: "1"}
+      refresh_strategy: {type: RefreshStrategy, card: "0..1"}
+      last_refreshed_at: {type: timestamp, card: "0..1"}
+  ExternalTable:
+    module: physical
+    extends: StoredRelation
+    description: A table over files the engine does not own.
+    properties:
+      location: {type: string, card: "1"}
+      file_format: {type: string, card: "0..1"}
+  Field:
+    module: physical
+    abstract: true
+    extends: OntologyObject
+    implements: [Typed, Governed]
+    description: A named column of any Relation. Canonical name for column, field, attribute.
+    synonyms: [column, attribute, field]
+    properties:
+      ordinal_position: {type: integer, card: "0..1"}
+      field_role: {type: FieldRole, card: "0..1"}
+      unit: {type: string, card: "0..1", description: e.g. IDR, units, kg, percent.}
+  Column:
+    module: physical
+    extends: Field
+    description: A field stored in a StoredRelation.
+    properties:
+      default_value: {type: string, card: "0..1"}
+      is_generated: {type: boolean, card: "0..1"}
+      generation_expression: {type: text, card: "0..1"}
+  OutputColumn:
+    module: query
+    extends: Field
+    description: A field produced by a query-defined relation (CTE, derived table, view body, query result).
+    properties:
+      is_aggregated: {type: boolean, card: "1"}
+  KeyConstraint:
+    module: physical
+    extends: OntologyObject
+    description: Primary, unique, natural or foreign key over an ordered list of fields.
+    properties:
+      key_type: {type: KeyType, card: "1"}
+      enforcement: {type: Enforcement, card: "1"}
+      on_delete: {type: string, card: "0..1"}
+  CheckConstraint:
+    module: physical
+    extends: OntologyObject
+    description: A rule every row must pass, such as quantity > 0.
+    properties:
+      expression_sql: {type: text, card: "1"}
+      enforcement: {type: Enforcement, card: "1"}
+  Index:
+    module: physical
+    extends: OntologyObject
+    description: A lookup structure over fields that speeds up reads.
+    properties:
+      index_type: {type: string, card: "0..1"}
+      is_unique: {type: boolean, card: "0..1"}
+  PartitionScheme:
+    module: physical
+    extends: OntologyObject
+    description: How a table is split into parts, usually by date.
+    properties:
+      method: {type: string, card: "1", description: range, list, hash, time.}
+      granularity: {type: TimeGrainName, card: "0..1"}
+
+  # ---------------- logical ----------------
+  BusinessEntity:
+    module: logical
+    extends: OntologyObject
+    implements: [Governed]
+    description: A real-world thing the business names and counts (customer, product, order).
+    properties:
+      identifier_description: {type: text, card: "0..1"}
+  EntityRelationship:
+    module: logical
+    extends: OntologyObject
+    description: A named relationship between two business entities, with a role name for role-playing.
+    properties:
+      cardinality: {type: Cardinality, card: "1"}
+      optional_on_source: {type: boolean, card: "0..1"}
+      role_name: {type: string, card: "0..1", description: e.g. ship_to versus bill_to.}
+
+  # ---------------- values ----------------
+  ValueDomain:
+    module: values
+    extends: OntologyObject
+    description: The set of values a field may hold. Lets an agent ground a word in a question to a literal.
+    properties:
+      kind: {type: ValueDomainKind, card: "1"}
+      is_closed: {type: boolean, card: "1"}
+      min_value: {type: string, card: "0..1"}
+      max_value: {type: string, card: "0..1"}
+      pattern: {type: string, card: "0..1"}
+      case_sensitive: {type: boolean, card: "0..1"}
+  DomainValue:
+    module: values
+    extends: OntologyObject
+    description: One allowed code and its meaning, e.g. 'D' means Delivered.
+    properties:
+      value: {type: string, card: "1"}
+      label: {type: string, card: "0..1"}
+      is_active: {type: boolean, card: "0..1"}
+      sort_order: {type: integer, card: "0..1"}
+  FieldProfile:
+    module: values
+    extends: OntologyObject
+    description: Statistics of a field at one point in time.
+    properties:
+      profiled_at: {type: timestamp, card: "1"}
+      row_count: {type: integer, card: "0..1"}
+      null_count: {type: integer, card: "0..1"}
+      distinct_count: {type: integer, card: "0..1"}
+      min_value: {type: string, card: "0..1"}
+      max_value: {type: string, card: "0..1"}
+      mean: {type: decimal, card: "0..1"}
+      is_unique_observed: {type: boolean, card: "0..1"}
+  SampleValue:
+    module: values
+    extends: OntologyObject
+    description: A value seen in the data, with how often it occurs.
+    properties:
+      value: {type: string, card: "1"}
+      frequency: {type: integer, card: "0..1"}
+      share: {type: decimal, card: "0..1"}
+      is_masked: {type: boolean, card: "1", default: false}
+
+  # ---------------- query ----------------
+  Query:
+    module: query
+    extends: OntologyObject
+    description: One SQL statement as written, with its dialect. The root of a decomposition.
+    properties:
+      sql_text: {type: text, card: "1"}
+      dialect: {type: string, card: "1"}
+      statement_type: {type: string, card: "1", description: select, create_table_as, insert_select, create_view.}
+      fingerprint: {type: string, card: "0..1", description: Hash of the normalized SQL.}
+      purpose: {type: text, card: "0..1"}
+  QueryExpression:
+    module: query
+    abstract: true
+    extends: OntologyObject
+    implements: [RowProducer]
+    description: Anything that computes a result set inside SQL. Either a QueryBlock or a SetOperation. Recursive.
+    properties:
+      role: {type: QueryBlockRole, card: "1"}
+      nesting_depth: {type: integer, card: "1"}
+      is_correlated: {type: boolean, card: "1", default: false}
+  QueryBlock:
+    module: query
+    extends: QueryExpression
+    implements: [Filterable]
+    description: One SELECT ... FROM ... unit. FROM is optional (SELECT 1, SELECT (subquery) / (subquery)).
+    properties:
+      is_distinct: {type: boolean, card: "1", default: false}
+      distinct_on: {type: ref(Expression), card: "0..n"}
+      is_aggregating: {type: boolean, card: "1", description: True when it has GROUP BY or any aggregate.}
+      grouping_mode: {type: GroupingMode, card: "1"}
+  SetOperation:
+    module: query
+    extends: QueryExpression
+    description: Combines two or more query expressions. Operands may themselves be set operations.
+    properties:
+      operator: {type: SetOperator, card: "1"}
+      by_name: {type: boolean, card: "0..1"}
+  CommonTableExpression:
+    module: query
+    extends: Relation
+    description: A named query in WITH. A Relation whose rows come from its body.
+    synonyms: [CTE, WITH clause]
+    properties:
+      is_recursive: {type: boolean, card: "1", default: false}
+      materialization_hint: {type: string, card: "0..1"}
+      column_aliases: {type: string, card: "0..n"}
+  DerivedTable:
+    module: query
+    extends: Relation
+    description: A subquery used in FROM or JOIN (inline view).
+    synonyms: [inline view, subquery in FROM]
+  LateralSubquery:
+    module: query
+    extends: Relation
+    description: A subquery evaluated once per outer row (LATERAL, CROSS APPLY).
+  ValuesRelation:
+    module: query
+    extends: Relation
+    description: Literal rows, VALUES (1,'a'), (2,'b').
+  UnnestRelation:
+    module: query
+    extends: Relation
+    description: Rows generated from an array or map (UNNEST, EXPLODE, FLATTEN).
+    properties:
+      with_ordinality: {type: boolean, card: "0..1"}
+  TableFunctionCall:
+    module: query
+    extends: Relation
+    description: A function that returns rows, e.g. generate_series, read_csv.
+  RelationReference:
+    module: query
+    extends: OntologyObject
+    description: One use of a Relation inside a QueryBlock, with its alias. The same Relation used twice (self join) gives two references.
+    synonyms: [table alias, range variable]
+    properties:
+      alias: {type: string, card: "0..1"}
+      position: {type: integer, card: "1"}
+      role_name: {type: string, card: "0..1", description: Business role when one table plays several roles.}
+      sample_clause: {type: string, card: "0..1", description: TABLESAMPLE text.}
+      time_travel: {type: string, card: "0..1", description: AS OF / FOR SYSTEM_TIME text.}
+      pivot: {type: text, card: "0..1", description: PIVOT or UNPIVOT spec applied to this reference.}
+      hints: {type: string, card: "0..n"}
+  Join:
+    module: query
+    extends: OntologyObject
+    description: Combines the rows built so far with one more RelationReference.
+    properties:
+      join_type: {type: JoinType, card: "1"}
+      syntax: {type: JoinSyntax, card: "1"}
+      position: {type: integer, card: "1"}
+      expected_cardinality: {type: Cardinality, card: "0..1"}
+      fan_out_risk: {type: boolean, card: "0..1"}
+  JoinKeyPair:
+    module: query
+    extends: OntologyObject
+    description: One pair of matching keys. Found in ON, USING, NATURAL, or implicitly in WHERE.
+    synonyms: [join key, join column pair]
+    properties:
+      operator: {type: ComparisonOperator, card: "1", default: eq}
+      origin: {type: JoinKeyOrigin, card: "1"}
+      is_equi: {type: boolean, card: "1"}
+  SelectItem:
+    module: query
+    extends: OntologyObject
+    description: One output column of a QueryBlock. Produces one OutputColumn.
+    properties:
+      alias: {type: string, card: "0..1"}
+      position: {type: integer, card: "1"}
+      item_kind: {type: string, card: "1", description: dimension, aggregate, post_aggregate, window, constant, star.}
+  Expression:
+    module: query
+    abstract: true
+    extends: OntologyObject
+    generic: {T: result DataTypeFamily}
+    description: Any formula. Generic over its result type; Expression<boolean> is a predicate.
+    properties:
+      kind: {type: ExpressionKind, card: "1"}
+      sql_text: {type: text, card: "1"}
+      result_type: {type: ref(DataType), card: "0..1"}
+      is_aggregate: {type: boolean, card: "1"}
+      contains_window: {type: boolean, card: "1"}
+      is_deterministic: {type: boolean, card: "0..1"}
+  ColumnReference:
+    module: query
+    extends: Expression
+    description: A reference to a field, possibly through an alias or from an outer query.
+    properties:
+      qualifier: {type: string, card: "0..1"}
+      is_outer_reference: {type: boolean, card: "1", default: false, description: True when it points to an outer block (correlation).}
+  Literal:
+    module: query
+    extends: Expression
+    description: A constant value written in the query, such as 'D' or 2024.
+    properties:
+      value: {type: string, card: "1"}
+      literal_type: {type: DataTypeFamily, card: "1"}
+  IntervalLiteral:
+    module: query
+    extends: Expression
+    description: A length of time, such as INTERVAL '7' DAY.
+    properties:
+      quantity: {type: string, card: "1"}
+      unit: {type: string, card: "1"}
+  ParameterReference:
+    module: query
+    extends: Expression
+    description: A placeholder filled in at run time, such as :start_date or ?.
+    properties:
+      parameter_name: {type: string, card: "1"}
+  StarReference:
+    module: query
+    extends: Expression
+    description: "* or t.*, optionally with EXCEPT/REPLACE. In COUNT(*) it means 'count rows'."
+    properties:
+      qualifier: {type: string, card: "0..1"}
+      except_columns: {type: string, card: "0..n"}
+  OperatorExpression:
+    module: query
+    extends: Expression
+    description: Arithmetic or string operation, such as a + b or a || b.
+    properties:
+      operator: {type: string, card: "1", description: + - * / % || and bitwise ops.}
+  FunctionCall:
+    module: query
+    extends: Expression
+    description: A call to a scalar or table function.
+    properties:
+      function_name: {type: string, card: "1"}
+      category: {type: FunctionCategory, card: "1"}
+  FunctionDefinition:
+    module: query
+    extends: OntologyObject
+    description: A catalog entry for a SQL function, shared by every call (Flyweight).
+    properties:
+      category: {type: FunctionCategory, card: "1"}
+      return_type: {type: ref(DataType), card: "0..1"}
+      is_deterministic: {type: boolean, card: "0..1"}
+      dialects: {type: string, card: "0..n"}
+      min_args: {type: integer, card: "0..1"}
+      max_args: {type: integer, card: "0..1"}
+  AggregateCall:
+    module: query
+    extends: Expression
+    description: An aggregate function applied over the rows of a group. May carry a filter and ordering.
+    properties:
+      function: {type: AggregationFunction, card: "1"}
+      is_distinct: {type: boolean, card: "1", default: false}
+      is_conditional: {type: boolean, card: "1", description: True when the argument holds CASE or a comparison (conditional aggregation).}
+      ordered_within_group: {type: boolean, card: "0..1"}
+  WindowCall:
+    module: query
+    extends: Expression
+    description: A function evaluated over a window of rows (OVER ...). Its function may be an aggregate.
+    properties:
+      function_name: {type: string, card: "1"}
+      window_name: {type: string, card: "0..1"}
+  WindowFrame:
+    module: query
+    extends: OntologyObject
+    description: Which rows around the current row a window uses (ROWS BETWEEN ...).
+    properties:
+      unit: {type: FrameUnit, card: "1"}
+      start_bound: {type: string, card: "1"}
+      end_bound: {type: string, card: "0..1"}
+      exclusion: {type: string, card: "0..1"}
+  ConditionalExpression:
+    module: query
+    extends: Expression
+    description: CASE, IF, IIF. Holds ordered branches and an optional ELSE.
+  CaseBranch:
+    module: query
+    extends: OntologyObject
+    description: One WHEN ... THEN ... of a CASE.
+    properties:
+      position: {type: integer, card: "1"}
+  CastExpression:
+    module: query
+    extends: Expression
+    description: A type conversion, CAST or TRY_CAST.
+    properties:
+      is_safe_cast: {type: boolean, card: "1", default: false}
+  SubqueryExpression:
+    module: query
+    extends: Expression
+    description: A query used as a value (scalar), a list (IN), or a test (EXISTS, ANY, ALL).
+    properties:
+      usage: {type: QueryBlockRole, card: "1"}
+  TupleExpression:
+    module: query
+    extends: Expression
+    description: A row value, (a, b) IN ((1,2),(3,4)).
+  PathAccess:
+    module: query
+    extends: Expression
+    description: Reads inside a nested value - array[1], struct.field, json->'$.a'.
+    properties:
+      path: {type: string, card: "1"}
+  LambdaExpression:
+    module: query
+    extends: Expression
+    description: x -> x + 1, used by higher-order functions.
+    properties:
+      parameters: {type: string, card: "1..n"}
+  PredicateNode:
+    module: query
+    abstract: true
+    extends: Expression
+    description: Expression<boolean>. The building block of every filter.
+    properties:
+      negated: {type: boolean, card: "1", default: false}
+  Condition:
+    module: query
+    extends: PredicateNode
+    description: A leaf test - left operand, operator, right operand(s).
+    properties:
+      operator: {type: ComparisonOperator, card: "1"}
+      escape: {type: string, card: "0..1"}
+  ConditionGroup:
+    module: query
+    extends: PredicateNode
+    description: Combines child predicates with AND, OR or XOR. NOT is negated=true.
+    properties:
+      logical_operator: {type: LogicalOperator, card: "1"}
+  Filter:
+    module: query
+    extends: OntologyObject
+    description: A predicate applied at one stage. Stage replaces the WHERE / HAVING / QUALIFY split.
+    properties:
+      stage: {type: FilterStage, card: "1", description: "join=ON, row=WHERE (pre-aggregation), group=HAVING (post-aggregation), window=QUALIFY, result=outer filter."}
+      clause: {type: string, card: "1", description: where, having, qualify, on, filter_clause, connect_by.}
+      is_pre_aggregation: {type: boolean, card: "1"}
+  GroupingSpec:
+    module: query
+    extends: OntologyObject
+    description: The GROUP BY of a block. Defines the output grain.
+    properties:
+      mode: {type: GroupingMode, card: "1"}
+  GroupingSet:
+    module: query
+    extends: OntologyObject
+    description: One set of keys inside ROLLUP, CUBE or GROUPING SETS.
+    properties:
+      position: {type: integer, card: "1"}
+  SortKey:
+    module: query
+    extends: OntologyObject
+    description: One ORDER BY item with its direction and null order.
+    properties:
+      position: {type: integer, card: "1"}
+      direction: {type: SortDirection, card: "1", default: asc}
+      nulls: {type: NullsOrder, card: "1", default: default}
+  RowLimit:
+    module: query
+    extends: OntologyObject
+    description: LIMIT, OFFSET, FETCH, TOP. With ORDER BY in a nested block it means top-N or arg-max.
+    properties:
+      limit: {type: integer, card: "0..1"}
+      offset: {type: integer, card: "0..1"}
+      with_ties: {type: boolean, card: "0..1"}
+      percent: {type: boolean, card: "0..1"}
+  HierarchicalClause:
+    module: query
+    extends: OntologyObject
+    description: START WITH ... CONNECT BY (Oracle-style tree walk). Recursive like a recursive CTE.
+    properties:
+      nocycle: {type: boolean, card: "0..1"}
+
+  # ---------------- semantic ----------------
+  SemanticModel:
+    module: semantic
+    extends: OntologyObject
+    implements: [Governed]
+    description: The semantic definition over one Relation - its entities, dimensions and metrics.
+    synonyms: [cube, view (LookML), semantic model (dbt)]
+  SemanticField:
+    module: semantic
+    abstract: true
+    extends: OntologyObject
+    implements: [Governed, Typed]
+    description: A named row-level expression on a SemanticModel. Not aggregated. Parent of entity, dimension and fact.
+    properties:
+      expression_sql: {type: text, card: "0..1", description: Defaults to the field of the same name.}
+      visibility: {type: Visibility, card: "1", default: public}
+      is_filter_flag: {type: boolean, card: "1", default: false, description: True for a boolean field meant to be used as a filter.}
+  Fact:
+    module: semantic
+    extends: SemanticField
+    description: A row-level numeric value that metrics aggregate (Snowflake fact, Hex measure 'of', MetricFlow measure expr).
+    synonyms: [fact, measure input, measure column]
+  SemanticView:
+    module: semantic
+    extends: OntologyObject
+    implements: [Governed]
+    description: A curated entry point over one base model and the models it can reach. Sets the grain; hides and renames fields. Facade.
+    synonyms: [view (Cube, Hex), explore (LookML), semantic view (Snowflake), dataset]
+  FieldGroup:
+    module: semantic
+    extends: OntologyObject
+    description: A folder of fields inside a SemanticView, following one join path. Nests.
+    properties:
+      relation_path: {type: string, card: "0..1"}
+  SemanticParameter:
+    module: semantic
+    extends: OntologyObject
+    implements: [Typed]
+    description: A value the asker supplies at query time (Snowflake variable, LookML parameter, Cube filter parameter).
+    properties:
+      default_value: {type: string, card: "0..1"}
+      allowed_values: {type: string, card: "0..n"}
+  SemanticEntity:
+    module: semantic
+    extends: SemanticField
+    description: A join key at the semantic layer, typed so joins can be chosen without fan-out.
+    synonyms: [entity, join key]
+    properties:
+      entity_type: {type: EntityKeyType, card: "1"}
+  Dimension:
+    module: semantic
+    extends: SemanticField
+    description: A field to group by or filter on.
+    properties:
+      dimension_type: {type: DimensionType, card: "1"}
+      is_partition: {type: boolean, card: "0..1"}
+      min_grain: {type: TimeGrainName, card: "0..1", description: Required for time dimensions.}
+      timezone: {type: string, card: "0..1"}
+  Hierarchy:
+    module: semantic
+    extends: OntologyObject
+    description: Ordered levels to drill through.
+  HierarchyLevel:
+    module: semantic
+    extends: OntologyObject
+    description: One level of a hierarchy, such as region, then city.
+    properties:
+      level: {type: integer, card: "1"}
+  TimeGrain:
+    module: semantic
+    extends: OntologyObject
+    description: A time bucket size, such as day or fiscal quarter.
+    properties:
+      grain: {type: TimeGrainName, card: "1"}
+      interval: {type: string, card: "0..1"}
+      calendar: {type: string, card: "0..1", description: gregorian or a fiscal calendar name.}
+  Metric:
+    module: semantic
+    abstract: true
+    extends: OntologyObject
+    implements: [Governed, Versioned]
+    generic: {T: result DataTypeFamily, A: Additivity}
+    description: One governed business number. Canonical name for measure, metric, KPI, indicator, aggregate.
+    synonyms: [measure, metric, KPI, indicator, calculated measure, aggregate]
+    properties:
+      metric_kind: {type: MetricKind, card: "1"}
+      additivity: {type: Additivity, card: "1"}
+      unit: {type: string, card: "1"}
+      format: {type: string, card: "0..1"}
+      direction: {type: string, card: "0..1", description: higher_is_better, lower_is_better, neutral.}
+      default_grain: {type: TimeGrainName, card: "0..1"}
+      fill_nulls_with: {type: string, card: "0..1"}
+      formula_sql: {type: text, card: "0..1", description: Readable formula, derived from the variant attributes.}
+      visibility: {type: Visibility, card: "1", default: public}
+  BaseMetric:
+    module: semantic
+    extends: Metric
+    description: Aggregates one expression of one semantic model (what tools call a measure or simple metric).
+    properties:
+      aggregation: {type: AggregationFunction, card: "1"}
+      expression_sql: {type: text, card: "1", description: Use 1 for COUNT(*)-style row counts.}
+      percentile: {type: decimal, card: "0..1"}
+      non_additive_window: {type: string, card: "0..1", description: first, last, min, max - how to roll up across the non-additive dimension.}
+  RatioMetric:
+    module: semantic
+    extends: Metric
+    description: Numerator metric divided by denominator metric, each aggregated before dividing.
+  DerivedMetric:
+    module: semantic
+    extends: Metric
+    description: A formula over other metrics, such as revenue minus cost.
+    properties:
+      expression_sql: {type: text, card: "1", description: Formula over input metric aliases.}
+  CumulativeMetric:
+    module: semantic
+    extends: Metric
+    description: A running or to-date total, such as month to date or trailing 30 days.
+    properties:
+      window: {type: string, card: "0..1", description: Rolling window such as 30 days. Empty with no grain_to_date means all time.}
+      grain_to_date: {type: TimeGrainName, card: "0..1"}
+      period_aggregation: {type: string, card: "0..1", description: first, last, average.}
+  ConversionMetric:
+    module: semantic
+    extends: Metric
+    description: Share or count of entities that do event B within a window after event A.
+    properties:
+      calculation: {type: string, card: "1", description: conversion_rate or conversions.}
+      window: {type: string, card: "0..1"}
+  PeriodOffsetMetric:
+    module: semantic
+    extends: Metric
+    description: A metric compared with itself shifted in time (prior month, same period last year).
+    properties:
+      offset_window: {type: string, card: "0..1"}
+      offset_to_grain: {type: TimeGrainName, card: "0..1"}
+      comparison: {type: string, card: "1", description: value, difference, ratio, percent_change.}
+  WindowMetric:
+    module: semantic
+    extends: Metric
+    description: A value computed across rows of the result - rank, share of total, running total by a dimension.
+    properties:
+      window_function: {type: string, card: "1"}
+  MetricInput:
+    module: semantic
+    extends: OntologyObject
+    description: Association object - one metric used inside another, with alias, offset and filter.
+    properties:
+      alias: {type: string, card: "0..1"}
+      role: {type: string, card: "1", description: numerator, denominator, input, base_event, conversion_event.}
+      offset_window: {type: string, card: "0..1"}
+  Segment:
+    module: semantic
+    extends: OntologyObject
+    implements: [Governed]
+    description: A reusable named filter.
+    synonyms: [named filter, saved filter]
+  JoinPath:
+    module: semantic
+    extends: OntologyObject
+    description: An ordered chain of joins that brings a dimension to a metric.
+    properties:
+      role_name: {type: string, card: "0..1"}
+      is_default: {type: boolean, card: "1"}
+  JoinPathStep:
+    module: semantic
+    extends: OntologyObject
+    description: One hop of a join path, through one entity key.
+    properties:
+      position: {type: integer, card: "1"}
+      cardinality: {type: Cardinality, card: "1"}
+      join_type: {type: JoinType, card: "1"}
+  PreAggregation:
+    module: semantic
+    extends: StoredRelation
+    description: Metrics stored already aggregated at a coarser grain, with rules for when a query may use it.
+    synonyms: [rollup, aggregate table, summary table, aggregate awareness table]
+    properties:
+      pre_aggregation_type: {type: PreAggregationType, card: "1"}
+      granularity: {type: TimeGrainName, card: "0..1"}
+      partition_granularity: {type: TimeGrainName, card: "0..1"}
+      refresh_strategy: {type: RefreshStrategy, card: "1"}
+      refresh_every: {type: string, card: "0..1"}
+      build_range_start: {type: string, card: "0..1"}
+      build_range_end: {type: string, card: "0..1"}
+      last_refreshed_at: {type: timestamp, card: "0..1"}
+      stores_parts_for_non_additive: {type: boolean, card: "1", default: false, description: True when it keeps sum and count so averages can be re-aggregated.}
+
+  # ---------------- governance ----------------
+  Principal:
+    module: governance
+    extends: OntologyObject
+    description: A person, team, role or service account.
+    properties:
+      principal_type: {type: string, card: "1", description: person, team, role, service.}
+      contact: {type: string, card: "0..1"}
+  GlossaryTerm:
+    module: governance
+    extends: OntologyObject
+    implements: [Governed]
+    description: A business word with its agreed definition.
+    properties:
+      definition: {type: text, card: "1"}
+  AccessPolicy:
+    module: governance
+    extends: OntologyObject
+    description: Who may see which rows or columns, and how values are masked.
+    properties:
+      policy_kind: {type: PolicyKind, card: "1"}
+      mask_expression: {type: text, card: "0..1"}
+  DataContract:
+    module: governance
+    extends: OntologyObject
+    implements: [Versioned]
+    description: "Promises about a relation: schema, freshness and tests."
+    properties:
+      freshness_warn_after: {type: string, card: "0..1"}
+      freshness_error_after: {type: string, card: "0..1"}
+      loaded_at_field: {type: string, card: "0..1"}
+  QualityCheck:
+    module: governance
+    extends: OntologyObject
+    description: One test on data, such as unique, not null or accepted values.
+    properties:
+      check_type: {type: CheckType, card: "1"}
+      configuration: {type: text, card: "0..1"}
+      last_status: {type: string, card: "0..1", description: pass, warn, fail.}
+      last_run_at: {type: timestamp, card: "0..1"}
+  LineageEdge:
+    module: governance
+    extends: OntologyObject
+    description: One step of data flow from an upstream object to a downstream one.
+    properties:
+      transform: {type: LineageTransform, card: "1"}
+  UsageStat:
+    module: governance
+    extends: OntologyObject
+    description: How often an object was used in a period.
+    properties:
+      period: {type: string, card: "1"}
+      query_count: {type: integer, card: "1"}
+      distinct_users: {type: integer, card: "0..1"}
+      last_used_at: {type: timestamp, card: "0..1"}
+
+  # ---------------- interaction (agent) ----------------
+  SemanticQuery:
+    module: interaction
+    extends: OntologyObject
+    description: A request in semantic terms - metrics, group by, filters, order, limit. Compiles to a Query.
+    properties:
+      time_range_start: {type: string, card: "0..1"}
+      time_range_end: {type: string, card: "0..1"}
+      limit: {type: integer, card: "0..1"}
+  GroupByItem:
+    module: interaction
+    extends: OntologyObject
+    description: One dimension the semantic query groups by, with its grain.
+    properties:
+      grain: {type: TimeGrainName, card: "0..1"}
+      position: {type: integer, card: "1"}
+  VerifiedExample:
+    module: interaction
+    extends: OntologyObject
+    implements: [Governed]
+    description: A natural-language question with its approved semantic query and SQL.
+    properties:
+      question: {type: text, card: "1"}
+      language: {type: string, card: "0..1"}
+      expected_result_hash: {type: string, card: "0..1"}
+
+# kind: composition = part-of, created and deleted with its owner (filled diamond in UML).
+#       aggregation = has-a, a whole made of parts that also live on their own and can be shared (hollow diamond).
+#       association = a plain reference between two independent objects (line).
+# card: cardinality at the target end; source_card: how many sources may point at one target.
+links:
+  # physical containment
+  - {name: has_database, from: DataSource, to: Database, card: "0..n", source_card: "1", kind: composition}
+  - {name: has_schema, from: Database, to: Schema, card: "0..n", source_card: "1", kind: composition}
+  - {name: has_relation, from: Schema, to: StoredRelation, card: "0..n", source_card: "1", kind: composition}
+  - {name: has_field, from: Relation, to: Field, card: "1..n", source_card: "1", kind: composition, note: "Ordered. Columns for stored relations, OutputColumns for query relations."}
+  - {name: has_key, from: StoredRelation, to: KeyConstraint, card: "0..n", source_card: "1", kind: composition}
+  - {name: key_field, from: KeyConstraint, to: Field, card: "1..n", source_card: "0..n", kind: association, note: Ordered; composite keys have several.}
+  - {name: references_key, from: KeyConstraint, to: KeyConstraint, card: "0..1", source_card: "0..n", kind: association, note: A foreign key points at a primary or unique key.}
+  - {name: has_check, from: StoredRelation, to: CheckConstraint, card: "0..n", source_card: "1", kind: composition}
+  - {name: has_index, from: StoredRelation, to: Index, card: "0..n", source_card: "1", kind: composition}
+  - {name: index_field, from: Index, to: Field, card: "1..n", source_card: "0..n", kind: association}
+  - {name: partitioned_by, from: StoredRelation, to: PartitionScheme, card: "0..1", source_card: "1", kind: composition}
+  - {name: partition_field, from: PartitionScheme, to: Field, card: "1..n", source_card: "0..n", kind: association}
+  - {name: grain_key, from: Relation, to: Field, card: "0..n", source_card: "0..n", kind: association, note: Fields that together identify one row.}
+  - {name: typed_as, from: Field, to: DataType, card: "1", source_card: "0..n", kind: association}
+  - {name: element_of, from: DataType, to: DataType, card: "0..n", source_card: "0..n", kind: association, recursive: true, note: Generic element types nest, e.g. array<struct<...>>.}
+  - {name: scd_validity_field, from: StoredRelation, to: Field, card: "0..3", source_card: "0..1", kind: association, note: valid_from, valid_to, is_current.}
+  # logical
+  - {name: represents, from: Relation, to: BusinessEntity, card: "0..n", source_card: "0..n", kind: association}
+  - {name: identified_by, from: BusinessEntity, to: Field, card: "0..n", source_card: "0..n", kind: association}
+  - {name: relates_from, from: EntityRelationship, to: BusinessEntity, card: "1", source_card: "0..n", kind: association}
+  - {name: relates_to, from: EntityRelationship, to: BusinessEntity, card: "1", source_card: "0..n", kind: association}
+  - {name: realized_by, from: EntityRelationship, to: KeyConstraint, card: "0..1", source_card: "0..n", kind: association}
+  # values
+  - {name: has_domain, from: Field, to: ValueDomain, card: "0..1", source_card: "0..n", kind: association, note: Several fields may share one domain (status codes).}
+  - {name: allows_value, from: ValueDomain, to: DomainValue, card: "0..n", source_card: "1", kind: composition}
+  - {name: domain_reference, from: ValueDomain, to: Field, card: "0..1", source_card: "0..n", kind: association, note: For kind=reference, the key field that lists valid values.}
+  - {name: has_profile, from: Field, to: FieldProfile, card: "0..n", source_card: "1", kind: composition, note: One per profiling run; newest is current.}
+  - {name: has_sample, from: FieldProfile, to: SampleValue, card: "0..n", source_card: "1", kind: composition}
+  - {name: sample_is_domain_value, from: SampleValue, to: DomainValue, card: "0..1", source_card: "0..n", kind: association}
+  # query structure (recursive)
+  - {name: has_root, from: Query, to: QueryExpression, card: "1", source_card: "0..1", kind: composition}
+  - {name: defines_cte, from: QueryExpression, to: CommonTableExpression, card: "0..n", source_card: "1", kind: composition, note: WITH can sit on any query expression, not only the root.}
+  - {name: cte_body, from: CommonTableExpression, to: QueryExpression, card: "1", source_card: "0..1", kind: composition, recursive: true}
+  - {name: derived_body, from: DerivedTable, to: QueryExpression, card: "1", source_card: "0..1", kind: composition, recursive: true}
+  - {name: lateral_body, from: LateralSubquery, to: QueryExpression, card: "1", source_card: "0..1", kind: composition, recursive: true}
+  - {name: view_body, from: View, to: QueryExpression, card: "0..1", source_card: "0..1", kind: association, recursive: true}
+  - {name: operand, from: SetOperation, to: QueryExpression, card: "2..n", source_card: "0..1", kind: composition, recursive: true, note: Ordered.}
+  - {name: subquery_body, from: SubqueryExpression, to: QueryExpression, card: "1", source_card: "0..1", kind: composition, recursive: true}
+  - {name: has_source, from: QueryBlock, to: RelationReference, card: "0..n", source_card: "1", kind: composition, note: "0 for SELECT without FROM."}
+  - {name: refers_to, from: RelationReference, to: Relation, card: "1", source_card: "0..n", kind: association}
+  - {name: has_join, from: QueryBlock, to: Join, card: "0..n", source_card: "1", kind: composition, note: Ordered; join n combines everything before it with one reference.}
+  - {name: join_right, from: Join, to: RelationReference, card: "1", source_card: "0..1", kind: association}
+  - {name: join_condition, from: Join, to: PredicateNode, card: "0..1", source_card: "0..1", kind: composition, note: Empty for comma and CROSS joins.}
+  - {name: join_key, from: Join, to: JoinKeyPair, card: "0..n", source_card: "1", kind: composition}
+  - {name: left_key, from: JoinKeyPair, to: Expression, card: "1", source_card: "0..n", kind: association}
+  - {name: right_key, from: JoinKeyPair, to: Expression, card: "1", source_card: "0..n", kind: association}
+  - {name: implied_by, from: JoinKeyPair, to: Condition, card: "0..1", source_card: "0..1", kind: association, note: The WHERE or ON condition it was read from.}
+  - {name: has_select_item, from: QueryBlock, to: SelectItem, card: "1..n", source_card: "1", kind: composition}
+  - {name: item_expression, from: SelectItem, to: Expression, card: "1", source_card: "0..1", kind: composition}
+  - {name: produces, from: SelectItem, to: OutputColumn, card: "1..n", source_card: "1", kind: composition, note: A star produces many.}
+  - {name: has_filter, from: QueryBlock, to: Filter, card: "0..n", source_card: "1", kind: composition, note: At most one per stage.}
+  - {name: filter_predicate, from: Filter, to: PredicateNode, card: "1", source_card: "0..1", kind: composition}
+  - {name: has_grouping, from: QueryBlock, to: GroupingSpec, card: "0..1", source_card: "1", kind: composition}
+  - {name: grouping_key, from: GroupingSpec, to: Expression, card: "0..n", source_card: "0..n", kind: association, note: Ordered. Ordinals and aliases resolve to the select item's expression.}
+  - {name: has_grouping_set, from: GroupingSpec, to: GroupingSet, card: "0..n", source_card: "1", kind: composition}
+  - {name: set_key, from: GroupingSet, to: Expression, card: "0..n", source_card: "0..n", kind: association}
+  - {name: has_sort_key, from: QueryExpression, to: SortKey, card: "0..n", source_card: "1", kind: composition, note: Any level, not only the root.}
+  - {name: sort_expression, from: SortKey, to: Expression, card: "1", source_card: "0..n", kind: association}
+  - {name: has_limit, from: QueryExpression, to: RowLimit, card: "0..1", source_card: "1", kind: composition}
+  - {name: has_hierarchical_clause, from: QueryBlock, to: HierarchicalClause, card: "0..1", source_card: "1", kind: composition}
+  - {name: named_window, from: QueryBlock, to: WindowCall, card: "0..n", source_card: "0..1", kind: association}
+  # expressions (recursive tree)
+  - {name: argument, from: Expression, to: Expression, card: "0..n", source_card: "0..1", kind: composition, recursive: true, note: Ordered children; this is what makes formulas nest.}
+  - {name: references_field, from: ColumnReference, to: Field, card: "0..1", source_card: "0..n", kind: association, note: Empty only while unresolved.}
+  - {name: resolves_through, from: ColumnReference, to: RelationReference, card: "0..1", source_card: "0..n", kind: association, note: Which alias it came through; an outer block's alias means correlation.}
+  - {name: calls, from: FunctionCall, to: FunctionDefinition, card: "0..1", source_card: "0..n", kind: association}
+  - {name: aggregate_filter, from: AggregateCall, to: PredicateNode, card: "0..1", source_card: "0..1", kind: composition, note: "FILTER (WHERE ...)."}
+  - {name: within_group_order, from: AggregateCall, to: SortKey, card: "0..n", source_card: "0..1", kind: composition}
+  - {name: partition_by, from: WindowCall, to: Expression, card: "0..n", source_card: "0..n", kind: association}
+  - {name: window_order, from: WindowCall, to: SortKey, card: "0..n", source_card: "0..1", kind: composition}
+  - {name: has_frame, from: WindowCall, to: WindowFrame, card: "0..1", source_card: "1", kind: composition}
+  - {name: has_branch, from: ConditionalExpression, to: CaseBranch, card: "1..n", source_card: "1", kind: composition}
+  - {name: branch_when, from: CaseBranch, to: PredicateNode, card: "1", source_card: "0..1", kind: composition}
+  - {name: branch_then, from: CaseBranch, to: Expression, card: "1", source_card: "0..1", kind: composition}
+  - {name: else_value, from: ConditionalExpression, to: Expression, card: "0..1", source_card: "0..1", kind: composition}
+  - {name: cast_to, from: CastExpression, to: DataType, card: "1", source_card: "0..n", kind: association}
+  - {name: child_predicate, from: ConditionGroup, to: PredicateNode, card: "1..n", source_card: "0..1", kind: composition, recursive: true}
+  - {name: left_operand, from: Condition, to: Expression, card: "1", source_card: "0..1", kind: composition}
+  - {name: right_operand, from: Condition, to: Expression, card: "0..n", source_card: "0..1", kind: composition, note: "0 for IS NULL; 2 for BETWEEN; n for IN lists; a SubqueryExpression for IN (SELECT ...)."}
+  - {name: literal_matches_value, from: Literal, to: DomainValue, card: "0..1", source_card: "0..n", kind: association, note: Value grounding - which allowed value the literal names.}
+  - {name: output_lineage, from: OutputColumn, to: Expression, card: "1", source_card: "0..1", kind: association}
+  # semantic
+  - {name: model_of, from: SemanticModel, to: Relation, card: "1", source_card: "0..n", kind: association}
+  - {name: has_entity, from: SemanticModel, to: SemanticEntity, card: "0..n", source_card: "1", kind: composition}
+  - {name: primary_entity, from: SemanticModel, to: SemanticEntity, card: "0..1", source_card: "0..1", kind: association}
+  - {name: entity_is, from: SemanticEntity, to: BusinessEntity, card: "0..1", source_card: "0..n", kind: association}
+  - {name: has_dimension, from: SemanticModel, to: Dimension, card: "0..n", source_card: "1", kind: composition}
+  - {name: has_fact, from: SemanticModel, to: Fact, card: "0..n", source_card: "1", kind: composition}
+  - {name: field_reads, from: SemanticField, to: Field, card: "0..n", source_card: "0..n", kind: association, note: Physical fields its expression reads.}
+  - {name: aggregates_fact, from: BaseMetric, to: Fact, card: "0..1", source_card: "0..n", kind: association, note: Empty when the metric's expression is inline.}
+  - {name: view_base, from: SemanticView, to: SemanticModel, card: "1", source_card: "0..n", kind: association, note: The base model sets the view's grain.}
+  - {name: has_group, from: SemanticView, to: FieldGroup, card: "0..n", source_card: "1", kind: composition}
+  - {name: subgroup, from: FieldGroup, to: FieldGroup, card: "0..n", source_card: "0..1", kind: composition, recursive: true}
+  - {name: group_via, from: FieldGroup, to: JoinPath, card: "0..1", source_card: "0..n", kind: association}
+  - {name: exposes_field, from: FieldGroup, to: SemanticField, card: "0..n", source_card: "0..n", kind: aggregation, note: May carry a local rename.}
+  - {name: exposes_metric, from: FieldGroup, to: Metric, card: "0..n", source_card: "0..n", kind: aggregation}
+  - {name: view_parameter, from: SemanticView, to: SemanticParameter, card: "0..n", source_card: "0..1", kind: composition}
+  - {name: view_segment, from: SemanticView, to: Segment, card: "0..n", source_card: "0..n", kind: aggregation}
+  - {name: always_filter, from: SemanticView, to: PredicateNode, card: "0..1", source_card: "0..1", kind: composition, note: A filter every query through the view gets.}
+  - {name: has_metric, from: SemanticModel, to: BaseMetric, card: "0..n", source_card: "1", kind: composition, note: Only base metrics belong to one model; other kinds are top-level.}
+  - {name: metric_input, from: Metric, to: MetricInput, card: "0..n", source_card: "1", kind: composition}
+  - {name: input_metric, from: MetricInput, to: Metric, card: "1", source_card: "0..n", kind: aggregation, recursive: true, note: Metrics build on metrics; cycles are invalid.}
+  - {name: input_filter, from: MetricInput, to: PredicateNode, card: "0..1", source_card: "0..1", kind: composition}
+  - {name: metric_filter, from: Metric, to: PredicateNode, card: "0..1", source_card: "0..1", kind: composition, note: Baked-in row filter.}
+  - {name: agg_time_dimension, from: Metric, to: Dimension, card: "0..1", source_card: "0..n", kind: association}
+  - {name: non_additive_dimension, from: BaseMetric, to: Dimension, card: "0..1", source_card: "0..n", kind: association, note: Required when additivity = semi_additive.}
+  - {name: allowed_dimension, from: Metric, to: Dimension, card: "0..n", source_card: "0..n", kind: association, note: Derived from join paths; cached for agents.}
+  - {name: conversion_entity, from: ConversionMetric, to: SemanticEntity, card: "1", source_card: "0..n", kind: association}
+  - {name: segment_predicate, from: Segment, to: PredicateNode, card: "1", source_card: "0..1", kind: composition}
+  - {name: segment_of, from: Segment, to: SemanticModel, card: "1", source_card: "0..n", kind: association}
+  - {name: has_level, from: Hierarchy, to: HierarchyLevel, card: "2..n", source_card: "1", kind: composition}
+  - {name: level_dimension, from: HierarchyLevel, to: Dimension, card: "1", source_card: "0..n", kind: association}
+  - {name: supports_grain, from: Dimension, to: TimeGrain, card: "0..n", source_card: "0..n", kind: association}
+  - {name: coarser_than, from: TimeGrain, to: TimeGrain, card: "0..n", source_card: "0..n", kind: association, recursive: true}
+  - {name: path_from, from: JoinPath, to: SemanticModel, card: "1", source_card: "0..n", kind: association}
+  - {name: path_to, from: JoinPath, to: SemanticModel, card: "1", source_card: "0..n", kind: association}
+  - {name: has_step, from: JoinPath, to: JoinPathStep, card: "1..n", source_card: "1", kind: composition}
+  - {name: step_via, from: JoinPathStep, to: SemanticEntity, card: "1", source_card: "0..n", kind: association}
+  - {name: summarizes, from: PreAggregation, to: Relation, card: "1..n", source_card: "0..n", kind: association, note: "rollup_join and rollup_lambda read other rollups."}
+  - {name: includes_metric, from: PreAggregation, to: Metric, card: "0..n", source_card: "0..n", kind: aggregation}
+  - {name: includes_dimension, from: PreAggregation, to: Dimension, card: "0..n", source_card: "0..n", kind: aggregation}
+  - {name: time_dimension, from: PreAggregation, to: Dimension, card: "0..1", source_card: "0..n", kind: association}
+  - {name: baked_filter, from: PreAggregation, to: PredicateNode, card: "0..1", source_card: "0..1", kind: composition}
+  - {name: includes_segment, from: PreAggregation, to: Segment, card: "0..n", source_card: "0..n", kind: aggregation}
+  - {name: query_is_preaggregation_of, from: CommonTableExpression, to: PreAggregation, card: "0..1", source_card: "0..n", kind: association, note: A grouped CTE that recomputes a known rollup.}
+  # governance
+  - {name: owned_by, from: OntologyObject, to: Principal, card: "0..1", source_card: "0..n", kind: association}
+  - {name: defines_term, from: GlossaryTerm, to: OntologyObject, card: "0..n", source_card: "0..n", kind: association, note: Usually Metric, Dimension, BusinessEntity or Field.}
+  - {name: policy_on, from: AccessPolicy, to: OntologyObject, card: "1..n", source_card: "0..n", kind: association}
+  - {name: policy_predicate, from: AccessPolicy, to: PredicateNode, card: "0..1", source_card: "0..1", kind: composition}
+  - {name: applies_to_principal, from: AccessPolicy, to: Principal, card: "1..n", source_card: "0..n", kind: association}
+  - {name: contract_for, from: DataContract, to: Relation, card: "1", source_card: "0..n", kind: association}
+  - {name: contract_check, from: DataContract, to: QualityCheck, card: "0..n", source_card: "0..1", kind: composition}
+  - {name: check_on, from: QualityCheck, to: OntologyObject, card: "1..n", source_card: "0..n", kind: association}
+  - {name: lineage_from, from: LineageEdge, to: OntologyObject, card: "1", source_card: "0..n", kind: association, note: Field or Relation upstream.}
+  - {name: lineage_to, from: LineageEdge, to: OntologyObject, card: "1", source_card: "0..n", kind: association}
+  - {name: lineage_via, from: LineageEdge, to: Query, card: "0..1", source_card: "0..n", kind: association}
+  - {name: usage_of, from: UsageStat, to: OntologyObject, card: "1", source_card: "0..n", kind: association}
+  # interaction
+  - {name: through_view, from: SemanticQuery, to: SemanticView, card: "0..1", source_card: "0..n", kind: association}
+  - {name: asks_metric, from: SemanticQuery, to: Metric, card: "1..n", source_card: "0..n", kind: association}
+  - {name: has_group_by, from: SemanticQuery, to: GroupByItem, card: "0..n", source_card: "1", kind: composition}
+  - {name: group_by_dimension, from: GroupByItem, to: Dimension, card: "1", source_card: "0..n", kind: association}
+  - {name: query_filter, from: SemanticQuery, to: PredicateNode, card: "0..n", source_card: "0..1", kind: composition}
+  - {name: query_segment, from: SemanticQuery, to: Segment, card: "0..n", source_card: "0..n", kind: association}
+  - {name: query_order, from: SemanticQuery, to: SortKey, card: "0..n", source_card: "0..1", kind: composition}
+  - {name: compiles_to, from: SemanticQuery, to: Query, card: "0..1", source_card: "0..n", kind: association}
+  - {name: served_by, from: SemanticQuery, to: PreAggregation, card: "0..1", source_card: "0..n", kind: association}
+  - {name: example_query, from: VerifiedExample, to: SemanticQuery, card: "0..1", source_card: "0..n", kind: association}
+  - {name: example_sql, from: VerifiedExample, to: Query, card: "0..1", source_card: "0..n", kind: association}
+
+# ======================================================================
+# Design principles (Shvets, Dive Into Design Patterns: 3 general principles + SOLID)
+# ======================================================================
+principles:
+  - id: encapsulate_what_varies
+    statement: Keep the parts that change apart from the parts that stay.
+    applied: Each vendor's syntax, each SQL dialect and each aggregation function sits behind its own class, so the core classes never change when a vendor does.
+  - id: program_to_an_interface
+    statement: Depend on what a thing can do, not on its concrete class.
+    applied: Links target interfaces and abstract types (RowProducer, Relation, Expression, Metric, PredicateNode), so any subtype fits the slot.
+  - id: favor_composition_over_inheritance
+    statement: Build behaviour by combining parts, not by growing deep class trees.
+    applied: Inheritance only for true "is-a" (Table is a Relation). Everything else is composition or aggregation links - a QueryBlock has filters, a Metric has inputs.
+  - id: single_responsibility
+    statement: One class, one reason to change.
+    applied: Filter only says where it applies (stage); PredicateNode only says what it tests; JoinKeyPair only says which keys match.
+  - id: open_closed
+    statement: Open for extension, closed for change.
+    applied: New metric kinds, relation kinds or vendor adapters are new subclasses or adapters; existing classes stay untouched.
+  - id: liskov_substitution
+    statement: A subtype must work anywhere its parent is expected.
+    applied: Any Relation can be the target of refers_to - a table, a CTE, a VALUES list or a pre-aggregation - and the query stays valid.
+  - id: interface_segregation
+    statement: Small, focused interfaces instead of one large one.
+    applied: Identified, Describable, Governed, Versioned, Typed, RowProducer, Filterable and Classifiable are separate; a class takes only what it needs.
+  - id: dependency_inversion
+    statement: High-level parts depend on abstractions, not on low-level details.
+    applied: The semantic layer (Metric, Dimension) depends on Relation and Field, never on a specific engine; dialects plug in underneath (Bridge).
+
+# Relationship kinds (UML). How to choose:
+relationship_kinds:
+  inheritance: {uml: "hollow triangle", test: "Is every X a Y, everywhere a Y is used?", in_model: extends}
+  implementation: {uml: "dashed hollow triangle", test: "Does X promise the behaviour of interface I?", in_model: implements}
+  composition: {uml: "filled diamond", test: "Does the part die with the whole and belong to exactly one whole?", in_model: "links kind: composition"}
+  aggregation: {uml: "hollow diamond", test: "Is X made of Ys that also live on their own or are shared?", in_model: "links kind: aggregation"}
+  association: {uml: "line", test: "Does X merely point at an independent Y?", in_model: "links kind: association"}
+  dependency: {uml: "dashed arrow", test: "Does X only use Y while doing a job?", in_model: "functions inputs and outputs"}
+
+# Generics and variance, in plain words
+generics_and_variance:
+  generic: "A class with a type slot. Expression<T> is any formula that returns T; Expression<boolean> is a predicate. Metric<T, A> carries its result type and additivity."
+  covariant: "Read-only outputs may be narrower. A slot that only gives you a Relation (refers_to) accepts a Table, a CTE or a PreAggregation."
+  contravariant: "Inputs may be wider. A function written for any Expression (inferType) can be used where a function for ColumnReference is required."
+  invariant: "Slots you both read and write must match exactly. PreAggregation.includes_dimension holds Dimension, not just any SemanticField, because the matcher relies on it."
+  rules:
+    - Link targets are covariant (any subtype of the target fits).
+    - Function parameters are contravariant (a function accepting a parent type can stand in).
+    - Collections that tools edit are invariant.
+
+# ======================================================================
+# Design patterns used (Refactoring.Guru catalog)
+# ======================================================================
+patterns:
+  Composite:
+    where: [QueryExpression tree (QueryBlock, SetOperation, CTE, DerivedTable, SubqueryExpression), PredicateNode tree (Condition leaf, ConditionGroup container), Expression tree (argument), Metric tree (BaseMetric leaf; Ratio, Derived, Cumulative, Conversion containers via MetricInput), DataType nesting, Hierarchy levels, FieldGroup nesting]
+    why: "A query may hold 0..n subqueries, each a full query. One interface for leaves and containers lets every tool walk any depth the same way."
+  Visitor:
+    where: [classify, decomposeQuery, inferGrain, checkAdditivity, extractLineage, validate]
+    why: "New analyses over the tree are added as new visitors, without touching the classes."
+  Strategy:
+    where: [BaseMetric.aggregation, Join.join_type, PreAggregation.refresh_strategy, CumulativeMetric.period_aggregation, BaseMetric.non_additive_window]
+    why: "The algorithm is an interchangeable attribute value, not a subclass per algorithm."
+  Decorator:
+    where: [MetricInput (filter, offset, alias around a Metric), PeriodOffsetMetric, CumulativeMetric, Segment applied to a metric]
+    why: "Wrap a metric and still use it as a metric; wrappers stack (filtered, then shifted a year, then summed to date)."
+  Adapter:
+    where: [adapters section - Palantir, dbt MetricFlow, Cube, LookML, Hex, Snowflake semantic views]
+    why: "Each vendor format is a service with its own interface; an adapter translates it into the canonical classes and back."
+  Bridge:
+    where: [semantic abstraction (Metric, Dimension, SemanticQuery) versus implementation (DataSource.dialect and the SQL renderer)]
+    why: "Metric kinds and SQL engines vary independently; adding a kind does not multiply by engines."
+  Builder:
+    where: [compileSemanticQuery builds a Query step by step - join path, row filters, grouping, aggregation, group filters, window filters, order, limit]
+    why: "A Director fixes the step order (the SQL logical order); builders per dialect do each step."
+  Facade:
+    where: [SemanticView]
+    why: "A simple entry point over many models, joins and fields."
+  Proxy:
+    where: [PreAggregation]
+    why: "Stands in for the base relation with the same interface and answers matching queries faster."
+  Flyweight:
+    where: [DataType, ValueDomain, DomainValue]
+    why: "Shared once, referenced by many fields; field-specific facts (nullable, position) stay on the field."
+  Template_Method:
+    where: [Metric compilation skeleton - filter rows, aggregate, combine inputs, post-filter; each Metric subtype fills its own step]
+    why: "Same order for every metric; variants override only their step."
+  Chain_of_Responsibility:
+    where: [classification_guide rules]
+    why: "Each rule either classifies the artifact or passes it on; the end of the chain is the review register."
+  Command:
+    where: [actions section]
+    why: "Every change is an object with parameters, checks and a log, so it can be reviewed, replayed or undone."
+  Prototype:
+    where: [Cube extends, LookML extends and refinements]
+    why: "Clone a definition and override parts; recorded with LineageEdge transform identity plus the overrides."
+  not_in_catalog:
+    Interpreter: "GoF Interpreter (evaluating a grammar tree) is not in Shvets' catalog; here it is Composite (the tree) plus a Visitor (the evaluator)."
+
+# ======================================================================
+# Adapters: how each tool's constructs map onto canonical classes
+# ======================================================================
+adapters:
+  palantir_ontology:
+    object type: Relation (backing dataset) + BusinessEntity
+    property: Field
+    primary key: KeyConstraint(key_type=primary)
+    title key: Describable.display_name source field
+    shared property: SemanticField reused across models (Flyweight)
+    value type: ValueDomain + DataType
+    interface: interfaces section
+    link type one_to_one / one_to_many (foreign key): EntityRelationship + KeyConstraint(foreign)
+    link type many_to_many (join table): EntityRelationship + bridge Relation(relation_role=bridge)
+    object set: SemanticQuery / QueryExpression with filters
+    action type: actions (Command)
+    submission criteria: action preconditions
+    function: functions
+  dbt_metricflow:
+    semantic_model: SemanticModel (model_of -> Relation)
+    entity (primary/unique/foreign/natural): SemanticEntity.entity_type
+    dimension categorical: Dimension(dimension_type=categorical)
+    dimension time + granularity: Dimension(dimension_type=time, min_grain)
+    agg_time_dimension: link agg_time_dimension
+    measure / simple metric (agg, expr): BaseMetric(aggregation, expression_sql)
+    non_additive_dimension: BaseMetric.non_additive_window + link non_additive_dimension
+    ratio metric: RatioMetric + MetricInput(role numerator/denominator)
+    derived metric (expr, offset_window): DerivedMetric + MetricInput(offset_window)
+    cumulative metric (window, grain_to_date): CumulativeMetric
+    conversion metric: ConversionMetric
+    metric filter ({{ Dimension(...) }}): metric_filter -> PredicateNode
+    saved query: SemanticQuery
+    time spine: Relation(relation_role=time_spine)
+  cube:
+    cube: SemanticModel (+ Relation from sql_table or sql)
+    view: SemanticView
+    join (relationship, sql): JoinPathStep(cardinality) + JoinKeyPair
+    dimension (type string/number/time/boolean/geo): Dimension
+    dimension primary_key: SemanticEntity(entity_type=primary)
+    measure (count, sum, avg, count_distinct, min, max ...): BaseMetric
+    measure type number (formula of measures): DerivedMetric
+    measure filters: MetricInput.input_filter or metric_filter
+    rolling_window: CumulativeMetric
+    multi_stage time_shift: PeriodOffsetMetric
+    segment: Segment
+    hierarchy: Hierarchy
+    pre_aggregation rollup / original_sql / rollup_join / rollup_lambda: PreAggregation(pre_aggregation_type)
+    refresh_key: PreAggregation.refresh_strategy
+    extends: Prototype (LineageEdge)
+    public / shown: Visibility
+  lookml:
+    model: namespace of SemanticViews
+    explore: SemanticView (view_base = from view)
+    view: SemanticModel
+    sql_table_name / derived_table (sql, native, persistent): Relation / View / MaterializedView
+    join (relationship, sql_on, type): JoinPathStep + JoinKeyPair + Join.join_type
+    dimension / dimension_group (timeframes): Dimension (+ TimeGrain via supports_grain)
+    "primary_key: yes": SemanticEntity(entity_type=primary)
+    measure (sum, count, average, ...): BaseMetric
+    measure type number: DerivedMetric
+    measure percent_of_total / running_total / percent_of_previous: WindowMetric
+    measure period_over_period: PeriodOffsetMetric
+    measure filters: metric_filter
+    filter field / parameter: SemanticParameter
+    aggregate_table: PreAggregation(pre_aggregation_type=aggregate_table)
+    set / fields: FieldGroup
+  hex:
+    model (base_sql_table / base_sql_query): SemanticModel (+ Relation or View)
+    view (base, contents, groups): SemanticView + FieldGroup
+    dimension (type, expr_sql / expr_calc): Dimension or Fact
+    "dimension unique: true": SemanticEntity(entity_type=unique or primary)
+    measure func / of: BaseMetric(aggregation) + aggregates_fact
+    measure func_sql / func_calc with ${measure}: DerivedMetric
+    measure filters (boolean dimensions): metric_filter
+    measure semi_additive (over, pick min/max): BaseMetric.additivity=semi_additive + non_additive_window
+    relation (type many_to_one/one_to_many/one_to_one, join_sql): JoinPathStep + JoinKeyPair
+    visibility public/internal/private: Visibility
+  snowflake_semantic_view:
+    semantic view: SemanticView
+    logical table (base_table): SemanticModel + Relation
+    primary_key / unique_keys: KeyConstraint + SemanticEntity
+    relationship (left_table, right_table, relationship_columns): JoinPathStep + JoinKeyPair
+    relationship type asof / range: JoinKeyPair.operator (non-equi)
+    fact: Fact
+    dimension / time_dimension: Dimension
+    sample_values, is_enum: SampleValue, ValueDomain(is_closed)
+    cortex_search_service: ValueDomain(kind=reference) for literal grounding
+    metric (table level): BaseMetric
+    metric (view level, derived): DerivedMetric
+    non_additive_dimensions: link non_additive_dimension
+    filter: Segment
+    synonyms: Describable.synonyms
+    variables: SemanticParameter
+    verified_queries: VerifiedExample
+    access_modifier private_access: Visibility(private)
+
+  apache_ossie_osi:
+    semantic model (version, name, datasets, relationships, metrics): SemanticView-level container; one document = one model
+    dataset (name, source, primary_key, unique_keys): SemanticModel + Relation + KeyConstraint
+    field (expression.sql, datatype, label, display_name): SemanticField (Dimension or Fact)
+    field dimension.is_time: Dimension(dimension_type=time)
+    dataset-scoped metric (expression.sql with aggregate): BaseMetric
+    model-scoped metric (spans datasets): DerivedMetric or RatioMetric, inputs parsed from the SQL
+    "AGG(dataset.metric)": MetricInput -> input_metric
+    relationship (from, to, from_columns, to_columns, cardinality ManyToOne/OneToMany/OneToOne): JoinPathStep + JoinKeyPair
+    expression.nonportable_dialects: Bridge implementation per DataSource.dialect
+    extended_metadata.hidden: Visibility(internal)
+    extended_metadata.group_labels: FieldGroup
+    extended_metadata.desired_direction: Metric.direction
+    extended_metadata.default_aggregation: SemanticField hint (Fact)
+    extended_metadata.default_time_granularity: Dimension.min_grain hint
+    ai_context (instructions, synonyms, examples): Describable.synonyms + VerifiedExample.question
+    nonportable_extensions: kept as-is on the object
+# ======================================================================
+# Validation rules (an instance that breaks one is wrong or a new pattern)
+# ======================================================================
+validation_rules:
+  - {id: V01, on: Filter, rule: "stage=row (WHERE) may not contain an aggregate or window", severity: error}
+  - {id: V02, on: Filter, rule: "stage=group (HAVING) should contain an aggregate; if not, suggest moving it to row", severity: warning}
+  - {id: V03, on: Filter, rule: "stage=window (QUALIFY) must reference a window result", severity: error}
+  - {id: V04, on: QueryBlock, rule: "with is_aggregating, every non-aggregate select item must be a grouping key or functionally dependent on one", severity: error}
+  - {id: V05, on: Join, rule: "syntax comma or cross with no join_key and no implied WHERE key = cartesian product; flag", severity: warning}
+  - {id: V06, on: Join, rule: "expected_cardinality one_to_many feeding a sum of the one side = fan-out double count", severity: error}
+  - {id: V07, on: QueryBlock, rule: "two one_to_many joins from the same base = chasm trap", severity: error}
+  - {id: V08, on: RelationReference, rule: "the same Relation used twice needs distinct aliases and role_name", severity: warning}
+  - {id: V09, on: Metric, rule: "additivity=semi_additive requires non_additive_dimension", severity: error}
+  - {id: V10, on: Metric, rule: "additivity=non_additive may not be summed across rollups; PreAggregation must store its parts", severity: error}
+  - {id: V11, on: RatioMetric, rule: "exactly one numerator and one denominator MetricInput", severity: error}
+  - {id: V12, on: CumulativeMetric, rule: "window and grain_to_date are mutually exclusive; needs an agg_time_dimension", severity: error}
+  - {id: V13, on: Metric, rule: "input_metric graph has no cycles", severity: error}
+  - {id: V14, on: Metric, rule: "unit and owner set before certification_status=certified", severity: error}
+  - {id: V15, on: Literal, rule: "a literal compared with a field that has a closed ValueDomain must match a DomainValue", severity: warning}
+  - {id: V16, on: CommonTableExpression, rule: "a grouped CTE that matches a PreAggregation's metrics, dimensions and grain should reuse it", severity: info}
+  - {id: V17, on: PreAggregation, rule: "a query may use it only if its metrics, dimensions, filters and grain are a subset and its grain is coarser or equal", severity: error}
+  - {id: V18, on: SetOperation, rule: "operands have the same column count and compatible types", severity: error}
+  - {id: V19, on: Dimension, rule: "dimension_type=time requires min_grain", severity: error}
+  - {id: V20, on: KeyConstraint, rule: "a foreign key needs references_key, or enforcement=inferred with evidence", severity: warning}
+  - {id: V21, on: OntologyObject, rule: "every required property (card 1 or 1..n) and every required link is present", severity: error}
+  - {id: V22, on: Classifiable, rule: "classification_status=new_pattern goes to the review register", severity: info}
+
+# ======================================================================
+# Classification guide (Chain of Responsibility). First rule that matches wins.
+# ======================================================================
+classification_guide:
+  - {step: 1, ask: "Is it a whole SQL statement?", then: "Query; parse and run DecomposeQuery (rules 2-9 apply to every node, recursively)."}
+  - {step: 2, ask: "Does it produce rows? Named in WITH -> CommonTableExpression; in FROM -> DerivedTable; LATERAL/APPLY -> LateralSubquery; UNION/INTERSECT/EXCEPT -> SetOperation; SELECT ... -> QueryBlock; VALUES -> ValuesRelation; UNNEST -> UnnestRelation; function in FROM -> TableFunctionCall; stored -> Table/View/MaterializedView/ExternalTable; stored and pre-summarized -> PreAggregation.", then: "Link with has_source/refers_to and its body link."}
+  - {step: 3, ask: "Is it a query used as a value, list or test?", then: "SubqueryExpression(usage=scalar/in/exists/any_all) wrapping a QueryExpression."}
+  - {step: 4, ask: "Is it a boolean test?", then: "Condition (leaf) or ConditionGroup (AND/OR); then the clause decides Filter.stage - ON=join, WHERE=row, HAVING=group, QUALIFY=window, FILTER(WHERE)=aggregate_filter. A column=column test across two relations is also a JoinKeyPair (origin where_clause_implicit if in WHERE)."}
+  - {step: 5, ask: "Is it a formula?", then: "Aggregate inside -> AggregateCall; OVER -> WindowCall; CASE -> ConditionalExpression; CAST -> CastExpression; column -> ColumnReference; constant -> Literal (then ground it against ValueDomain); * -> StarReference; else FunctionCall or OperatorExpression."}
+  - {step: 6, ask: "Is it a named column of a relation?", then: "Column (stored) or OutputColumn (query-produced); then set field_role - key, foreign key, dimension attribute, time, measure input, audit."}
+  - {step: 7, ask: "Is it a value seen in or allowed for a field?", then: "SampleValue (seen, with frequency) or DomainValue (allowed, with meaning); group them in a ValueDomain."}
+  - {step: 8, ask: "Is it a governed business number?", then: "Metric. Aggregates one expression -> BaseMetric; divides two metrics -> RatioMetric; formula of metrics -> DerivedMetric; running or to-date -> CumulativeMetric; event A then B -> ConversionMetric; compared with an earlier period -> PeriodOffsetMetric; rank, share or running by a dimension -> WindowMetric. Then fill the contract (unit, additivity, owner) and run V09-V14."}
+  - {step: 9, ask: "Is it something to group or filter by?", then: "Dimension (with type and grain); a join key -> SemanticEntity; a row-level number to aggregate -> Fact; a saved filter -> Segment; a drill order -> Hierarchy."}
+  - {step: 10, ask: "Is it a rule, owner, policy, test or usage record?", then: "AccessPolicy, Principal, QualityCheck, DataContract, UsageStat, GlossaryTerm or LineageEdge."}
+  - {step: 11, ask: "Nothing matched, or two classes matched equally?", then: "classification_status=new_pattern or ambiguous; record in the review register with the raw text. Three similar entries mean the model needs a new class or attribute."}
+
+# ======================================================================
+# Actions (Command) and functions (Visitor / Builder)
+# ======================================================================
+actions:
+  RegisterRelation: {params: [source, qualified_name], creates: [StoredRelation, Field, KeyConstraint]}
+  ProfileField: {params: [field], creates: [FieldProfile, SampleValue], precondition: "field sensitivity allows sampling, else is_masked"}
+  DecomposeQuery: {params: [sql_text, dialect], creates: [Query and its full tree]}
+  ClassifyArtifact: {params: [artifact], sets: [classification_status]}
+  DefineMetric: {params: [name, metric_kind, inputs, unit, additivity], creates: [Metric, MetricInput]}
+  CertifyMetric: {params: [metric], precondition: "V09-V14 pass and an owner is set", sets: [certification_status]}
+  Deprecate: {params: [object, replacement], sets: [certification_status]}
+  CreatePreAggregation: {params: [metrics, dimensions, granularity, refresh_strategy], creates: [PreAggregation]}
+  LinkGlossaryTerm: {params: [term, object], creates: [defines_term link]}
+  AddSynonym: {params: [object, synonym]}
+  RecordLineage: {params: [from, to, transform, query], creates: [LineageEdge]}
+functions:
+  classify: {in: raw artifact, out: class + links, pattern: Chain_of_Responsibility}
+  resolveJoinPath: {in: [Metric, Dimension], out: JoinPath, note: "refuses fan-out and chasm paths"}
+  compileSemanticQuery: {in: SemanticQuery, out: Query, pattern: Builder}
+  inferGrain: {in: QueryExpression, out: grain_key fields, pattern: Visitor}
+  checkAdditivity: {in: [Metric, GroupByItem list], out: ok or reason, pattern: Visitor}
+  matchPreAggregation: {in: SemanticQuery, out: PreAggregation or none, rule: V17}
+  groundLiteral: {in: [Field, text], out: DomainValue or SampleValue}
+  validateFilterStage: {in: Filter, out: ok or suggested stage, rules: [V01, V02, V03]}
+
+# ======================================================================
+# Gap analysis: what each format covers versus the canonical model
+# yes = first-class construct; partial = possible but untyped or limited; no = not in the format
+# Checked against each vendor's docs on 2026-12-11; "not checked" means the docs page could not be read.
+# ======================================================================
+gap_analysis:
+  areas: [physical_catalog, keys, relationships, many_to_many, query_structure, filter_stages, metric_kinds, additivity, pre_aggregation, value_domains_samples, segments, views_facade, parameters, access_policy, verified_examples]
+  osi:        {physical_catalog: partial, keys: yes, relationships: yes, many_to_many: no, query_structure: no, filter_stages: no, metric_kinds: partial, additivity: no, pre_aggregation: no, value_domains_samples: no, segments: no, views_facade: no, parameters: no, access_policy: no, verified_examples: partial}
+  metricflow: {physical_catalog: partial, keys: yes, relationships: partial, many_to_many: no, query_structure: no, filter_stages: partial, metric_kinds: yes, additivity: yes, pre_aggregation: no, value_domains_samples: no, segments: no, views_facade: partial, parameters: no, access_policy: no, verified_examples: no}
+  cube:       {physical_catalog: partial, keys: yes, relationships: yes, many_to_many: partial, query_structure: no, filter_stages: partial, metric_kinds: yes, additivity: partial, pre_aggregation: yes, value_domains_samples: no, segments: yes, views_facade: yes, parameters: partial, access_policy: yes, verified_examples: no}
+  lookml:     {physical_catalog: partial, keys: yes, relationships: yes, many_to_many: yes, query_structure: partial, filter_stages: partial, metric_kinds: yes, additivity: no, pre_aggregation: yes, value_domains_samples: no, segments: partial, views_facade: yes, parameters: yes, access_policy: not checked, verified_examples: no}
+  hex:        {physical_catalog: partial, keys: yes, relationships: yes, many_to_many: no, query_structure: no, filter_stages: partial, metric_kinds: partial, additivity: yes, pre_aggregation: no, value_domains_samples: no, segments: no, views_facade: yes, parameters: no, access_policy: no, verified_examples: no}
+  snowflake:  {physical_catalog: partial, keys: yes, relationships: yes, many_to_many: no, query_structure: no, filter_stages: partial, metric_kinds: partial, additivity: yes, pre_aggregation: no, value_domains_samples: yes, segments: yes, views_facade: yes, parameters: yes, access_policy: partial, verified_examples: yes}
+  palantir:   {physical_catalog: partial, keys: yes, relationships: yes, many_to_many: yes, query_structure: partial, filter_stages: no, metric_kinds: no, additivity: no, pre_aggregation: no, value_domains_samples: partial, segments: partial, views_facade: partial, parameters: partial, access_policy: yes, verified_examples: no}
+  canonical_only:
+    - The structure of SQL itself - query blocks, CTEs, subqueries at any depth, set operations, joins with key pairs, grouping sets, windows - none of the formats model it; they store SQL as opaque text.
+    - Filter stage as an attribute (join, row = pre-aggregation, group = post-aggregation, window), so a misplaced filter is detectable.
+    - One Metric class with a required contract (unit, additivity, kind, owner) and validation, instead of measure versus metric.
+    - Values as objects (ValueDomain, DomainValue, SampleValue) linked to literals, so an agent can ground words to codes.
+    - Links with cardinality on both ends and composition versus aggregation versus association.
+    - A classification guide and review register for artifacts that fit nowhere.

@@ -1,0 +1,128 @@
+# Amazon Redshift engine profile (CAM v3).
+id: redshift
+title: Amazon Redshift
+version_tested: "2025"
+verified_against:
+  - {url: "https://docs.aws.amazon.com/redshift/latest/dg/c_Supported_data_types.html", checked_on: 2026-12-12, method: recalled, covers: ['type list']}
+unverified:
+  - "all cells: no page read on the check date"
+docs:
+  types: https://docs.aws.amazon.com/redshift/latest/dg/c_Supported_data_types.html
+  character: https://docs.aws.amazon.com/redshift/latest/dg/r_Character_types.html
+  interval: https://docs.aws.amazon.com/redshift/latest/dg/r_interval_data_types.html
+  super: https://docs.aws.amazon.com/redshift/latest/dg/r_SUPER_type.html
+  aggregates: https://docs.aws.amazon.com/redshift/latest/dg/r_AVG.html
+  identifiers: https://docs.aws.amazon.com/redshift/latest/dg/r_names.html
+  formats: https://docs.aws.amazon.com/redshift/latest/dg/r_FORMAT_strings.html
+dialect: {sqlglot: redshift, format_syntax: redshift, number_syntax: oracle_number, limit_style: limit}
+storage_model: columnar
+identifiers: {quote_start: '"', quote_end: '"', unquoted_folding: lower, quoted_case_sensitive: false, max_length: 127,
+  note: "quoted names are also folded to lower case unless enable_case_sensitive_identifier is on"}
+null_ordering: nulls_high
+strings: {case_sensitive: true, trailing_spaces_ignored: true, default_collation: case_sensitive}
+time_zone: {session_default: UTC, session_setting: timezone, plain_timestamp_means: timestamp, current_timestamp_type: timestamp with local time zone}
+max_decimal_precision: 38
+types:
+  boolean: BOOLEAN
+  int8: {native: SMALLINT, quality: widened, reason: "no 1-byte integer"}
+  int16: SMALLINT
+  int32: INTEGER
+  int64: BIGINT
+  uint8: {native: SMALLINT, quality: widened, reason: "no unsigned integers"}
+  uint16: {native: INTEGER, quality: widened, reason: "no unsigned integers"}
+  uint32: {native: BIGINT, quality: widened, reason: "no unsigned integers"}
+  uint64: {native: "DECIMAL(20,0)", quality: widened, reason: "no unsigned integers"}
+  int128: {native: "DECIMAL(38,0)", quality: lossy, reason: "39-digit values overflow"}
+  decimal:
+    - {when: precision is null, native: "DECIMAL(38,10)", quality: lossy, reason: "no unbounded decimal; DECIMAL alone is DECIMAL(18,0)"}
+    - {when: precision <= 38, native: "DECIMAL({precision},{scale})", reads: ["NUMERIC({precision}[,{scale}])", "DECIMAL({precision})"]}
+    - {quality: none, fallback: string, reason: "precision above 38"}
+  float32: {native: REAL, reads: [FLOAT4]}
+  float64: {native: DOUBLE PRECISION, reads: [FLOAT8, FLOAT]}
+  char: {native: "CHAR({length})", quality: lossy, reason: "CHAR accepts single-byte characters only"}
+  varchar:
+    - {when: length <= 16383, native: "VARCHAR({length*4})", quality: widened, reason: "VARCHAR length counts bytes; 4 bytes reserved per character", reads: ["VARCHAR({length})", "CHARACTER VARYING({length})"]}
+    - {native: VARCHAR(65535), quality: lossy, reason: "at most 65535 bytes"}
+  string: {native: VARCHAR(65535), quality: lossy, reason: "at most 65535 bytes"}
+  binary: {native: "VARBYTE({length})", quality: emulated, reason: "no fixed-length binary"}
+  varbinary: {native: "VARBYTE({length})", when: length <= 1024000}
+  bytes: {native: VARBYTE(1024000), quality: lossy, reason: "at most 1,024,000 bytes"}
+  date: DATE
+  time:
+    - {when: precision is null or precision == 6, native: TIME, canonical_reading: "time(6)"}
+    - {when: precision < 6, native: TIME, quality: widened, reason: "microsecond precision"}
+    - {native: TIME, quality: lossy, reason: "microsecond precision"}
+  time_tz:
+    - {when: precision is null or precision == 6, native: TIMETZ, canonical_reading: "time(6) with time zone"}
+    - {native: TIMETZ, quality: widened, reason: "microsecond precision"}
+  timestamp:
+    - {when: precision is null or precision == 6, native: TIMESTAMP, canonical_reading: "timestamp(6)"}
+    - {when: precision < 6, native: TIMESTAMP, quality: widened, reason: "microsecond precision"}
+    - {native: TIMESTAMP, quality: lossy, reason: "microsecond precision"}
+  timestamp_ltz:
+    - {when: precision is null or precision == 6, native: TIMESTAMPTZ, canonical_reading: "timestamp(6) with local time zone"}
+    - {when: precision < 6, native: TIMESTAMPTZ, quality: widened, reason: "microsecond precision"}
+    - {native: TIMESTAMPTZ, quality: lossy, reason: "microsecond precision"}
+  interval_ym: INTERVAL YEAR TO MONTH
+  interval_dt:
+    - {when: precision is null or precision == 6, native: INTERVAL DAY TO SECOND, canonical_reading: "interval day to second(6)"}
+    - {native: INTERVAL DAY TO SECOND, quality: lossy, reason: "microsecond precision"}
+  uuid: {native: CHAR(36), quality: emulated, reason: "canonical 8-4-4-4-12 text; ASCII fits CHAR; 36 characters instead of 16 bytes"}
+  json: {native: SUPER, quality: widened, reason: "SUPER holds every JSON value (via JSON_PARSE) and also other Redshift scalars"}
+  variant: {native: SUPER, reason: "SUPER holds typed scalars, arrays and objects"}
+  array: {native: SUPER, quality: emulated, reason: "SUPER array; element type not enforced"}
+  struct: {native: SUPER, quality: emulated, reason: "SUPER object; field types not enforced"}
+  map: {native: SUPER, quality: emulated, reason: "SUPER object; keys are strings"}
+  geometry: {native: GEOMETRY, quality: widened, reason: "SRID per value", canonical_reading: geometry}
+  geography: {native: GEOGRAPHY, when: srid is null or srid == 4326, reason: "WGS 84", canonical_reading: "geography(4326)"}
+aliases:
+  INT2: int16
+  INT4: int32
+  INT: int32
+  INT8: int64
+  BOOL: boolean
+  NUMERIC: "decimal(18,0)"
+  DECIMAL: "decimal(18,0)"
+  TEXT: varchar(256)
+  BPCHAR: char(256)
+  VARCHAR: varchar(256)
+  TIMESTAMP WITHOUT TIME ZONE: timestamp
+  TIMESTAMP WITH TIME ZONE: timestamp with local time zone
+capabilities:
+  qualify: yes
+  pivot: yes
+  unpivot: yes
+  lateral_join: {support: partial, note: "PartiQL unnesting of SUPER in FROM"}
+  asof_join: no
+  match_recognize: no
+  semi_structured_access: {support: yes, note: "PartiQL navigation on SUPER"}
+  unnest: {support: yes, note: "FROM t, t.super_array AS x"}
+  grouping_sets: yes
+  rollup: yes
+  cube: yes
+  filter_clause: no
+  groups_frame: no
+  range_frame_interval: no
+  window_functions: yes
+  recursive_cte: yes
+  merge: yes
+  time_travel: no
+  distinct_on: no
+  ilike: yes
+  nulls_first_last: yes
+  returning: no
+  materialized_view: {support: yes, note: "auto refresh and automatic query rewrite"}
+aggregate_results:
+  - {function: count, argument: any, result: int64}
+  - {function: sum, argument: integer, result: int64}
+  - {function: sum, argument: decimal, result: "decimal(38,{s})"}
+  - {function: sum, argument: float, result: float64}
+  - {function: avg, argument: integer, result: int64, note: "integer AVG truncates the fraction"}
+  - {function: avg, argument: decimal, result: "decimal(38,{s})"}
+  - {function: avg, argument: float, result: float64}
+connection_properties:
+  - {name: host, description: "Cluster or workgroup endpoint", required: true}
+  - {name: port, description: "TCP port", example: "5439"}
+  - {name: database, description: "Database name", required: true}
+  - {name: user, description: "Database user"}
+  - {name: iam, description: "Use IAM authentication (true/false)"}

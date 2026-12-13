@@ -1,0 +1,376 @@
+schema:
+  name: dbt_demo
+  layer: mart
+  relations:
+  - kind: table
+    name: invoice_hdr
+    columns:
+    - name: invoice_id
+      data_type: int64
+    - name: _fivetran_synced
+      data_type: timestamp with local time zone
+    - name: amount
+      data_type: decimal(18,2)
+    - name: status
+      data_type: string
+  - kind: table
+    name: fact_invoices
+    columns:
+    - name: invoice_id
+      data_type: int32
+      nullable: false
+    - name: line_no
+      data_type: int32
+    - name: status
+      data_type: string
+    - name: customer_id
+      data_type: int32
+    - name: amount
+      data_type: decimal(18,2)
+    - name: invoice_date
+      data_type: date
+    keys:
+    - name: pk_fact_invoices
+      key_kind: primary
+      columns:
+      - invoice_id
+  - kind: table
+    name: fact_invoices_v1
+  - kind: table
+    name: snap_customers
+  - kind: table
+    name: monthly_revenue_tbl
+data_project:
+  name: pharma
+  framework: dbt
+  version: 1.0.0
+  sources:
+  - name: erp_fivetran
+    loader: fivetran
+    schema: warehouse.analytics.dbt_demo
+    stewardship:
+      freshness:
+        timestamp_field: _fivetran_synced
+        warn_after:
+          quantity: 12
+          unit: hour
+        error_after:
+          quantity: 24
+          unit: hour
+    tables:
+    - name: invoices
+      identifier: INVOICE_HDR
+      produces: warehouse.analytics.dbt_demo.invoice_hdr
+      loaded_at_field: _fivetran_synced
+  snapshots:
+  - name: snap_customers
+    source: distribution_analytics.erp.customers
+    produces: warehouse.analytics.dbt_demo.snap_customers
+    unique_key:
+    - customer_id
+    strategy: check
+    check_columns:
+    - segment
+    - region
+    hard_deletes: new_record
+    valid_to_current:
+      kind: literal
+      value: '9999-12-31'
+      data_type: date
+  models:
+  - name: fct_invoices
+    description: Invoice fact (doc block fct_invoices)
+    layer: mart
+    group: finance
+    access: protected
+    latest_version: '2'
+    deprecation_date: 2027-06-30
+    tags:
+    - finance
+    depends_on:
+    - erp_fivetran.invoices
+    - distribution_analytics.dim_customer
+    produces: warehouse.analytics.dbt_demo.fact_invoices
+    contract: fct_invoices_contract
+    versions:
+    - v: '1'
+      produces: warehouse.analytics.dbt_demo.fact_invoices_v1
+      deprecation_date: 2026-12-31
+    - v: '2'
+      produces: warehouse.analytics.dbt_demo.fact_invoices
+    materialization:
+      kind: incremental_materialization
+      strategy: merge
+      unique_key:
+      - invoice_id
+      on_schema_change: sync_all_columns
+    unit_tests:
+    - name: test_void_invoices_have_zero_amount
+      given:
+      - input: erp_fivetran.invoices
+        rows:
+        - invoice_id: 1
+          status: void
+          amount: 10
+      expect:
+      - invoice_id: 1
+        amount: 0
+    checks:
+    - check: fct_invoices_contract.invoice_id_unique
+      dimension: uniqueness
+    - check: fct_invoices_contract.status_accepted
+      dimension: validity
+      blocking: false
+    - check: fct_invoices_contract.customer_exists
+      dimension: consistency
+    - check: fct_invoices_contract.amount_range
+      dimension: validity
+    - check: fct_invoices_contract.grain_unique
+      dimension: uniqueness
+    - check: fct_invoices_contract.recent
+      dimension: freshness
+    lineage_identity:
+      namespace: dbt://pharma
+      name: pharma.fct_invoices
+    observed:
+      status: success
+      observed_at: '2026-12-11T23:05:11Z'
+      row_count: 10180
+  exposures:
+  - name: finance_forecast_model
+    exposure_type: ml_model
+    maturity: medium
+    url: https://example.com/ml/forecast
+    depends_on:
+    - fct_invoices
+contract:
+  name: fct_invoices_contract
+  target: warehouse.analytics.dbt_demo.fact_invoices
+  stage: mart
+  enforced: true
+  checks:
+  - name: invoice_id_unique
+    target: warehouse.analytics.dbt_demo.fact_invoices
+    stage: mart
+    spec:
+      kind: unique_check
+      columns:
+      - invoice_id
+  - name: status_accepted
+    target: warehouse.analytics.dbt_demo.fact_invoices
+    stage: mart
+    severity: warn
+    spec:
+      kind: accepted_values_check
+      column: status
+      values:
+      - open
+      - paid
+      - void
+  - name: customer_exists
+    target: warehouse.analytics.dbt_demo.fact_invoices
+    stage: mart
+    spec:
+      kind: relationship_check
+      column: customer_id
+      to: warehouse.analytics.marts.dim_customer
+      to_column: customer_id
+    where:
+      kind: comparison
+      op: gte
+      left:
+        kind: column_ref
+        column: invoice_date
+      right:
+        kind: literal
+        value: '2024-01-01'
+    error_when:
+      op: gt
+      value: 10
+      unit: rows
+    warn_when:
+      op: gt
+      value: 0
+      unit: rows
+  - name: amount_range
+    target: warehouse.analytics.dbt_demo.fact_invoices
+    stage: mart
+    spec:
+      kind: accepted_range_check
+      column: amount
+      minimum: 0
+      maximum: 1000000
+    where:
+      kind: comparison
+      op: neq
+      left:
+        kind: column_ref
+        column: status
+      right:
+        kind: literal
+        value: void
+  - name: grain_unique
+    target: warehouse.analytics.dbt_demo.fact_invoices
+    stage: mart
+    spec:
+      kind: unique_check
+      columns:
+      - invoice_id
+      - line_no
+  - name: recent
+    target: warehouse.analytics.dbt_demo.fact_invoices
+    stage: mart
+    spec:
+      kind: freshness_check
+      expectation:
+        timestamp_field: invoice_date
+        error_after:
+          quantity: 1
+          unit: day
+semantic:
+  name: finance
+  models:
+  - name: invoices
+    source:
+      kind: relation_source
+      relation: warehouse.analytics.dbt_demo.fact_invoices
+    fields:
+    - kind: entity
+      name: invoice
+      entity_type: primary
+      expression:
+        kind: column_ref
+        column: invoice_id
+    - kind: entity
+      name: customer
+      entity_type: foreign
+      expression:
+        kind: column_ref
+        column: customer_id
+    - kind: time_dimension
+      name: invoice_date
+      min_grain: day
+      expression:
+        kind: column_ref
+        column: invoice_date
+    - kind: dimension
+      name: status
+      expression:
+        kind: column_ref
+        column: status
+    measures:
+    - kind: base_measure
+      name: revenue
+      function: sum
+      value:
+        kind: column_ref
+        column: amount
+      agg_time_dimension: invoice_date
+    - kind: base_measure
+      name: customers
+      function: count_distinct
+      value:
+        kind: column_ref
+        column: customer_id
+      agg_time_dimension: invoice_date
+    - kind: base_measure
+      name: open_balance
+      function: sum
+      value:
+        kind: column_ref
+        column: amount
+      agg_time_dimension: invoice_date
+      non_additive:
+        kind: non_additive_spec
+        dimension: invoice_date
+        choose: last
+        within:
+        - customer
+    - kind: base_measure
+      name: invoice_revenue
+      function: sum
+      value:
+        kind: column_ref
+        column: amount
+      agg_time_dimension: invoice_date
+      filters:
+      - kind: filter
+        predicate:
+          kind: comparison
+          op: neq
+          left:
+            kind: semantic_ref
+            target: status
+          right:
+            kind: literal
+            value: void
+  measures:
+  - kind: derived_measure
+    name: revenue_per_customer
+    calculation:
+      kind: ratio
+      numerator:
+        kind: measure_input
+        measure: finance.invoices.invoice_revenue
+      denominator:
+        kind: measure_input
+        measure: finance.invoices.customers
+  - kind: derived_measure
+    name: revenue_mtd
+    calculation:
+      kind: cumulative
+      input:
+        kind: measure_input
+        measure: finance.invoices.revenue
+      grain_to_date: month
+      period_aggregation: first
+  - kind: derived_measure
+    name: revenue_yoy
+    calculation:
+      kind: period_comparison
+      input:
+        kind: measure_input
+        measure: finance.invoices.invoice_revenue
+      offset:
+        kind: grain_duration
+        quantity: 1
+        grain: year
+      comparison: percent_change
+extra:
+  lineage:
+  - source: warehouse.analytics.dbt_demo.invoice_hdr
+    target: warehouse.analytics.dbt_demo.fact_invoices
+    via: pharma.fct_invoices
+    origin: observed
+    transformation: aggregation
+    job:
+      namespace: dbt://pharma
+      name: pharma.fct_invoices
+    source_dataset:
+      namespace: snowflake://example-account
+      name: analytics.dbt_demo.invoice_hdr
+    target_dataset:
+      namespace: snowflake://example-account
+      name: analytics.dbt_demo.fact_invoices
+    facets:
+    - facet: jobType
+      facet_on: job
+      content:
+        processingType: BATCH
+        integration: DBT
+        jobType: MODEL
+    - facet: dataQualityMetrics
+      facet_on: input_dataset
+      content:
+        rowCount: 10234
+  - source: warehouse.analytics.dbt_demo.invoice_hdr.amount
+    target: warehouse.analytics.dbt_demo.fact_invoices.amount
+    via: pharma.fct_invoices
+    origin: observed
+    transformation: aggregation
+    expression: {text: "sum(amount)"}
+  - source: warehouse.analytics.dbt_demo.invoice_hdr.status
+    target: warehouse.analytics.dbt_demo.fact_invoices.amount
+    via: pharma.fct_invoices
+    origin: observed
+    transformation: filter

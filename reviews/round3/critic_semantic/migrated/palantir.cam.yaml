@@ -1,0 +1,429 @@
+model_version: 3.0.0
+projects:
+- kind: semantic_project
+  name: ontology
+  models:
+  - kind: semantic_model
+    stewardship:
+      kind: stewardship
+      lifecycle:
+        kind: lifecycle
+        status: in_review
+      authorship:
+        kind: authorship
+        definition_origin: human
+        documentation_origin: human
+      classification:
+        kind: classification
+    extensions:
+    - vendor: palantir
+      content:
+        backing_datasources:
+        - ri.foundry.dataset.employees
+        - ri.foundry.dataset.employees_hr
+        icon:
+          color: blue
+          name: person
+        plural_display_name: Employees
+        status: active
+        title_key: fullName
+        visibility: prominent
+    name: employee
+    label: Employee
+    source:
+      kind: path_source
+      path:
+      - ri.foundry.dataset.employees
+    primary_entity: employeeId
+    fields:
+    - kind: entity
+      name: employeeId
+      expression:
+        kind: column_ref
+        column: employeeId
+        outer_join_marker: false
+      data_type:
+        kind: string_type
+        fixed: false
+        length_unit: characters
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: dimension
+      name: fullName
+      expression:
+        kind: column_ref
+        column: fullName
+        outer_join_marker: false
+      data_type:
+        kind: string_type
+        fixed: false
+        length_unit: characters
+      visibility: normal
+      shared_property: personName
+      dimension_type: categorical
+    - kind: dimension
+      extensions:
+      - vendor: palantir
+        content:
+          value_type: emailAddress
+      name: email
+      expression:
+        kind: column_ref
+        column: email
+        outer_join_marker: false
+      data_type:
+        kind: string_type
+        fixed: false
+        length_unit: characters
+      visibility: normal
+      value_domain:
+        kind: pattern_domain
+        pattern: ^[^@]+@[^@]+$
+      dimension_type: categorical
+    - kind: entity
+      name: managerId
+      expression:
+        kind: column_ref
+        column: managerId
+        outer_join_marker: false
+      data_type:
+        kind: string_type
+        fixed: false
+        length_unit: characters
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: time_dimension
+      name: hiredOn
+      expression:
+        kind: column_ref
+        column: hiredOn
+        outer_join_marker: false
+      data_type:
+        kind: simple_type
+        name: date
+      visibility: normal
+      min_grain: day
+    - kind: fact
+      stewardship:
+        kind: stewardship
+        lifecycle:
+          kind: lifecycle
+          status: draft
+        authorship:
+          kind: authorship
+          definition_origin: human
+          documentation_origin: human
+        classification:
+          kind: classification
+          sensitivity: restricted
+      name: salary
+      expression:
+        kind: column_ref
+        column: salary
+        outer_join_marker: false
+      data_type:
+        kind: decimal_type
+        floating: false
+      presentation:
+        kind: presentation
+        extensions:
+        - vendor: cam_v2
+          content:
+            hidden: true
+      visibility: normal
+    - kind: dimension
+      name: location
+      expression:
+        kind: column_ref
+        column: location
+        outer_join_marker: false
+      data_type:
+        kind: spatial_type
+        extensions:
+        - vendor: cam_v2
+          content:
+            native_name: Geopoint
+        model: geography
+        shape: any
+        srid: 4326
+      visibility: normal
+      dimension_type: geographic
+    - kind: fact
+      name: heartRate
+      expression:
+        kind: column_ref
+        column: heartRate
+        outer_join_marker: false
+      data_type:
+        kind: simple_type
+        extensions:
+        - vendor: cam_v2
+          content:
+            native_name: TimeSeries
+        name: unknown
+      visibility: normal
+    - kind: fact
+      name: profileEmbedding
+      expression:
+        kind: column_ref
+        column: profileEmbedding
+        outer_join_marker: false
+      data_type:
+        kind: array_type
+        extensions:
+        - vendor: cam_v2
+          content:
+            native_name: Vector
+        element:
+          kind: float_type
+          bits: 64
+          layout: ieee
+        element_nullable: true
+      visibility: normal
+    - kind: dimension
+      name: address
+      expression:
+        kind: column_ref
+        column: address
+        outer_join_marker: false
+      data_type:
+        kind: struct_type
+        fields:
+        - kind: struct_field
+          name: street
+          data_type:
+            kind: string_type
+            fixed: false
+            length_unit: characters
+          nullable: true
+        - kind: struct_field
+          name: city
+          data_type:
+            kind: string_type
+            fixed: false
+            length_unit: characters
+          nullable: true
+      visibility: normal
+      dimension_type: categorical
+    - kind: dimension
+      name: reportCount
+      source_text:
+      - kind: expression_text
+        text: '{}'
+        language: sql
+        dialect: vendor
+      visibility: normal
+      dimension_type: numeric
+      from_measure: ontology.employee.employee_count
+      per_entity: managerId
+    measures:
+    - kind: base_measure
+      name: employee_count
+      visibility: normal
+      function: count
+      distinct: false
+      join_to_timespine: false
+    implements:
+    - Worker
+    visibility: normal
+  - kind: semantic_model
+    extensions:
+    - vendor: palantir
+      content:
+        title_key: name
+    name: project
+    source:
+      kind: path_source
+      path:
+      - ri.foundry.dataset.projects
+    primary_entity: projectId
+    fields:
+    - kind: entity
+      name: projectId
+      expression:
+        kind: column_ref
+        column: projectId
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: dimension
+      name: name
+      expression:
+        kind: column_ref
+        column: name
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    visibility: normal
+  - kind: semantic_model
+    name: staffing
+    description: Join table dataset behind the many-to-many link
+    source:
+      kind: path_source
+      path:
+      - ri.foundry.dataset.staffing
+    fields:
+    - kind: entity
+      name: employeeId
+      expression:
+        kind: column_ref
+        column: employeeId
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: entity
+      name: projectId
+      expression:
+        kind: column_ref
+        column: projectId
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    visibility: normal
+  relationships:
+  - kind: semantic_relationship
+    extensions:
+    - vendor: palantir
+      content:
+        a_side_api_name: directReports
+        b_side_api_name: manager
+    name: manager
+    from_model: employee
+    to_model: employee
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: ontology.employee.managerId
+      to_key:
+        kind: semantic_ref
+        target: ontology.employee.employeeId
+      match: equality
+      null_safe: false
+    join_type: left
+    role: manager
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    extensions:
+    - vendor: palantir
+      content:
+        a_side_api_name: projects
+        b_side_api_name: staff
+    name: staffing
+    from_model: employee
+    to_model: project
+    cardinality: many_to_many
+    join_type: left
+    is_default: true
+    bridge:
+      kind: bridge
+      hops:
+      - kind: bridge_hop
+        model: ontology.staffing
+        enter_keys:
+        - kind: key_pair
+          from_key:
+            kind: semantic_ref
+            target: ontology.employee.employeeId
+          to_key:
+            kind: semantic_ref
+            target: ontology.staffing.employeeId
+          match: equality
+          null_safe: false
+        exit_keys:
+        - kind: key_pair
+          from_key:
+            kind: semantic_ref
+            target: ontology.staffing.projectId
+          to_key:
+            kind: semantic_ref
+            target: ontology.project.projectId
+          match: equality
+          null_safe: false
+    visibility: normal
+  shared_properties:
+  - kind: shared_property
+    name: personName
+    label: Name
+    data_type:
+      kind: string_type
+      fixed: false
+      length_unit: characters
+  interfaces:
+  - kind: object_interface
+    name: Person
+    label: Person
+    properties:
+    - personName
+  - kind: object_interface
+    extensions:
+    - vendor: palantir
+      content:
+        link_types:
+        - api_name: worksAt
+          cardinality: single
+          target: Site
+    name: Worker
+    extends:
+    - Person
+  action_types:
+  - kind: action_type
+    extensions:
+    - vendor: palantir
+      content:
+        failure_message: Cannot manage yourself
+    name: changeManager
+    target_model: employee
+    parameters:
+    - kind: action_parameter
+      name: employee
+      data_type:
+        kind: string_type
+        extensions:
+        - vendor: cam_v2
+          content:
+            native_name: object_reference Employee
+        fixed: false
+        length_unit: characters
+      required: true
+    - kind: action_parameter
+      name: newManager
+      required: false
+    rules:
+    - modify_object employee set managerId = newManager.employeeId
+    submission_criteria:
+    - kind: not
+      operand:
+        kind: comparison
+        op: eq
+        left:
+          kind: column_ref
+          column: newManager
+          outer_join_marker: false
+        right:
+          kind: column_ref
+          column: employee
+          outer_join_marker: false
+access_policies:
+- kind: access_policy
+  extensions:
+  - vendor: palantir
+    content:
+      marking: pii
+  name: pii_marking
+  rule:
+    kind: column_mask_rule
+    targets:
+    - ontology.employee.salary
+    strategy:
+      kind: nullify_mask
+  applies_to:
+  - ontology.employee.salary
+  enabled: true

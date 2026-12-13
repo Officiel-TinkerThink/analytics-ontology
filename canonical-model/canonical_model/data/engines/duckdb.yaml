@@ -1,0 +1,127 @@
+# DuckDB engine profile (CAM v3).
+id: duckdb
+title: DuckDB
+version_tested: "1.4"
+verified_against:
+  - {url: "https://duckdb.org/docs/stable/sql/data_types/overview", checked_on: 2026-12-12, method: recalled, covers: ['type list', 'MERGE INTO from 1.4']}
+unverified:
+  - "MERGE INTO from 1.4 (release notes not read)"
+docs:
+  types: https://duckdb.org/docs/stable/sql/data_types/overview
+  numeric: https://duckdb.org/docs/stable/sql/data_types/numeric
+  timestamp: https://duckdb.org/docs/stable/sql/data_types/timestamp
+  nested: https://duckdb.org/docs/stable/sql/data_types/struct
+  typecasting: https://duckdb.org/docs/stable/sql/data_types/typecasting
+  identifiers: https://duckdb.org/docs/stable/sql/dialect/keywords_and_identifiers
+  null_ordering: https://duckdb.org/docs/stable/sql/query_syntax/orderby
+  formats: https://duckdb.org/docs/stable/sql/functions/dateformat
+dialect: {sqlglot: duckdb, format_syntax: duckdb, number_syntax: printf, limit_style: limit}
+storage_model: columnar
+identifiers: {quote_start: '"', quote_end: '"', unquoted_folding: insensitive, quoted_case_sensitive: false,
+  note: "case is preserved but names compare case-insensitively, quoted or not"}
+null_ordering: nulls_last
+strings: {case_sensitive: true, default_collation: binary}
+time_zone: {session_default: local system zone, session_setting: TimeZone, plain_timestamp_means: timestamp, current_timestamp_type: timestamp with local time zone}
+max_decimal_precision: 38
+string_literals: contextual
+types:
+  boolean: {native: BOOLEAN, reads: [BOOL, LOGICAL]}
+  int8: {native: TINYINT, reads: [INT1]}
+  int16: {native: SMALLINT, reads: [INT2, SHORT]}
+  int32: {native: INTEGER, reads: [INT4, INT, SIGNED]}
+  int64: {native: BIGINT, reads: [INT8, LONG]}
+  int128: HUGEINT
+  uint8: UTINYINT
+  uint16: USMALLINT
+  uint32: UINTEGER
+  uint64: UBIGINT
+  uint128: UHUGEINT
+  decimal:
+    - {when: precision is null, native: "DECIMAL(38,10)", quality: lossy, reason: "no unbounded decimal; DECIMAL alone is DECIMAL(18,3)"}
+    - {when: precision <= 38, native: "DECIMAL({precision},{scale})", reads: ["NUMERIC({precision}[,{scale}])", "DECIMAL({precision})"]}
+    - {quality: none, fallback: float64, fallback_quality: lossy, reason: "precision above 38"}
+  float32: {native: FLOAT, reads: [FLOAT4, REAL]}
+  float64: {native: DOUBLE, reads: [FLOAT8]}
+  char: {native: VARCHAR, quality: emulated, reason: "length not enforced; no padding"}
+  varchar: {native: VARCHAR, quality: widened, reason: "VARCHAR(n) is accepted but the length is not enforced"}
+  string: {native: VARCHAR, reads: [TEXT, STRING]}
+  binary: {native: BLOB, quality: emulated, reason: "no fixed-length binary"}
+  varbinary: {native: BLOB, quality: widened, reason: "no length limit"}
+  bytes: {native: BLOB, reads: [BYTEA, VARBINARY]}
+  bit: {native: BIT, quality: emulated, reason: "BIT is a variable-length bit string; the length is not enforced", canonical_reading: varbit}
+  varbit: {native: BIT, quality: widened, reason: "length not enforced", reads: [BITSTRING], canonical_reading: varbit}
+  date: DATE
+  time:
+    - {when: precision is null or precision == 6, native: TIME, canonical_reading: "time(6)"}
+    - {when: precision < 6, native: TIME, quality: widened, reason: "microsecond precision"}
+    - {native: TIME, quality: lossy, reason: "microsecond precision"}
+  time_tz: {native: TIMETZ, quality: widened, reason: "microsecond precision", reads: [TIME WITH TIME ZONE], canonical_reading: "time(6) with time zone"}
+  timestamp:
+    - {when: precision is null or precision == 6, native: TIMESTAMP, canonical_reading: "timestamp(6)", reads: [DATETIME, TIMESTAMP_US]}
+    - {when: precision == 0, native: TIMESTAMP_S, canonical_reading: timestamp(0)}
+    - {when: precision == 3, native: TIMESTAMP_MS, canonical_reading: timestamp(3)}
+    - {when: precision == 9, native: TIMESTAMP_NS, canonical_reading: timestamp(9)}
+    - {when: precision < 6, native: TIMESTAMP, quality: widened, reason: "microsecond precision"}
+    - {native: TIMESTAMP_NS, quality: widened, reason: "nanosecond precision"}
+  timestamp_ltz:
+    - {when: precision is null or precision == 6, native: TIMESTAMPTZ, canonical_reading: "timestamp(6) with local time zone", reads: [TIMESTAMP WITH TIME ZONE]}
+    - {when: precision < 6, native: TIMESTAMPTZ, quality: widened, reason: "microsecond precision"}
+    - {native: TIMESTAMPTZ, quality: lossy, reason: "microsecond precision"}
+  interval_ym: {native: INTERVAL, quality: widened, reason: "one INTERVAL type holds months, days and microseconds"}
+  interval_dt: {native: INTERVAL, quality: widened, reason: "one INTERVAL type holds months, days and microseconds"}
+  interval: INTERVAL
+  uuid: UUID
+  json: {native: JSON, requires: json extension (autoloaded)}
+  array:
+    - {when: dimension is not null, native: "{element}[{dimension}]", canonical_reading: "array<{element}, {dimension}>"}
+    - {when: element_nullable == false, native: "{element}[]", quality: emulated, reason: "element NOT NULL cannot be declared"}
+    - {native: "{element}[]", reads: ["LIST({element})"]}
+  struct: "STRUCT({fields})"
+  map: "MAP({key}, {value})"
+  geometry: {native: GEOMETRY, quality: widened, reason: "spatial extension; no SRID or shape constraint", requires: spatial extension, canonical_reading: geometry}
+  enum: "ENUM({values})"
+  vector: {native: "{element}[{dimension}]", quality: emulated, reason: "fixed-size ARRAY with array_cosine_similarity; HNSW index via the vss extension"}
+  inet: {native: INET, requires: inet extension}
+  "null": {native: '"NULL"', quality: emulated, reason: "the NULL type is only for literals; use any nullable type"}
+aliases:
+  NUMERIC: "decimal(18,3)"
+  DECIMAL: "decimal(18,3)"
+capabilities:
+  qualify: yes
+  pivot: yes
+  unpivot: yes
+  lateral_join: yes
+  asof_join: yes
+  match_recognize: no
+  semi_structured_access: {support: yes, note: "-> ->> on JSON; struct.field"}
+  unnest: yes
+  grouping_sets: yes
+  rollup: yes
+  cube: yes
+  filter_clause: yes
+  groups_frame: yes
+  range_frame_interval: yes
+  window_functions: yes
+  recursive_cte: yes
+  merge: {support: yes, since: "1.4", note: "MERGE INTO from DuckDB 1.4; INSERT OR REPLACE / ON CONFLICT before"}
+  time_travel: {support: partial, note: "only through DuckLake or Iceberg/Delta extensions"}
+  distinct_on: yes
+  ilike: yes
+  nulls_first_last: yes
+  returning: yes
+  materialized_view: no
+aggregate_results:
+  - {function: count, argument: any, result: int64}
+  - {function: sum, argument: int8, result: int128}
+  - {function: sum, argument: int16, result: int128}
+  - {function: sum, argument: int32, result: int128}
+  - {function: sum, argument: int64, result: int128}
+  - {function: sum, argument: decimal, result: "decimal(38,{s})"}
+  - {function: sum, argument: float, result: float64}
+  - {function: avg, argument: integer, result: float64}
+  - {function: avg, argument: decimal, result: float64}
+  - {function: avg, argument: float, result: float64}
+connection_properties:
+  - {name: database, description: "Database file path or :memory:", required: true}
+  - {name: read_only, description: "Open read-only"}
+  - {name: threads, description: "Worker threads"}

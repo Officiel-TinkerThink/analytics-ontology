@@ -1,0 +1,2540 @@
+{
+"new106": [
+{
+"id": "E01",
+"dialect": "postgres",
+"sql": "SELECT a, b, GROUPING(a, b) AS g, SUM(x), RANK() OVER (PARTITION BY GROUPING(a, b) ORDER BY SUM(x) DESC) FROM t GROUP BY GROUPING SETS ((a, b), (a), ())",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E02",
+"dialect": "postgres",
+"sql": "SELECT a FROM t GROUP BY a HAVING SUM(x) > (SELECT AVG(s) FROM (SELECT SUM(u.x) AS s FROM u WHERE u.a = t.a GROUP BY u.b) z)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E03",
+"dialect": "postgres",
+"sql": "SELECT a, MAX(SUM(x)) OVER () FROM t GROUP BY a HAVING COUNT(DISTINCT b) > 1",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E04",
+"dialect": "postgres",
+"sql": "WITH RECURSIVE r(n) AS (SELECT 1 UNION SELECT n + 1 FROM r WHERE n < 10) SELECT * FROM r",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E05",
+"dialect": "postgres",
+"sql": "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 5 UNION ALL SELECT n * 2 FROM r WHERE n < 3) SELECT * FROM r",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E06",
+"dialect": "postgres",
+"sql": "SELECT * FROM a, LATERAL (SELECT * FROM b WHERE b.k = a.k) x, LATERAL (SELECT * FROM c WHERE c.k = a.k AND c.j = x.j) y",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E07",
+"dialect": "postgres",
+"sql": "SELECT id, COALESCE(a.v, b.v) FROM a FULL JOIN b USING (id)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E08",
+"dialect": "postgres",
+"sql": "SELECT * FROM t WHERE jsonb_path_exists(j, '$.items[*] ? (@.price > 10)') AND j @? '$.a' AND j @@ '$.b == 1'",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E09",
+"dialect": "mysql",
+"sql": "SELECT * FROM t WHERE JSON_CONTAINS(j, '1', '$.a') AND j->>'$.b' = 'x'",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E10",
+"dialect": "postgres",
+"sql": "SELECT regexp_replace(s, 'a+', 'b', 'gi'), s ~* '^ab', regexp_match(s, '(\\d+)', 'i') FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E11",
+"dialect": "bigquery",
+"sql": "SELECT REGEXP_EXTRACT(s, r'(?i)ab(c)'), REGEXP_CONTAINS(s, r'^x') FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.expressions[0].RegexpExtract.expression', 'RawString != Literal') :: SELECT regexp_extract(s, '(?i)ab(c)'), (s RLIKE '^x') FROM t",
+"cq": [],
+"faith": []
+},
+{
+"id": "E12",
+"dialect": "snowflake",
+"sql": "SELECT REGEXP_SUBSTR(s, 'ab', 1, 1, 'ie', 1), s REGEXP 'x' FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E13",
+"dialect": "postgres",
+"sql": "SELECT name FROM t GROUP BY name COLLATE \"C\" ORDER BY name COLLATE \"en_US\" DESC NULLS LAST",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.group.Group.expressions[0].Collate.expression', 'Identifier != Var') :: SELECT name FROM t GROUP BY (name COLLATE C) ORDER BY (name COLLATE en_US) DESC NULLS LAST",
+"cq": [
+"Q08:column(s) name neither grouped nor aggregated"
+],
+"faith": []
+},
+{
+"id": "E14",
+"dialect": "postgres",
+"sql": "SELECT COUNT(DISTINCT x) OVER (PARTITION BY g) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E15",
+"dialect": "postgres",
+"sql": "SELECT STRING_AGG(DISTINCT x, ',' ORDER BY x) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E15b",
+"dialect": "postgres",
+"sql": "SELECT STRING_AGG(x, ',') FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E16",
+"dialect": "postgres",
+"sql": "SELECT SUM(x) FILTER (WHERE y > 0) OVER (PARTITION BY g ORDER BY d ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E17",
+"dialect": "snowflake",
+"sql": "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY x) OVER (PARTITION BY g) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E18",
+"dialect": "bigquery",
+"sql": "SELECT PERCENTILE_CONT(x, 0.5) OVER (PARTITION BY g) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E19",
+"dialect": "snowflake",
+"sql": "SELECT DATE_TRUNC('week', CONVERT_TIMEZONE('UTC', 'America/New_York', ts)) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E20",
+"dialect": "bigquery",
+"sql": "SELECT DATE_TRUNC(d, WEEK(MONDAY)), TIMESTAMP_TRUNC(ts, DAY, 'America/New_York') FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E21",
+"dialect": "postgres",
+"sql": "SELECT date_trunc('week', ts AT TIME ZONE 'Europe/Paris'), date_trunc('day', ts, 'Asia/Tokyo') FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E22",
+"dialect": "postgres",
+"sql": "SELECT d.ds, COALESCE(SUM(o.x), 0) FROM generate_series(DATE '2024-01-01', DATE '2024-12-31', INTERVAL '1 day') AS d(ds) LEFT JOIN o ON o.day = d.ds GROUP BY d.ds",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E23",
+"dialect": "duckdb",
+"sql": "SELECT * FROM range(DATE '2024-01-01', DATE '2024-02-01', INTERVAL 1 DAY) AS s(ds)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E24",
+"dialect": "postgres",
+"sql": "SELECT DATE '2024-01-31' + INTERVAL '1 month', ts - INTERVAL '1 month 2 days' FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E25",
+"dialect": "snowflake",
+"sql": "SELECT DATEADD(month, 1, '2024-01-31'::date), ADD_MONTHS(d, -1), LAST_DAY(d) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E26",
+"dialect": "snowflake",
+"sql": "SELECT TRY_CAST(s AS INT), TRY_TO_NUMBER(s, 10, 2) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E27",
+"dialect": "bigquery",
+"sql": "SELECT SAFE_CAST(s AS INT64), SAFE.PARSE_DATE('%Y%m%d', s), SAFE_DIVIDE(a, b) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E28",
+"dialect": "postgres",
+"sql": "SELECT NULL::int AS a UNION ALL SELECT 1.5 UNION ALL SELECT NULL",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E29",
+"dialect": "postgres",
+"sql": "SELECT * FROM (VALUES (1, 'a', NULL), (2.5, 'bb', DATE '2024-01-01')) v(a, b, c)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E30",
+"dialect": "snowflake",
+"sql": "SELECT * FROM t SAMPLE BERNOULLI (10) SEED (42)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E31",
+"dialect": "postgres",
+"sql": "SELECT * FROM t TABLESAMPLE SYSTEM (5) REPEATABLE (7)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E32",
+"dialect": "snowflake",
+"sql": "SELECT * FROM t AT (TIMESTAMP => '2024-01-01 00:00'::timestamp_tz), u BEFORE (STATEMENT => '8e5d0ca9')",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E33",
+"dialect": "snowflake",
+"sql": "SELECT * FROM t AT (OFFSET => -60*5)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E34",
+"dialect": "databricks",
+"sql": "SELECT * FROM t VERSION AS OF 3 JOIN u TIMESTAMP AS OF '2024-01-01' ON t.k = u.k",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E35",
+"dialect": "bigquery",
+"sql": "SELECT * FROM t FOR SYSTEM_TIME AS OF TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E36",
+"dialect": "snowflake",
+"sql": "CREATE TABLE t2 CLONE t AT (OFFSET => -3600)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E37",
+"dialect": "databricks",
+"sql": "CREATE TABLE t2 SHALLOW CLONE t VERSION AS OF 5",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E38",
+"dialect": "spark",
+"sql": "INSERT OVERWRITE TABLE t PARTITION (dt = '2024-01-01', hr) SELECT a, hr FROM s",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E39",
+"dialect": "databricks",
+"sql": "INSERT INTO t REPLACE WHERE dt >= '2024-01-01' SELECT * FROM s",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E40",
+"dialect": "snowflake",
+"sql": "COPY INTO t FROM @stage/path FILE_FORMAT = (TYPE = CSV SKIP_HEADER = 1) ON_ERROR = CONTINUE",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E41",
+"dialect": "postgres",
+"sql": "EXPLAIN ANALYZE SELECT * FROM t",
+"misfits": [],
+"other": [],
+"oos": [
+"plan_tooling"
+],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "E42",
+"dialect": "postgres",
+"sql": "PREPARE q(int) AS SELECT * FROM t WHERE id = $1; EXECUTE q(5)",
+"misfits": [],
+"other": [],
+"oos": [
+"plan_tooling",
+"plan_tooling"
+],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "E43",
+"dialect": "snowflake",
+"sql": "DECLARE c INT DEFAULT 0; BEGIN c := 1; END",
+"status": "sqlglot_error"
+},
+{
+"id": "E44",
+"dialect": "snowflake",
+"sql": "SELECT f.value:id::int, f.index FROM t, LATERAL FLATTEN(input => t.v:items, path => 'a', recursive => TRUE) f",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E45",
+"dialect": "bigquery",
+"sql": "SELECT s.a, s.b, off FROM t, UNNEST(t.structs) AS s WITH OFFSET AS off",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E46",
+"dialect": "spark",
+"sql": "SELECT explode(arr) AS v, posexplode(m) AS (p, k) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E47",
+"dialect": "spark",
+"sql": "SELECT * FROM t LATERAL VIEW explode(arr) e AS v LATERAL VIEW OUTER posexplode(m) p AS i, w",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E48",
+"dialect": "bigquery",
+"sql": "SELECT `proj.ds.t`.a FROM `proj.ds.t` JOIN `proj`.`ds`.`u` USING (a)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E49",
+"dialect": "postgres",
+"sql": "SELECT \"Name\", name, \"a.b\" FROM \"MySchema\".\"T\"",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E50",
+"dialect": "snowflake",
+"sql": "SELECT \"select\", \"from\".\"order\" FROM \"from\"",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E51",
+"dialect": "mysql",
+"sql": "SELECT /*+ MAX_EXECUTION_TIME(1000) */ a FROM t USE INDEX (i1) -- trailing\n WHERE b = 1 /* inline */",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E52",
+"dialect": "oracle",
+"sql": "SELECT /*+ INDEX(t i1) PARALLEL(4) */ a FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E53",
+"dialect": "tsql",
+"sql": "SELECT a FROM t WITH (NOLOCK) OPTION (RECOMPILE, MAXDOP 1)",
+"misfits": [
+"select.options(held): SELECT a FROM t WITH (NOLOCK) OPTION(RECOMPILE, MAXDOP 1)"
+],
+"other": [],
+"oos": [],
+"rt": "unrendered(unmodeled fragment)",
+"cq": [],
+"faith": []
+},
+{
+"id": "E54",
+"dialect": "postgres",
+"sql": "SELECT a, sum(x) OVER w, avg(x) OVER (w ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t WINDOW w AS (PARTITION BY g ORDER BY d)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E55",
+"dialect": "postgres",
+"sql": "SELECT x, LAG(x, 1, 0) OVER (ORDER BY d), NTH_VALUE(x, 2) FROM LAST OVER (ORDER BY d RANGE BETWEEN INTERVAL '7 days' PRECEDING AND CURRENT ROW EXCLUDE TIES) FROM t",
+"status": "sqlglot_error"
+},
+{
+"id": "E56",
+"dialect": "postgres",
+"sql": "SELECT a, b, SUM(x) FROM t GROUP BY ROLLUP(a, b) HAVING GROUPING(a) = 0 ORDER BY GROUPING(b), a",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E57",
+"dialect": "snowflake",
+"sql": "SELECT a, SUM(x) FROM t GROUP BY ALL HAVING SUM(x) > 0 QUALIFY ROW_NUMBER() OVER (ORDER BY SUM(x) DESC) <= 3",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E58",
+"dialect": "duckdb",
+"sql": "SELECT a, SUM(x) FROM t GROUP BY CUBE (a), GROUPING SETS ((b), (c))",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E59",
+"dialect": "postgres",
+"sql": "SELECT DISTINCT ON (a) a, b FROM t ORDER BY a, b DESC",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E60",
+"dialect": "postgres",
+"sql": "SELECT * FROM t WHERE (a, b) IN (SELECT a, b FROM u) AND (a, b) > (1, 2) AND a = ANY (ARRAY[1, 2])",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E61",
+"dialect": "postgres",
+"sql": "SELECT * FROM t WHERE a IS NOT DISTINCT FROM b AND c IS UNKNOWN AND d IS NOT TRUE",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E62",
+"dialect": "mysql",
+"sql": "SELECT * FROM t WHERE a <=> b",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E63",
+"dialect": "postgres",
+"sql": "SELECT * FROM t WHERE x BETWEEN SYMMETRIC 10 AND 1 AND s NOT ILIKE 'a%' ESCAPE '!' AND s SIMILAR TO '(a|b)%'",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E64",
+"dialect": "postgres",
+"sql": "SELECT ARRAY(SELECT x FROM u WHERE u.k = t.k ORDER BY x), (SELECT ROW(a, b) FROM u LIMIT 1) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E65",
+"dialect": "bigquery",
+"sql": "SELECT STRUCT(1 AS a, 'x' AS b), [1, 2][OFFSET(0)], ARRAY<STRUCT<a INT64>>[(1)] FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.expressions[1].Bracket.this.Array.struct_name_inheritance', 'NoneType != bool') :: SELECT STRUCT(1 AS a, 'x' AS b), ([1, 2])[OFFSET(0)], ARRAY<STRUCT<a INT64>>[1] FROM t",
+"cq": [],
+"faith": []
+},
+{
+"id": "E66",
+"dialect": "duckdb",
+"sql": "SELECT {'a': 1, 'b': [1,2]}, MAP {'k': 1}, list_transform(l, x -> x + 1), l[2:3] FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E67",
+"dialect": "postgres",
+"sql": "SELECT EXTRACT(EPOCH FROM ts), EXTRACT(ISODOW FROM d), d::timestamptz AT TIME ZONE 'UTC' FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E68",
+"dialect": "postgres",
+"sql": "SELECT * FROM t FETCH FIRST 10 PERCENT ROWS WITH TIES",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E69",
+"dialect": "tsql",
+"sql": "SELECT TOP (10) PERCENT WITH TIES a FROM t ORDER BY a",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E70",
+"dialect": "postgres",
+"sql": "WITH x AS MATERIALIZED (SELECT 1), y AS NOT MATERIALIZED (SELECT 2) SELECT * FROM x, y",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E71",
+"dialect": "postgres",
+"sql": "SELECT a FROM t UNION SELECT a FROM u INTERSECT SELECT a FROM v EXCEPT ALL SELECT a FROM w ORDER BY 1 LIMIT 5",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E72",
+"dialect": "duckdb",
+"sql": "SELECT * FROM a UNION ALL BY NAME SELECT * FROM b",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E73",
+"dialect": "snowflake",
+"sql": "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED AND s.del THEN DELETE WHEN MATCHED THEN UPDATE SET t.v = s.v WHEN NOT MATCHED THEN INSERT (id, v) VALUES (s.id, s.v)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E74",
+"dialect": "databricks",
+"sql": "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT * WHEN NOT MATCHED BY SOURCE THEN DELETE",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E75",
+"dialect": "postgres",
+"sql": "SELECT * FROM t1 NATURAL LEFT JOIN t2",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E76",
+"dialect": "snowflake",
+"sql": "SELECT * FROM t ASOF JOIN q MATCH_CONDITION (t.ts >= q.ts) ON t.sym = q.sym",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E77",
+"dialect": "duckdb",
+"sql": "SELECT * FROM t POSITIONAL JOIN u",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E78",
+"dialect": "postgres",
+"sql": "SELECT x, CASE WHEN x > 0 THEN 'p' WHEN x < 0 THEN 'n' END, NULLIF(x, 0), GREATEST(a, b), x % 3, x # 3, -x FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E79",
+"dialect": "duckdb",
+"sql": "SELECT 0.1::DECIMAL(38, 20), 1e308, 123456789012345678901234567890 FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E80",
+"dialect": "postgres",
+"sql": "SELECT ARRAY_AGG(x ORDER BY y DESC NULLS LAST) FILTER (WHERE x IS NOT NULL), MODE() WITHIN GROUP (ORDER BY x) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E81",
+"dialect": "postgres",
+"sql": "SELECT RANK(3) WITHIN GROUP (ORDER BY x), PERCENTILE_DISC(ARRAY[0.25, 0.5]) WITHIN GROUP (ORDER BY x) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E82",
+"dialect": "snowflake",
+"sql": "SELECT a, b FROM t PIVOT (SUM(x) FOR c IN ('p', 'q')) AS pv (a, b, p_sum, q_sum)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E83",
+"dialect": "postgres",
+"sql": "SELECT * FROM t WHERE x = :'var' OR y = $1",
+"status": "sqlglot_error"
+},
+{
+"id": "E84",
+"dialect": "postgres",
+"sql": "SELECT RANK() OVER (ORDER BY 1), SUM(x) OVER (PARTITION BY 1) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E85",
+"dialect": "postgres",
+"sql": "SELECT student, score FROM tests CROSS JOIN UNNEST(scores) AS t(score)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E86",
+"dialect": "trino",
+"sql": "SELECT k, v FROM t CROSS JOIN UNNEST(m) AS u(k, v)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E87",
+"dialect": "tsql",
+"sql": "SELECT * FROM t CROSS APPLY (SELECT TOP 1 * FROM u WHERE u.k = t.k) x OUTER APPLY dbo.f(t.id) y",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E88",
+"dialect": "clickhouse",
+"sql": "WITH 10 AS n, (SELECT max(x) FROM u) AS m SELECT n, m FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E89",
+"dialect": "snowflake",
+"sql": "SELECT * FROM TABLE(GENERATOR(ROWCOUNT => 10))",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E90",
+"dialect": "snowflake",
+"sql": "SELECT t.$1, t.$2 FROM @mystage/file.csv (FILE_FORMAT => 'csv') t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E91",
+"dialect": "bigquery",
+"sql": "SELECT ARRAY_AGG(x IGNORE NULLS ORDER BY y LIMIT 10), ANY_VALUE(n HAVING MAX amt) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E92",
+"dialect": "duckdb",
+"sql": "SELECT * FROM t USING SAMPLE 10% (bernoulli, 7)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E93",
+"dialect": "clickhouse",
+"sql": "SELECT quantiles(0.5, 0.9)(x), uniqExact(y) FROM t SAMPLE 0.1 OFFSET 0.5 FINAL",
+"status": "sqlglot_error"
+},
+{
+"id": "E94",
+"dialect": "postgres",
+"sql": "CREATE TABLE x (id INT PRIMARY KEY, amt NUMERIC CHECK (amt > 0), net NUMERIC GENERATED ALWAYS AS (amt * 0.9) STORED, ref INT REFERENCES y(id))",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E95",
+"dialect": "postgres",
+"sql": "CREATE MATERIALIZED VIEW mv AS SELECT a, SUM(x) FROM t GROUP BY a WITH NO DATA",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E96",
+"dialect": "snowflake",
+"sql": "CREATE OR REPLACE DYNAMIC TABLE d TARGET_LAG = '1 hour' WAREHOUSE = w AS SELECT * FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E97",
+"dialect": "bigquery",
+"sql": "CREATE TABLE ds.t PARTITION BY DATE(ts) CLUSTER BY a OPTIONS (partition_expiration_days = 3) AS SELECT * FROM s",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E98",
+"dialect": "postgres",
+"sql": "DELETE FROM t USING u WHERE t.id = u.id RETURNING t.*",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E99",
+"dialect": "postgres",
+"sql": "UPDATE t SET (a, b) = (SELECT a, b FROM u WHERE u.id = t.id), c = DEFAULT WHERE id = 1",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E100",
+"dialect": "postgres",
+"sql": "GRANT SELECT ON t TO r",
+"misfits": [],
+"other": [],
+"oos": [
+"access_control"
+],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "E101",
+"dialect": "postgres",
+"sql": "SELECT * FROM t1 JOIN t2 ON t1.a = t2.a AND t1.b = t2.b WHERE t1.x = t2.x",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E102",
+"dialect": "duckdb",
+"sql": "SELECT * EXCLUDE (a) REPLACE (b * 2 AS b) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E103",
+"dialect": "bigquery",
+"sql": "SELECT * FROM t WHERE _PARTITIONTIME >= TIMESTAMP('2024-01-01') AND _TABLE_SUFFIX BETWEEN '01' AND '05'",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "E104",
+"dialect": "postgres",
+"sql": "SELECT CAST('1 day' AS INTERVAL DAY TO SECOND(3)), '[1,5)'::int4range @> 3 FROM t",
+"status": "sqlglot_error"
+},
+{
+"id": "E105",
+"dialect": "postgres",
+"sql": "SELECT x FROM t ORDER BY x USING >",
+"status": "sqlglot_error"
+}
+],
+"fixed29": [
+{
+"id": "F03a",
+"dialect": "snowflake",
+"sql": "SELECT LAST_VALUE(x IGNORE NULLS) OVER (ORDER BY d), LAG(x) IGNORE NULLS OVER (ORDER BY d) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F03b",
+"dialect": "postgres",
+"sql": "SELECT sum(x) OVER w, sum(x) OVER (w) FROM t WINDOW w AS (ORDER BY d)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F06",
+"dialect": "spark",
+"sql": "SELECT * FROM a JOIN b ON a.k <=> b.k",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F11",
+"dialect": "snowflake",
+"sql": "SELECT v:a.b[0]::string, v:\"Weird Key\" FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.expressions[0].Cast.to.DataType.this', \"<DType.TEXT: 'TEXT'> != <DType.VARCHAR: 'VARCHAR'>\") :: SELECT CAST(v:a.b[0] AS VARCHAR), v:\"Weird Key\" FROM t",
+"cq": [],
+"faith": []
+},
+{
+"id": "F11b",
+"dialect": "postgres",
+"sql": "SELECT j->'a'->>'b', j#>>'{a,b}', arr[2:3] FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F13",
+"dialect": "postgres",
+"sql": "WITH d AS (DELETE FROM t WHERE x < 0 RETURNING *) SELECT count(*) FROM d",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F15",
+"dialect": "oracle",
+"sql": "SELECT * FROM JSON_TABLE(doc, '$.items[*]' COLUMNS (rn FOR ORDINALITY, id NUMBER PATH '$.id'))",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "unrendered(JSON_TABLE columns / TABLE(t) arguments)",
+"cq": [],
+"faith": []
+},
+{
+"id": "F22",
+"dialect": "postgres",
+"sql": "SELECT j.id FROM (a JOIN b USING (id)) AS j",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F24",
+"dialect": "clickhouse",
+"sql": "SELECT a, count() FROM t GROUP BY a WITH TOTALS",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F24b",
+"dialect": "mysql",
+"sql": "SELECT a, b, sum(x) FROM t GROUP BY a, b WITH ROLLUP",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F27",
+"dialect": "oracle",
+"sql": "SELECT LEVEL, ROWNUM, CONNECT_BY_ISLEAF, SYS_CONNECT_BY_PATH(name, '/') FROM t START WITH pid IS NULL CONNECT BY NOCYCLE PRIOR id = pid ORDER SIBLINGS BY name",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F28a",
+"dialect": "duckdb",
+"sql": "SELECT COLUMNS('a.*') FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F28b",
+"dialect": "snowflake",
+"sql": "SELECT * ILIKE '%id' FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F28c",
+"dialect": "bigquery",
+"sql": "SELECT a FROM t LEFT UNION ALL BY NAME SELECT a, b FROM u",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F28d",
+"dialect": "postgres",
+"sql": "SELECT * FROM t WHERE a = $1 AND b = :b",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F28e",
+"dialect": "tsql",
+"sql": "SELECT * FROM t WHERE a = @a",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F28f",
+"dialect": "duckdb",
+"sql": "FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F28g",
+"dialect": "postgres",
+"sql": "SELECT FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F28h",
+"dialect": "oracle",
+"sql": "SELECT * FROM t MATCH_RECOGNIZE (PARTITION BY s ORDER BY d MEASURES FINAL LAST(A.p) AS lp ONE ROW PER MATCH AFTER MATCH SKIP PAST LAST ROW PATTERN (A B+) DEFINE B AS B.p > PREV(B.p))",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "unrendered(FROM match_recognize)",
+"cq": [],
+"faith": []
+},
+{
+"id": "F12",
+"dialect": "postgres",
+"sql": "INSERT INTO t (a, b) VALUES (1, 2) ON CONFLICT (a) WHERE a > 0 DO NOTHING RETURNING a",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F12b",
+"dialect": "duckdb",
+"sql": "INSERT INTO t BY NAME SELECT 1 AS b, 2 AS a",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F14",
+"dialect": "postgres",
+"sql": "SELECT a, b FROM t WHERE (a, b) IN ((1, 2), (3, 4))",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F17",
+"dialect": "postgres",
+"sql": "SELECT * FROM t1 JOIN t2 USING (k) AS j WHERE j.k > 0",
+"status": "sqlglot_error"
+},
+{
+"id": "F20",
+"dialect": "snowflake",
+"sql": "SELECT * FROM t1 RIGHT OUTER JOIN t2 ON t1.a = t2.a FULL JOIN t3 ON TRUE",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F21",
+"dialect": "postgres",
+"sql": "SELECT * FROM t WHERE tsrange(a, b) && tsrange(c, d) AND (a, b) OVERLAPS (c, d) AND arr @> ARRAY[1]",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F23",
+"dialect": "duckdb",
+"sql": "SELECT * FROM trades ASOF LEFT JOIN quotes ON trades.sym = quotes.sym AND trades.ts >= quotes.ts",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F25",
+"dialect": "postgres",
+"sql": "SELECT x FROM t WHERE x = ANY (SELECT y FROM u) AND x > ALL (SELECT y FROM u) AND x LIKE ANY (ARRAY['a%', 'b%'])",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.where.Where.this.And.expression.Like.expression.Any.this', 'Array != Anonymous') :: SELECT x FROM t WHERE ((x = ANY (SELECT y FROM u)) AND (x > ALL (SELECT y FROM u)) AND (x LIKE ANY ROW(ARRAY['a%', 'b%'])))",
+"cq": [],
+"faith": []
+},
+{
+"id": "F26",
+"dialect": "oracle",
+"sql": "SELECT MAX(sal) KEEP (DENSE_RANK FIRST ORDER BY hire) FROM emp",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "F29",
+"dialect": "mysql",
+"sql": "SELECT * FROM t1, t2 STRAIGHT_JOIN t3 ON t2.a = t3.a",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+}
+],
+"r2": [
+{
+"id": "C01",
+"dialect": "postgres",
+"sql": "SELECT a, (SELECT max(u.y) FROM u WHERE u.k = t.k) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "C02",
+"dialect": "postgres",
+"sql": "SELECT a FROM t WHERE EXISTS (SELECT 1 FROM u WHERE u.k=t.k) AND t.x > (SELECT avg(y) FROM u WHERE u.k=t.k)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "C03",
+"dialect": "postgres",
+"sql": "SELECT a FROM t GROUP BY a HAVING count(*) > (SELECT count(*) FROM u WHERE u.k = t.a)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "C04",
+"dialect": "postgres",
+"sql": "SELECT * FROM t JOIN u ON u.k = t.k AND u.v > (SELECT avg(v) FROM u u2 WHERE u2.k = t.k)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "L01",
+"dialect": "postgres",
+"sql": "SELECT * FROM t, LATERAL (SELECT * FROM u WHERE u.k = t.k ORDER BY u.v DESC LIMIT 3) s",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "L02",
+"dialect": "postgres",
+"sql": "SELECT * FROM t CROSS JOIN LATERAL UNNEST(t.arr) WITH ORDINALITY AS x(v, i)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "L03",
+"dialect": "postgres",
+"sql": "SELECT * FROM t, LATERAL generate_series(1, t.n) AS g(i)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "L04",
+"dialect": "postgres",
+"sql": "SELECT * FROM t LEFT JOIN LATERAL (SELECT 1 AS x) s ON TRUE",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "R01",
+"dialect": "postgres",
+"sql": "WITH RECURSIVE r(id,p) AS (SELECT id, parent FROM tree WHERE parent IS NULL UNION ALL SELECT t.id, t.parent FROM tree t JOIN r ON t.parent = r.id) SEARCH DEPTH FIRST BY id SET ord CYCLE id SET is_cycle USING path SELECT * FROM r",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "R02",
+"dialect": "postgres",
+"sql": "WITH RECURSIVE even AS (SELECT 0 AS n UNION ALL SELECT n+1 FROM odd WHERE n<10), odd AS (SELECT n+1 AS n FROM even) SELECT * FROM even",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "R03",
+"dialect": "postgres",
+"sql": "WITH d AS (DELETE FROM t WHERE x < 0 RETURNING *) SELECT count(*) FROM d",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "R04",
+"dialect": "clickhouse",
+"sql": "WITH 10 AS n SELECT n FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J01",
+"dialect": "postgres",
+"sql": "SELECT * FROM a LEFT JOIN (b JOIN c ON b.id = c.bid) ON a.id = b.aid",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J02",
+"dialect": "postgres",
+"sql": "SELECT j.id FROM (a JOIN b USING (id)) AS j",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J03",
+"dialect": "postgres",
+"sql": "SELECT id FROM a FULL JOIN b USING (id)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J04",
+"dialect": "postgres",
+"sql": "SELECT * FROM a NATURAL LEFT JOIN b",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J05",
+"dialect": "postgres",
+"sql": "-- NATURAL JOIN b USING (x) ON ... (illegal)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J06",
+"dialect": "spark",
+"sql": "SELECT * FROM a LEFT SEMI JOIN b ON a.k = b.k",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J07",
+"dialect": "postgres",
+"sql": "SELECT * FROM a WHERE a.k NOT IN (SELECT k FROM b)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J08",
+"dialect": "snowflake",
+"sql": "SELECT * FROM trades t ASOF JOIN quotes q MATCH_CONDITION (t.ts >= q.ts) ON t.sym = q.sym",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J09",
+"dialect": "duckdb",
+"sql": "SELECT * FROM trades t ASOF LEFT JOIN quotes q ON t.sym = q.sym AND t.ts >= q.ts",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J10",
+"dialect": "postgres",
+"sql": "SELECT * FROM a JOIN b ON a.ts BETWEEN b.s AND b.e",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J11",
+"dialect": "clickhouse",
+"sql": "SELECT * FROM t ANY LEFT JOIN u USING (k)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J12",
+"dialect": "oracle",
+"sql": "SELECT * FROM a, b WHERE a.id = b.id(+)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J13",
+"dialect": "tsql",
+"sql": "SELECT * FROM t CROSS APPLY dbo.fn(t.id) f",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "J14",
+"dialect": "duckdb",
+"sql": "SELECT * FROM a POSITIONAL JOIN b",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "G01",
+"dialect": "postgres",
+"sql": "SELECT a, GROUPING(b), GROUPING_ID(b,c), sum(x) FROM t GROUP BY a, ROLLUP(b,(c,d)), CUBE(e), GROUPING SETS ((f,g), ROLLUP(h), ())",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "G02",
+"dialect": "postgres",
+"sql": "GROUP BY GROUPING SETS (a, (a))",
+"status": "sqlglot_error"
+},
+{
+"id": "G03",
+"dialect": "mysql",
+"sql": "SELECT a, b, sum(x) FROM t GROUP BY a, b WITH ROLLUP",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "A01",
+"dialect": "postgres",
+"sql": "SELECT count(*) FILTER (WHERE x>0), sum(x) FILTER (WHERE y) OVER (PARTITION BY g) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [
+"Q08:column(s) g, x neither grouped nor aggregated"
+],
+"faith": []
+},
+{
+"id": "A02",
+"dialect": "postgres",
+"sql": "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY x), rank(5) WITHIN GROUP (ORDER BY x), mode() WITHIN GROUP (ORDER BY y) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "A03",
+"dialect": "bigquery",
+"sql": "SELECT ARRAY_AGG(x IGNORE NULLS ORDER BY y LIMIT 10) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "A04",
+"dialect": "clickhouse",
+"sql": "SELECT quantiles(0.5, 0.9)(x) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "A05",
+"dialect": "oracle",
+"sql": "SELECT LISTAGG(x, ',') WITHIN GROUP (ORDER BY x) ON OVERFLOW TRUNCATE '...' WITH COUNT FROM t",
+"status": "sqlglot_error"
+},
+{
+"id": "A06",
+"dialect": "bigquery",
+"sql": "SELECT ANY_VALUE(name HAVING MAX amount) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "W01",
+"dialect": "postgres",
+"sql": "SELECT sum(x) OVER w2 FROM t WINDOW w1 AS (PARTITION BY a), w2 AS (w1 ORDER BY b RANGE BETWEEN INTERVAL '7' DAY PRECEDING AND CURRENT ROW EXCLUDE TIES)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "W02",
+"dialect": "snowflake",
+"sql": "SELECT LAST_VALUE(x IGNORE NULLS) OVER (ORDER BY d), LAG(x) IGNORE NULLS OVER (ORDER BY d) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "W03",
+"dialect": "postgres",
+"sql": "SELECT a, sum(sum(x)) OVER () / sum(x) FROM t GROUP BY a",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "W04",
+"dialect": "postgres",
+"sql": "SELECT count(*) OVER w FROM t WINDOW w AS (ORDER BY x ROWS 2 PRECEDING) -- OVER w vs OVER (w)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "W05",
+"dialect": "snowflake",
+"sql": "SELECT a FROM t QUALIFY row_number() OVER (PARTITION BY a ORDER BY b DESC NULLS LAST) = 1",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "W06",
+"dialect": "postgres",
+"sql": "SELECT DISTINCT ON (a) a, b FROM t ORDER BY a, b DESC",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "W07",
+"dialect": "postgres",
+"sql": "SELECT sum(x) OVER (ORDER BY d GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING EXCLUDE CURRENT ROW) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "V01",
+"dialect": "bigquery",
+"sql": "SELECT * FROM t PIVOT (SUM(amt) AS s, COUNT(*) AS c FOR m IN ('JAN' AS jan, 'FEB' AS feb)) AS p",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "V02",
+"dialect": "snowflake",
+"sql": "SELECT * FROM t PIVOT (SUM(amt) FOR m IN (ANY ORDER BY m DESC)) DEFAULT ON NULL (0)",
+"status": "sqlglot_error"
+},
+{
+"id": "V03",
+"dialect": "oracle",
+"sql": "SELECT * FROM t UNPIVOT ((v1, v2) FOR (n1, n2) IN ((a, b) AS ('x','y'), (c, d) AS ('z','w')))",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "V04",
+"dialect": "duckdb",
+"sql": "UNPIVOT t ON COLUMNS(* EXCLUDE (id)) INTO NAME k VALUE v",
+"misfits": [
+"pivot.unpivot_statement(statement): UNPIVOT t ON COLUMNS(* EXCLUDE (id)) INTO NAME k VALUE v"
+],
+"other": [
+"unmappable:pivot.unpivot_statement"
+],
+"oos": [],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "M01",
+"dialect": "snowflake",
+"sql": "SELECT * FROM t MATCH_RECOGNIZE (PARTITION BY s ORDER BY d MEASURES FINAL LAST(B.d) AS ed, MATCH_NUMBER() AS mn ONE ROW PER MATCH AFTER MATCH SKIP PAST LAST ROW PATTERN (A B+) DEFINE B AS price < PREV(price))",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "unrendered(FROM match_recognize)",
+"cq": [],
+"faith": []
+},
+{
+"id": "T01",
+"dialect": "bigquery",
+"sql": "SELECT * FROM t FOR SYSTEM_TIME AS OF TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "T02",
+"dialect": "snowflake",
+"sql": "SELECT * FROM t CHANGES (INFORMATION => APPEND_ONLY) AT (OFFSET => -3600) END (TIMESTAMP => '2024-01-01'::timestamp)",
+"misfits": [
+"table.changes(approximated): CHANGES (INFORMATION => APPEND_ONLY) AT (OFFSET => -3600) EN"
+],
+"other": [],
+"oos": [],
+"rt": "unrendered(CHANGES clause)",
+"cq": [],
+"faith": []
+},
+{
+"id": "T03",
+"dialect": "postgres",
+"sql": "SELECT * FROM t TABLESAMPLE BERNOULLI (10) REPEATABLE (42)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "T04",
+"dialect": "clickhouse",
+"sql": "SELECT * FROM t SAMPLE 0.1 OFFSET 0.5",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "T05",
+"dialect": "duckdb",
+"sql": "SELECT * FROM a JOIN b USING (k) USING SAMPLE 10%",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "T06",
+"dialect": "postgres",
+"sql": "SELECT * FROM (VALUES (1,'a'),(2,'b')) AS v(id, name)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "T07",
+"dialect": "postgres",
+"sql": "VALUES (1),(2) ORDER BY 1 LIMIT 1",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "O01",
+"dialect": "postgres",
+"sql": "SELECT a FROM t UNION ALL SELECT a FROM u ORDER BY 1 LIMIT 5",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "O02",
+"dialect": "bigquery",
+"sql": "SELECT * FROM t LEFT UNION ALL BY NAME SELECT * FROM u",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "O03",
+"dialect": "postgres",
+"sql": "SELECT * FROM t EXCEPT CORRESPONDING BY (a, b) SELECT * FROM u",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Except.kind', 'str != NoneType') :: SELECT * FROM t EXCEPT BY NAME ON (a, b) SELECT * FROM u",
+"cq": [],
+"faith": []
+},
+{
+"id": "Lm1",
+"dialect": "tsql",
+"sql": "SELECT TOP (@n) PERCENT WITH TIES a FROM t ORDER BY a",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "Lm2",
+"dialect": "postgres",
+"sql": "SELECT a FROM t ORDER BY a OFFSET 10 ROWS FETCH NEXT ? ROWS WITH TIES",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.limit.Fetch.direction', \"'NEXT' != 'FIRST'\") :: SELECT a FROM t ORDER BY a OFFSET 10 ROWS FETCH FIRST ? ROWS WITH TIES",
+"cq": [],
+"faith": []
+},
+{
+"id": "Lm3",
+"dialect": "clickhouse",
+"sql": "SELECT * FROM t ORDER BY ts DESC LIMIT 2 BY user_id LIMIT 10",
+"status": "sqlglot_error"
+},
+{
+"id": "N01",
+"dialect": "mysql",
+"sql": "a IS NOT DISTINCT FROM b  vs  a <=> b",
+"status": "sqlglot_error"
+},
+{
+"id": "N02",
+"dialect": "postgres",
+"sql": "CASE status WHEN 'A' THEN 1 ELSE 0 END; CASE WHEN x IS NULL THEN COALESCE(y, NULLIF(z, 0)) END",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "N04",
+"dialect": "postgres",
+"sql": "CAST(x AS DECIMAL(10,2)), TRY_CAST(y AS INT), DATE '2024-01-01', TIMESTAMP WITH TIME ZONE '2024-01-01 00:00+02'",
+"status": "sqlglot_error"
+},
+{
+"id": "N05",
+"dialect": "postgres",
+"sql": "d + INTERVAL '1-2' YEAR TO MONTH",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "N06",
+"dialect": "duckdb",
+"sql": "INTERVAL 5 NANOSECOND / EXTRACT(EPOCH FROM d) / DATE_TRUNC('isoweek', d)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "N07",
+"dialect": "postgres",
+"sql": "ts AT TIME ZONE 'UTC', CONVERT_TIMEZONE('UTC','America/NY', ts)",
+"status": "sqlglot_error"
+},
+{
+"id": "N08",
+"dialect": "postgres",
+"sql": "name COLLATE \"C\"",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "S01",
+"dialect": "snowflake",
+"sql": "v:a.b[0]::string",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "S02",
+"dialect": "postgres",
+"sql": "j->'a'->>'b'",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "S03",
+"dialect": "mysql",
+"sql": "SELECT * FROM JSON_TABLE(doc, '$.items[*]' COLUMNS (rn FOR ORDINALITY, id INT PATH '$.id' NULL ON ERROR, NESTED PATH '$.tags[*]' COLUMNS (tag TEXT PATH '$')))",
+"status": "sqlglot_error"
+},
+{
+"id": "S04",
+"dialect": "snowflake",
+"sql": "SELECT f.value FROM t, LATERAL FLATTEN(input => t.v:items, outer => TRUE) f",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "S05",
+"dialect": "duckdb",
+"sql": "SELECT arr[2:3], [x*2 FOR x IN l IF x>1] FROM t",
+"misfits": [
+"expr.unhandled(opaque): x * 2 FOR x IN l IF x > 1"
+],
+"other": [],
+"oos": [],
+"rt": "unrendered(opaque expression (expr.unhandled: sqlglot Comprehension has no CAM node))",
+"cq": [],
+"faith": []
+},
+{
+"id": "S06",
+"dialect": "bigquery",
+"sql": "SELECT STRUCT<a INT64, b STRING>(1, 'x'), ARRAY<INT64>[1,2], MAP {'k': 1}, TRANSFORM(arr, (x, i) -> x + i)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "P01",
+"dialect": "snowflake",
+"sql": "SELECT * FROM t WHERE a = :a AND b = @b AND c = $c AND d = %(d)s AND e = ${e}",
+"status": "sqlglot_error"
+},
+{
+"id": "P02",
+"dialect": "snowflake",
+"sql": "SELECT * FROM IDENTIFIER(:tbl)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.from_.From.this', 'Table != TableFromRows') :: SELECT * FROM TABLE(identifier(:tbl))",
+"cq": [],
+"faith": []
+},
+{
+"id": "P03",
+"dialect": "snowflake",
+"sql": "SELECT t.$1, t.$2 FROM @stage/path/ (FILE_FORMAT => 'csv', PATTERN => '.*gz') t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "D01",
+"dialect": "tsql",
+"sql": "MERGE INTO t tg USING s sr ON tg.id=sr.id WHEN MATCHED AND sr.del THEN DELETE WHEN MATCHED THEN UPDATE SET v=sr.v WHEN NOT MATCHED THEN INSERT (id,v) VALUES (sr.id,sr.v) WHEN NOT MATCHED BY SOURCE THEN DELETE",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "D02",
+"dialect": "databricks",
+"sql": "MERGE INTO t USING s ON t.id=s.id WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "D03",
+"dialect": "tsql",
+"sql": "WHEN MATCHED BY SOURCE (not SQL)",
+"status": "sqlglot_error"
+},
+{
+"id": "D04",
+"dialect": "postgres",
+"sql": "INSERT INTO t (a,b) VALUES (1,2) ON CONFLICT ON CONSTRAINT t_pk DO UPDATE SET b = EXCLUDED.b WHERE t.b < EXCLUDED.b",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "D05",
+"dialect": "spark",
+"sql": "INSERT OVERWRITE TABLE t PARTITION (dt='2024-01-01') SELECT a, b FROM s",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "D06",
+"dialect": "snowflake",
+"sql": "CREATE OR REPLACE TABLE x AS SELECT * FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "D07",
+"dialect": "postgres",
+"sql": "CREATE TABLE x (id INT PRIMARY KEY, amt NUMERIC CHECK (amt>0), net NUMERIC GENERATED ALWAYS AS (amt*0.9) STORED)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "D08",
+"dialect": "spark",
+"sql": "CREATE TEMPORARY VIEW v AS SELECT 1",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "D09",
+"dialect": "postgres",
+"sql": "UPDATE t SET v = s.v FROM s WHERE t.id = s.id",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "D10",
+"dialect": "postgres",
+"sql": "UPDATE t SET (a, b) = (SELECT x, y FROM s WHERE s.id = t.id)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "D11",
+"dialect": "mysql",
+"sql": "UPDATE t JOIN s ON t.id = s.id SET t.v = s.v",
+"misfits": [
+"update.multi_table(statement): t JOIN s ON t.id = s.id"
+],
+"other": [
+"unmappable:update.multi_table"
+],
+"oos": [],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "D12",
+"dialect": "postgres",
+"sql": "DELETE FROM t USING s WHERE t.id = s.id RETURNING t.*",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "D13",
+"dialect": "snowflake",
+"sql": "INSERT ALL WHEN a>0 THEN INTO p VALUES (a) ELSE INTO n VALUES (a) SELECT a FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "K01",
+"dialect": "oracle",
+"sql": "SELECT id, LEVEL, SYS_CONNECT_BY_PATH(name,'/'), CONNECT_BY_ROOT name FROM emp START WITH mgr IS NULL CONNECT BY NOCYCLE PRIOR id = mgr ORDER SIBLINGS BY name",
+"misfits": [
+"call.unwritten(opaque): CONNECT_BY_ROOT name"
+],
+"other": [],
+"oos": [],
+"rt": "unrendered(opaque expression (call.unwritten: sqlglot ConnectByRoot is not written as a cal)",
+"cq": [],
+"faith": []
+},
+{
+"id": "X01",
+"dialect": "clickhouse",
+"sql": "SELECT * FROM t LEFT ARRAY JOIN arr AS a",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.joins[0].Join.kind', \"'ARRAY' != 'CROSS'\") :: SELECT * FROM t CROSS JOIN arrayJoin(arr)(a)",
+"cq": [],
+"faith": [
+"table_function_call arrayJoin not in text"
+]
+},
+{
+"id": "X02",
+"dialect": "clickhouse",
+"sql": "SELECT a FROM t PREWHERE b = 1 WHERE c > 0",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "X03",
+"dialect": "bigquery",
+"sql": "SELECT AS STRUCT 1 AS a, 2 AS b",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "X04",
+"dialect": "bigquery",
+"sql": "SELECT x, off FROM t, UNNEST(t.arr) AS x WITH OFFSET",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "X05",
+"dialect": "spark",
+"sql": "SELECT * FROM t LATERAL VIEW OUTER posexplode(arr) e AS pos, v",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "X06",
+"dialect": "snowflake",
+"sql": "SELECT * EXCLUDE (a) RENAME (b AS c) REPLACE (d*2 AS d) FROM t",
+"status": "sqlglot_error"
+},
+{
+"id": "X07",
+"dialect": "postgres",
+"sql": "SELECT * FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "X08",
+"dialect": "snowflake",
+"sql": "SELECT * FROM TABLE(my_udtf(t.x) OVER (PARTITION BY t.g ORDER BY t.d))",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "X09",
+"dialect": "duckdb",
+"sql": "SELECT max(COLUMNS('^amt_')) FROM t",
+"misfits": [
+"star.columns_expr(opaque): COLUMNS('^amt_')"
+],
+"other": [],
+"oos": [],
+"rt": "unrendered(opaque expression (star.columns_expr: COLUMNS(...) as a value: only a select ite)",
+"cq": [],
+"faith": []
+},
+{
+"id": "X10",
+"dialect": "duckdb",
+"sql": "FROM t   (DuckDB: SELECT *)   vs   SELECT FROM t (PG: zero columns)",
+"status": "sqlglot_error"
+},
+{
+"id": "X11",
+"dialect": "postgres",
+"sql": "SELECT * FROM t FOR UPDATE SKIP LOCKED",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+}
+]
+}

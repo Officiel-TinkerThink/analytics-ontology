@@ -1,0 +1,45 @@
+# Palantir Ontology (object types, properties, link types, interfaces, shared properties, value types, action types), as YAML for the critique.
+shared_properties:
+  - {api_name: personName, display_name: Name, base_type: String}
+value_types:
+  - {api_name: emailAddress, base_type: String, constraints: {regex: "^[^@]+@[^@]+$"}}
+interfaces:
+  - {api_name: Person, display_name: Person, properties: [personName], extends: []}
+  - {api_name: Worker, extends: [Person], link_types: [{api_name: worksAt, target: Site, cardinality: single}]}
+object_types:
+  - api_name: Employee
+    display_name: Employee
+    plural_display_name: Employees
+    icon: {name: person, color: blue}
+    status: active
+    visibility: prominent
+    implements: [Worker]
+    primary_key: employeeId
+    title_key: fullName
+    backing_datasources: [ri.foundry.dataset.employees, ri.foundry.dataset.employees_hr]
+    properties:
+      - {api_name: employeeId, base_type: String}
+      - {api_name: fullName, base_type: String, shared_property: personName}
+      - {api_name: email, base_type: String, value_type: emailAddress}
+      - {api_name: managerId, base_type: String}
+      - {api_name: hiredOn, base_type: Date}
+      - {api_name: salary, base_type: Decimal, visibility: hidden, markings: [pii]}
+      - {api_name: location, base_type: Geopoint}
+      - {api_name: heartRate, base_type: TimeSeries}
+      - {api_name: profileEmbedding, base_type: Vector}
+      - {api_name: address, base_type: Struct, fields: [{name: street, type: String}, {name: city, type: String}]}
+      - {api_name: reportCount, derived: {aggregate: count, over_link: directReports}}
+  - api_name: Project
+    primary_key: projectId
+    title_key: name
+    properties:
+      - {api_name: projectId, base_type: String}
+      - {api_name: name, base_type: String}
+link_types:
+  - {api_name: manager, object_a: Employee, object_b: Employee, a_side_api_name: directReports, b_side_api_name: manager, cardinality: one_to_many, foreign_key: managerId}
+  - {api_name: staffing, object_a: Employee, object_b: Project, a_side_api_name: projects, b_side_api_name: staff, cardinality: many_to_many, join_table: ri.foundry.dataset.staffing}
+action_types:
+  - api_name: changeManager
+    parameters: [{id: employee, type: object_reference Employee, required: true}, {id: newManager, type: object_reference Employee}]
+    rules: [{modify_object: employee, set: {managerId: newManager.employeeId}}]
+    submission_criteria: [{condition: "newManager != employee", failure_message: Cannot manage yourself}]

@@ -1,0 +1,137 @@
+# Microsoft SQL Server engine profile (CAM v3).
+id: sqlserver
+title: Microsoft SQL Server
+version_tested: "2022"
+version: "2022"
+verified_against:
+  - {url: "https://learn.microsoft.com/en-us/sql/t-sql/data-types/datetimeoffset-transact-sql", checked_on: 2026-12-12, method: fetched,
+     covers: ["DATETIMEOFFSET fractional seconds precision 0 to 7"]}
+  - {url: "https://learn.microsoft.com/en-us/sql/t-sql/data-types/vector-data-type", checked_on: 2026-12-12, method: fetched,
+     covers: ["VECTOR applies to SQL Server 2025 and Azure SQL, not 2022", "float32 vectors up to 1998 dimensions"]}
+  - {url: "https://learn.microsoft.com/en-us/sql/t-sql/data-types/data-types-transact-sql", checked_on: 2026-12-12, method: fetched,
+     covers: ["vector and json are listed data types"]}
+unverified:
+  - "native JSON type from SQL Server 2025 (the json type page was not read)"
+  - "SUM/AVG result types per integer width (from the SUM/AVG pages as remembered)"
+docs:
+  types: https://learn.microsoft.com/en-us/sql/t-sql/data-types/data-types-transact-sql
+  conversion: https://learn.microsoft.com/en-us/sql/t-sql/data-types/data-type-conversion-database-engine
+  precedence: https://learn.microsoft.com/en-us/sql/t-sql/data-types/data-type-precedence-transact-sql
+  aggregates: https://learn.microsoft.com/en-us/sql/t-sql/functions/sum-transact-sql
+  identifiers: https://learn.microsoft.com/en-us/sql/relational-databases/databases/database-identifiers
+  formats: https://learn.microsoft.com/en-us/sql/t-sql/functions/cast-and-convert-transact-sql
+  connection: https://learn.microsoft.com/en-us/sql/connect/odbc/dsn-connection-string-attribute
+dialect: {sqlglot: tsql, format_syntax: dotnet, number_syntax: dotnet_number, limit_style: top, concat_operator: "+", boolean_literals: false}
+storage_model: hybrid
+identifiers: {quote_start: "[", quote_end: "]", unquoted_folding: insensitive, quoted_case_sensitive: false, max_length: 128,
+  note: "case sensitivity follows the database collation; double quotes work with QUOTED_IDENTIFIER ON"}
+null_ordering: nulls_low
+strings: {case_sensitive: false, accent_sensitive: true, trailing_spaces_ignored: true, default_collation: SQL_Latin1_General_CP1_CI_AS}
+time_zone: {session_default: server OS time zone, plain_timestamp_means: timestamp(3), current_timestamp_type: timestamp(3),
+  note: "no session time zone; CURRENT_TIMESTAMP is DATETIME in server local time; use SYSDATETIMEOFFSET() and AT TIME ZONE"}
+max_decimal_precision: 38
+types:
+  boolean: {native: BIT, quality: emulated, reason: "BIT is a 0/1 number; predicates are not values"}
+  int8: {native: SMALLINT, quality: widened, reason: "TINYINT is unsigned 0..255"}
+  uint8: TINYINT
+  int16: SMALLINT
+  int32: {native: INT, reads: [INTEGER]}
+  int64: BIGINT
+  uint16: {native: INT, quality: widened, reason: "no unsigned integers beyond TINYINT"}
+  uint32: {native: BIGINT, quality: widened, reason: "no unsigned integers beyond TINYINT"}
+  uint64: {native: "DECIMAL(20,0)", quality: widened, reason: "no unsigned integers beyond TINYINT"}
+  int128: {native: "DECIMAL(38,0)", quality: lossy, reason: "39-digit values overflow"}
+  decimal:
+    - {when: precision is null, native: "DECIMAL(38,10)", quality: lossy, reason: "no unbounded decimal; DECIMAL alone is DECIMAL(18,0)"}
+    - {when: precision <= 38, native: "DECIMAL({precision},{scale})", reads: ["NUMERIC({precision}[,{scale}])", "DECIMAL({precision})"]}
+    - {quality: none, fallback: string, reason: "precision above 38"}
+  float32: {native: REAL, reads: ["FLOAT(24)"]}
+  float64: {native: FLOAT, reads: ["FLOAT(53)", DOUBLE PRECISION]}
+  char: {native: "NCHAR({length})", when: length <= 4000, reads: ["CHAR({length})"]}
+  varchar:
+    - {when: length <= 4000, native: "NVARCHAR({length})", reads: ["VARCHAR({length})"]}
+    - {native: NVARCHAR(MAX), quality: widened, reason: "lengths above 4000 use MAX"}
+  string: NVARCHAR(MAX)
+  binary: {native: "BINARY({length})", when: length <= 8000}
+  varbinary:
+    - {when: length <= 8000, native: "VARBINARY({length})"}
+    - {native: VARBINARY(MAX), quality: widened, reason: "lengths above 8000 use MAX"}
+  bytes: VARBINARY(MAX)
+  date: DATE
+  time:
+    - {when: precision is null or precision <= 7, native: "TIME[({precision})]"}
+    - {native: TIME(7), quality: lossy, reason: "100-nanosecond precision"}
+  timestamp:
+    - {when: precision is null or precision <= 7, native: "DATETIME2[({precision})]"}
+    - {native: DATETIME2(7), quality: lossy, reason: "100-nanosecond precision"}
+  timestamp_ltz:
+    - {when: precision is null or precision <= 7, native: "DATETIMEOFFSET[({precision})]", quality: emulated, reason: "stores an offset as well; write +00:00 to keep instant semantics"}
+    - {native: DATETIMEOFFSET(7), quality: lossy, reason: "100-nanosecond precision (at most 7 fraction digits); an offset is stored as well"}
+  timestamp_tz:
+    - {when: precision is null or precision <= 7, native: "DATETIMEOFFSET[({precision})]"}
+    - {native: DATETIMEOFFSET(7), quality: lossy, reason: "100-nanosecond precision (at most 7 fraction digits)"}
+  uuid: {native: UNIQUEIDENTIFIER, quality: emulated, reason: "sorts by byte groups, not in text order"}
+  json:
+    - {native: JSON, since: "2025", doc: "native json type in SQL Server 2025 and Azure SQL"}
+    - {native: NVARCHAR(MAX), quality: emulated, reason: "JSON as text with ISJSON checks; native JSON type only from SQL Server 2025 (and Azure SQL)"}
+  xml: XML
+  geometry: {native: GEOMETRY, quality: widened, reason: "SRID is per value, not declared", canonical_reading: geometry}
+  geography: {native: GEOGRAPHY, quality: widened, reason: "SRID is per value, not declared", canonical_reading: geography}
+  vector: {native: "VECTOR({dimension})", when: element == float32 and dimension <= 1998, since: "2025", doc: "SQL Server 2025, Azure SQL; at_version('2025') to use it"}
+aliases:
+  DATETIME: timestamp(3)
+  SMALLDATETIME: timestamp(0)
+  NVARCHAR(MAX): string
+  VARCHAR(MAX): string
+  VARBINARY(MAX): bytes
+  TEXT: string
+  NTEXT: string
+  IMAGE: bytes
+  MONEY: "decimal(19,4)"
+  SMALLMONEY: "decimal(10,4)"
+  NUMERIC: "decimal(18,0)"
+  DECIMAL: "decimal(18,0)"
+  BIT: boolean
+capabilities:
+  qualify: no
+  pivot: yes
+  unpivot: yes
+  lateral_join: {support: yes, note: "CROSS APPLY / OUTER APPLY"}
+  asof_join: no
+  match_recognize: no
+  semi_structured_access: {support: partial, note: "JSON_VALUE / OPENJSON on text"}
+  unnest: {support: partial, note: "OPENJSON, STRING_SPLIT"}
+  grouping_sets: yes
+  rollup: yes
+  cube: yes
+  filter_clause: no
+  groups_frame: no
+  range_frame_interval: {support: no, note: "RANGE only with UNBOUNDED / CURRENT ROW"}
+  window_functions: yes
+  recursive_cte: {support: yes, note: "WITH without the RECURSIVE keyword"}
+  merge: yes
+  time_travel: {support: partial, note: "system-versioned temporal tables FOR SYSTEM_TIME AS OF"}
+  distinct_on: no
+  ilike: no
+  nulls_first_last: no
+  returning: {support: partial, note: "the OUTPUT clause, not RETURNING: different position and syntax (OUTPUT inserted.*)"}
+  materialized_view: {support: partial, note: "indexed views"}
+aggregate_results:
+  - {function: count, argument: any, result: int32, note: "COUNT_BIG returns bigint"}
+  - {function: sum, argument: int8, result: int32}
+  - {function: sum, argument: uint8, result: int32}
+  - {function: sum, argument: int16, result: int32}
+  - {function: sum, argument: int32, result: int32, note: "overflows above 2^31; cast to BIGINT first"}
+  - {function: sum, argument: int64, result: int64}
+  - {function: sum, argument: decimal, result: "decimal(38,{s})"}
+  - {function: sum, argument: float, result: float64}
+  - {function: avg, argument: integer, result: int32, note: "integer AVG truncates; cast to DECIMAL first"}
+  - {function: avg, argument: int64, result: int64}
+  - {function: avg, argument: decimal, result: "decimal(38,{max(s,6)})"}
+  - {function: avg, argument: float, result: float64}
+connection_properties:
+  - {name: server, description: "Host[,port] or host\\instance", required: true}
+  - {name: database, description: "Initial catalog"}
+  - {name: encrypt, description: "yes / no / strict"}
+  - {name: trust_server_certificate, description: "Skip certificate validation (not recommended)"}
+  - {name: application_intent, description: "ReadOnly routes to a readable secondary"}

@@ -1,0 +1,746 @@
+[
+ {
+  "source": "probe",
+  "id": "probe_win_ignore_nulls",
+  "dialect": "snowflake",
+  "sql": "SELECT LAST_VALUE(price IGNORE NULLS) OVER (PARTITION BY sku ORDER BY ts) FROM prices"
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_lag_ignore_nulls",
+  "dialect": "snowflake",
+  "sql": "SELECT LAG(price, 1) IGNORE NULLS OVER (PARTITION BY sku ORDER BY ts) AS prev_price FROM prices"
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_first_value_respect",
+  "dialect": "bigquery",
+  "sql": "SELECT FIRST_VALUE(x RESPECT NULLS) OVER (ORDER BY t) FROM s"
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_groups_exclude",
+  "dialect": "postgres",
+  "sql": "SELECT SUM(x) OVER (ORDER BY d GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING EXCLUDE TIES) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_range_interval",
+  "dialect": "postgres",
+  "sql": "SELECT AVG(v) OVER (ORDER BY d RANGE BETWEEN INTERVAL '7 days' PRECEDING AND CURRENT ROW) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_named_extend",
+  "dialect": "postgres",
+  "sql": "SELECT RANK() OVER w, SUM(x) OVER (w ROWS UNBOUNDED PRECEDING) FROM t WINDOW w AS (PARTITION BY g ORDER BY d)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_nth_value_from_last",
+  "dialect": "snowflake",
+  "sql": "SELECT NTH_VALUE(x, 2) FROM LAST OVER (ORDER BY d ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_qualify",
+  "dialect": "duckdb",
+  "sql": "SELECT * FROM orders QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC) = 1"
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_agg_filter_over",
+  "dialect": "postgres",
+  "sql": "SELECT COUNT(*) FILTER (WHERE status = 'paid') OVER (PARTITION BY c) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_keep_dense_rank",
+  "dialect": "oracle",
+  "sql": "SELECT MAX(salary) KEEP (DENSE_RANK FIRST ORDER BY hire_date) FROM emp"
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_percent_rank",
+  "dialect": "postgres",
+  "sql": "SELECT PERCENT_RANK() OVER (ORDER BY x), CUME_DIST() OVER (ORDER BY x), NTILE(4) OVER (ORDER BY x) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_within_group",
+  "dialect": "postgres",
+  "sql": "SELECT PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY latency DESC) FROM reqs"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_mode",
+  "dialect": "postgres",
+  "sql": "SELECT MODE() WITHIN GROUP (ORDER BY city) FROM people"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_mode_plain",
+  "dialect": "duckdb",
+  "sql": "SELECT MODE(city) FROM people"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_listagg_within",
+  "dialect": "snowflake",
+  "sql": "SELECT LISTAGG(DISTINCT name, ', ') WITHIN GROUP (ORDER BY name) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_group_concat_sep",
+  "dialect": "mysql",
+  "sql": "SELECT GROUP_CONCAT(DISTINCT name ORDER BY name DESC SEPARATOR '; ') FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_array_agg_order",
+  "dialect": "postgres",
+  "sql": "SELECT ARRAY_AGG(x ORDER BY y NULLS LAST) FILTER (WHERE x IS NOT NULL) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_count_if",
+  "dialect": "duckdb",
+  "sql": "SELECT COUNT_IF(x > 0), ARG_MAX(name, score), APPROX_COUNT_DISTINCT(u) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_countif_approx",
+  "dialect": "bigquery",
+  "sql": "SELECT COUNTIF(x > 0), APPROX_QUANTILES(v, 4) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_grouping_fn",
+  "dialect": "postgres",
+  "sql": "SELECT GROUPING(a, b), SUM(x) FROM t GROUP BY CUBE (a, b)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_hypothetical_rank",
+  "dialect": "postgres",
+  "sql": "SELECT RANK(100) WITHIN GROUP (ORDER BY score) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_string_agg_within",
+  "dialect": "tsql",
+  "sql": "SELECT STRING_AGG(name, ',') WITHIN GROUP (ORDER BY name) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_listagg_overflow",
+  "dialect": "snowflake",
+  "sql": "SELECT LISTAGG(name, ',') FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_mixed",
+  "dialect": "postgres",
+  "sql": "SELECT a, b, c, SUM(x) FROM t GROUP BY a, ROLLUP (b), CUBE (c)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_sets_nested",
+  "dialect": "postgres",
+  "sql": "SELECT a, b, SUM(x) FROM t GROUP BY GROUPING SETS ((a, b), a, ROLLUP (b), ())"
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_with_rollup",
+  "dialect": "mysql",
+  "sql": "SELECT region, product, SUM(sales) FROM s GROUP BY region, product WITH ROLLUP"
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_with_totals",
+  "dialect": "clickhouse",
+  "sql": "SELECT region, SUM(sales) FROM s GROUP BY region WITH TOTALS"
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_all",
+  "dialect": "duckdb",
+  "sql": "SELECT region, SUM(sales) FROM s GROUP BY ALL"
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_alias",
+  "dialect": "bigquery",
+  "sql": "SELECT EXTRACT(YEAR FROM d) AS y, COUNT(*) FROM t GROUP BY y HAVING COUNT(*) > 1"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_asof",
+  "dialect": "duckdb",
+  "sql": "SELECT * FROM trades t ASOF JOIN quotes q ON t.sym = q.sym AND t.ts >= q.ts"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_asof_match",
+  "dialect": "snowflake",
+  "sql": "SELECT * FROM trades t ASOF JOIN quotes q MATCH_CONDITION (t.ts >= q.ts) ON t.sym = q.sym"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_lateral",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM customers c CROSS JOIN LATERAL (SELECT * FROM orders o WHERE o.cid = c.id ORDER BY o.ts DESC LIMIT 3) recent"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_left_lateral_on_true",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM c LEFT JOIN LATERAL (SELECT 1 AS x) l ON TRUE"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_unnest_offset",
+  "dialect": "bigquery",
+  "sql": "SELECT e, o FROM t, UNNEST(t.events) AS e WITH OFFSET AS o"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_unnest_ordinality",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM UNNEST(ARRAY[10, 20]) WITH ORDINALITY AS u(v, n)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_lateral_flatten",
+  "dialect": "snowflake",
+  "sql": "SELECT f.value:name::string FROM t, LATERAL FLATTEN(input => t.payload:items) f"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_lateral_view_posexplode",
+  "dialect": "hive",
+  "sql": "SELECT id, pos, val FROM t LATERAL VIEW POSEXPLODE(arr) p AS pos, val"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_array_join",
+  "dialect": "clickhouse",
+  "sql": "SELECT id, tag FROM t ARRAY JOIN tags AS tag"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_generate_series",
+  "dialect": "postgres",
+  "sql": "SELECT d FROM generate_series(DATE '2024-01-01', DATE '2024-12-31', INTERVAL '1 month') AS g(d)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_values",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM (VALUES (1, 'a'), (2, 'b')) AS v(id, name)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_pivot",
+  "dialect": "snowflake",
+  "sql": "SELECT * FROM monthly_sales PIVOT (SUM(amount) FOR month IN ('JAN', 'FEB', 'MAR')) AS p (empid, jan, feb, mar)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_pivot_any",
+  "dialect": "snowflake",
+  "sql": "SELECT * FROM monthly_sales PIVOT (SUM(amount) FOR month IN (ANY ORDER BY month)) AS p"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_unpivot",
+  "dialect": "snowflake",
+  "sql": "SELECT * FROM t UNPIVOT (sales FOR month IN (jan, feb, mar))"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_pivot_duckdb",
+  "dialect": "duckdb",
+  "sql": "PIVOT cities ON year USING SUM(population)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_match_recognize",
+  "dialect": "snowflake",
+  "sql": "SELECT * FROM stock MATCH_RECOGNIZE (PARTITION BY sym ORDER BY ts MEASURES FIRST(price) AS start_price, LAST(price) AS end_price ONE ROW PER MATCH AFTER MATCH SKIP PAST LAST ROW PATTERN (A B+ C) DEFINE B AS price < PREV(price), C AS price > PREV(price)) AS m"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_time_travel_at",
+  "dialect": "snowflake",
+  "sql": "SELECT * FROM orders AT (TIMESTAMP => '2024-01-01'::TIMESTAMP)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_time_travel_system",
+  "dialect": "bigquery",
+  "sql": "SELECT * FROM orders FOR SYSTEM_TIME AS OF TIMESTAMP '2024-01-01'"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_tablesample",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM big TABLESAMPLE BERNOULLI (10) REPEATABLE (42)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_cross_apply",
+  "dialect": "tsql",
+  "sql": "SELECT * FROM c CROSS APPLY (SELECT TOP 1 * FROM o WHERE o.cid = c.id ORDER BY ts DESC) x"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_positional",
+  "dialect": "duckdb",
+  "sql": "SELECT * FROM a POSITIONAL JOIN b"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_semi_anti",
+  "dialect": "duckdb",
+  "sql": "SELECT * FROM a SEMI JOIN b ON a.id = b.id WHERE NOT EXISTS (SELECT 1 FROM c ANTI JOIN d USING (k))"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_natural_full",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM a NATURAL FULL OUTER JOIN b"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_nested_join",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM a LEFT JOIN (b JOIN c ON b.id = c.bid) ON a.id = b.aid"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_using_alias",
+  "dialect": "postgres",
+  "sql": "SELECT j.id FROM a JOIN b USING (id) AS j"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_outer_marker",
+  "dialect": "oracle",
+  "sql": "SELECT * FROM a, b WHERE a.id = b.aid(+)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_json_table",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM JSON_TABLE(doc, '$.items[*]' COLUMNS (id INT PATH '$.id', name TEXT PATH '$.name')) AS jt"
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_rows_from",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM ROWS FROM (generate_series(1, 3), generate_series(1, 2)) AS t(a, b)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_variant_path",
+  "dialect": "snowflake",
+  "sql": "SELECT payload:customer.name::STRING, payload['items'][0]:sku FROM events"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_json_arrows",
+  "dialect": "postgres",
+  "sql": "SELECT doc -> 'a' ->> 'b', doc #>> '{a,b}', doc @> '{\"a\": 1}' FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_any_array",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM t WHERE x = ANY (ARRAY[1, 2, 3]) AND y <> ALL (SELECT z FROM u)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_is_distinct",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM t WHERE a IS DISTINCT FROM b AND c IS NOT DISTINCT FROM d"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_interval_arith",
+  "dialect": "postgres",
+  "sql": "SELECT d + INTERVAL '1 day' * 3, d - INTERVAL '2' HOUR, INTERVAL '1-2' YEAR TO MONTH FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_extract_epoch",
+  "dialect": "postgres",
+  "sql": "SELECT EXTRACT(EPOCH FROM ts), DATE_TRUNC('week', ts) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_interval_week",
+  "dialect": "bigquery",
+  "sql": "SELECT DATE_ADD(d, INTERVAL 1 WEEK), TIMESTAMP_TRUNC(ts, ISOWEEK) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_interval_ns",
+  "dialect": "duckdb",
+  "sql": "SELECT ts + INTERVAL 5 MILLISECONDS, ts + INTERVAL 1 DECADE FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_cast_types",
+  "dialect": "postgres",
+  "sql": "SELECT CAST(x AS NUMERIC(18, 2)), y::TIMESTAMPTZ, z::JSONB, w::INT[], CAST(v AS DOUBLE PRECISION) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_safe_cast_struct",
+  "dialect": "bigquery",
+  "sql": "SELECT SAFE_CAST(x AS INT64), STRUCT(1 AS a, 'b' AS b), [1, 2, 3], ARRAY(SELECT AS STRUCT 1 AS x) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_bracket_offset",
+  "dialect": "bigquery",
+  "sql": "SELECT arr[OFFSET(0)], arr[SAFE_ORDINAL(1)] FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_lambda",
+  "dialect": "duckdb",
+  "sql": "SELECT list_transform(xs, x -> x + 1), list_filter(xs, x -> x > 0) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_struct_map",
+  "dialect": "duckdb",
+  "sql": "SELECT {'a': 1, 'b': 2}, MAP {'k': 1}, s.field FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_like_escape_any",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM t WHERE name LIKE 'a!%%' ESCAPE '!' OR name ILIKE ANY (ARRAY['x%', 'y%'])"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_regex_ops",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM t WHERE name ~ '^a' AND name ~* 'b$' AND name !~ 'c' AND name SIMILAR TO '%(d|e)%'"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_collate_tz",
+  "dialect": "postgres",
+  "sql": "SELECT name COLLATE \"C\", ts AT TIME ZONE 'UTC' FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_numeric_literals",
+  "dialect": "postgres",
+  "sql": "SELECT 1.50, 0.1, 1e-3, 123456789012345678901234567890 FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_typed_literals",
+  "dialect": "postgres",
+  "sql": "SELECT DATE '2024-01-01', TIMESTAMP '2024-01-01 10:00:00', TIME '10:00' FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_params",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM t WHERE a = $1 AND b = $2"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_tsql_params",
+  "dialect": "tsql",
+  "sql": "SELECT * FROM t WHERE a = @a"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_iff_div0",
+  "dialect": "snowflake",
+  "sql": "SELECT IFF(x > 0, 1, 0), DIV0(a, b), ZEROIFNULL(c) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_safe_divide",
+  "dialect": "bigquery",
+  "sql": "SELECT SAFE_DIVIDE(a, b), IFNULL(c, 0) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_null_safe_eq",
+  "dialect": "mysql",
+  "sql": "SELECT * FROM t WHERE a <=> b"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_quoted_case",
+  "dialect": "postgres",
+  "sql": "SELECT \"OrderId\", orderid FROM \"Orders\""
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_row_compare",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM t WHERE (a, b) > (1, 2) AND (a, b) IN (SELECT x, y FROM u)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_between_symmetric",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM t WHERE x BETWEEN SYMMETRIC 10 AND 1"
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_array_slice",
+  "dialect": "postgres",
+  "sql": "SELECT arr[2:3] FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_distinct_on",
+  "dialect": "postgres",
+  "sql": "SELECT DISTINCT ON (cid) cid, ts FROM orders ORDER BY cid, ts DESC"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_recursive_search",
+  "dialect": "postgres",
+  "sql": "WITH RECURSIVE tree(id, parent) AS (SELECT id, parent FROM nodes WHERE parent IS NULL UNION ALL SELECT n.id, n.parent FROM nodes n JOIN tree t ON n.parent = t.id) SEARCH DEPTH FIRST BY id SET ord CYCLE id SET is_cycle USING path SELECT * FROM tree ORDER BY ord"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_cte_materialized",
+  "dialect": "postgres",
+  "sql": "WITH x AS MATERIALIZED (SELECT 1 AS a), y AS NOT MATERIALIZED (SELECT 2 AS b) SELECT * FROM x, y"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_union_by_name",
+  "dialect": "duckdb",
+  "sql": "SELECT a, b FROM t1 UNION ALL BY NAME SELECT b, a FROM t2"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_setops_precedence",
+  "dialect": "postgres",
+  "sql": "SELECT a FROM t1 UNION SELECT a FROM t2 INTERSECT SELECT a FROM t3 EXCEPT ALL SELECT a FROM t4"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_fetch_ties",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM t ORDER BY score DESC FETCH FIRST 10 ROWS WITH TIES"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_top_percent",
+  "dialect": "tsql",
+  "sql": "SELECT TOP 10 PERCENT WITH TIES * FROM t ORDER BY score DESC"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_limit_by",
+  "dialect": "clickhouse",
+  "sql": "SELECT * FROM t ORDER BY ts DESC LIMIT 3 BY user_id"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_prewhere_final",
+  "dialect": "clickhouse",
+  "sql": "SELECT * FROM t FINAL PREWHERE d = today() WHERE x > 1 SETTINGS max_threads = 4"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_connect_by",
+  "dialect": "oracle",
+  "sql": "SELECT id, LEVEL FROM emp START WITH mgr IS NULL CONNECT BY NOCYCLE PRIOR id = mgr ORDER SIBLINGS BY name"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_select_into",
+  "dialect": "postgres",
+  "sql": "SELECT * INTO new_table FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_distribute_sort",
+  "dialect": "hive",
+  "sql": "SELECT * FROM t DISTRIBUTE BY k SORT BY v"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_for_update",
+  "dialect": "postgres",
+  "sql": "SELECT * FROM t WHERE id = 1 FOR UPDATE SKIP LOCKED"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_select_as_struct",
+  "dialect": "bigquery",
+  "sql": "SELECT AS STRUCT 1 AS a, 2 AS b"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_star_except_replace",
+  "dialect": "bigquery",
+  "sql": "SELECT * EXCEPT (a) REPLACE (b + 1 AS b) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_star_exclude_rename",
+  "dialect": "snowflake",
+  "sql": "SELECT * EXCLUDE (a) RENAME (b AS c) FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_columns_regex",
+  "dialect": "duckdb",
+  "sql": "SELECT COLUMNS('sales_.*') FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_for_json",
+  "dialect": "tsql",
+  "sql": "SELECT id, name FROM t FOR JSON PATH"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_index_hint",
+  "dialect": "mysql",
+  "sql": "SELECT * FROM t USE INDEX (idx_a) WHERE a = 1"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_values_order",
+  "dialect": "postgres",
+  "sql": "VALUES (3), (1), (2) ORDER BY 1 LIMIT 2"
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_nested_limit",
+  "dialect": "postgres",
+  "sql": "(SELECT * FROM t ORDER BY a LIMIT 10) ORDER BY b LIMIT 5"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_insert_on_conflict",
+  "dialect": "postgres",
+  "sql": "INSERT INTO t (id, v) VALUES (1, 'a') ON CONFLICT (id) DO UPDATE SET v = EXCLUDED.v WHERE t.v <> EXCLUDED.v RETURNING id"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_insert_select_cte",
+  "dialect": "postgres",
+  "sql": "WITH s AS (SELECT * FROM src) INSERT INTO t SELECT * FROM s"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_insert_overwrite",
+  "dialect": "snowflake",
+  "sql": "INSERT OVERWRITE INTO t SELECT * FROM s"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_insert_all",
+  "dialect": "oracle",
+  "sql": "INSERT ALL INTO t1 VALUES (1) INTO t2 VALUES (2) SELECT * FROM dual"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_replace_into",
+  "dialect": "mysql",
+  "sql": "REPLACE INTO t (id, v) VALUES (1, 'a')"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_update_from",
+  "dialect": "postgres",
+  "sql": "UPDATE t SET v = s.v, w = DEFAULT FROM s WHERE t.id = s.id RETURNING t.*"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_delete_using",
+  "dialect": "postgres",
+  "sql": "DELETE FROM t USING s WHERE t.id = s.id"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_merge_full",
+  "dialect": "snowflake",
+  "sql": "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED AND s.del THEN DELETE WHEN MATCHED THEN UPDATE SET v = s.v WHEN NOT MATCHED THEN INSERT (id, v) VALUES (s.id, s.v)"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_merge_by_source",
+  "dialect": "tsql",
+  "sql": "MERGE INTO t USING s ON t.id = s.id WHEN NOT MATCHED BY SOURCE THEN DELETE;"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_merge_star",
+  "dialect": "databricks",
+  "sql": "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_ctas",
+  "dialect": "postgres",
+  "sql": "CREATE TABLE IF NOT EXISTS agg AS SELECT c, SUM(x) AS s FROM t GROUP BY c"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_view_cols",
+  "dialect": "postgres",
+  "sql": "CREATE OR REPLACE VIEW v (a, b) AS SELECT x, y FROM t"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_matview",
+  "dialect": "postgres",
+  "sql": "CREATE MATERIALIZED VIEW mv AS SELECT c, COUNT(*) FROM t GROUP BY c"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_temp_table",
+  "dialect": "snowflake",
+  "sql": "CREATE TEMPORARY TABLE tmp AS SELECT 1 AS a"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_temp_view",
+  "dialect": "spark",
+  "sql": "CREATE OR REPLACE TEMPORARY VIEW v AS SELECT 1 AS a"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_transient",
+  "dialect": "snowflake",
+  "sql": "CREATE TRANSIENT TABLE t (id INT NOT NULL, name VARCHAR(100) DEFAULT 'x', PRIMARY KEY (id))"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_partitioned",
+  "dialect": "bigquery",
+  "sql": "CREATE TABLE ds.t PARTITION BY DATE(ts) CLUSTER BY c AS SELECT * FROM s"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_dynamic",
+  "dialect": "snowflake",
+  "sql": "CREATE DYNAMIC TABLE dt TARGET_LAG = '1 hour' WAREHOUSE = wh AS SELECT * FROM s"
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_grant",
+  "dialect": "postgres",
+  "sql": "GRANT SELECT ON t TO analyst"
+ }
+]

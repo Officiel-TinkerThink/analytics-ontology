@@ -1,0 +1,23 @@
+{"eventType":"COMPLETE","eventTime":"2026-12-11T23:05:11.120Z","producer":"https://github.com/OpenLineage/OpenLineage/tree/1.24.0/integration/dbt",
+ "schemaURL":"https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/RunEvent",
+ "run":{"runId":"0193b3a2-6f1e-7c2a-9d55-3f6a1f0f9a11","facets":{
+   "parent":{"run":{"runId":"0193b3a0-0000-7000-8000-000000000001"},"job":{"namespace":"airflow://prod","name":"daily_distribution.build_marts"}},
+   "nominalTime":{"nominalStartTime":"2026-12-11T22:00:00Z"},
+   "processing_engine":{"name":"dbt","version":"1.9.1"}}},
+ "job":{"namespace":"dbt://pharma","name":"pharma.fct_invoices","facets":{
+   "jobType":{"processingType":"BATCH","integration":"DBT","jobType":"MODEL"},
+   "sql":{"query":"select ... from invoice_hdr ...","dialect":"snowflake"},
+   "ownership":{"owners":[{"name":"team:finance-data"}]}}},
+ "inputs":[{"namespace":"snowflake://example-account","name":"analytics.dbt_demo.invoice_hdr",
+   "facets":{"schema":{"fields":[{"name":"invoice_id","type":"NUMBER"},{"name":"amount","type":"NUMBER(18,2)"}]}},
+   "inputFacets":{"dataQualityMetrics":{"rowCount":10234,"columnMetrics":{"invoice_id":{"nullCount":0,"distinctCount":10234}}}}}],
+ "outputs":[{"namespace":"snowflake://example-account","name":"analytics.dbt_demo.fact_invoices",
+   "facets":{"columnLineage":{"fields":{
+       "amount":{"inputFields":[{"namespace":"snowflake://example-account","name":"analytics.dbt_demo.invoice_hdr","field":"amount",
+           "transformations":[{"type":"DIRECT","subtype":"AGGREGATION","description":"sum","masking":false}]},
+         {"namespace":"snowflake://example-account","name":"analytics.dbt_demo.invoice_hdr","field":"status",
+           "transformations":[{"type":"INDIRECT","subtype":"FILTER"}]}]}}},
+     "lifecycleStateChange":{"lifecycleStateChange":"OVERWRITE"},"version":{"datasetVersion":"42"}},
+   "outputFacets":{"outputStatistics":{"rowCount":10180,"size":1048576}},
+   "inputFacets":{},
+   "dataQualityAssertions":{"assertions":[{"assertion":"not_null","success":true,"column":"invoice_id"}]}}]}

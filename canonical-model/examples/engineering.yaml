@@ -1,0 +1,793 @@
+# Drug distribution example (generic names, invented data) for the ENGINEERING part of CAM v3.
+# Flow: ERP and WMS -> CDC ingestion -> raw (bronze) -> staging / snapshots / intermediate (silver)
+#       -> marts (gold): star schemas for sales and supply chain -> a daily pipeline and an asset-triggered one.
+# Shift left: freshness and completeness checks run at INGESTION (erp_landing_contract), before any model builds.
+# One governed answer: the monthly rollup and the BI cache are DerivedArtifacts pointing at the canonical measure
+# distribution.order_lines.net_sales; agents resolve 'net sales' to that measure, only the planner picks the copy.
+# One CanonicalDocument (D-INT-ENVELOPE): data_sources, contracts, lineage, projects, data_projects and
+# warehouses (the ENGINEERING collections, merged into the envelope at integration).
+kind: canonical_document
+model_version: "4.0.0"
+
+data_sources:
+  - name: warehouse
+    engine_profile: snowflake
+    databases:
+      - name: analytics
+        schemas:
+          - name: raw_erp
+            layer: raw
+            relations:
+              - kind: table
+                name: orders
+                columns:
+                  - {name: order_id, data_type: int64, nullable: false}
+                  - {name: customer_id, data_type: int64}
+                  - {name: bill_to_customer_id, data_type: int64}
+                  - {name: ordered_at, data_type: "timestamp with local time zone"}
+                  - {name: status, data_type: string}
+                  - {name: _op, data_type: string, comment: "CDC operation I/U/D"}
+                  - {name: _lsn, data_type: string, comment: "WAL position, orders the changes"}
+                  - {name: _loaded_at, data_type: "timestamp with local time zone"}
+                keys:
+                  - {name: pk_orders, key_kind: primary, columns: [order_id]}
+              - {kind: table, name: order_lines}
+              - {kind: table, name: products}
+              - {kind: table, name: customers}
+              - {kind: table, name: customer_rep_assignments}
+          - name: raw_wms
+            layer: raw
+            relations:
+              - {kind: table, name: shipments}
+              - kind: table
+                name: inventory_levels
+                columns:
+                  - {name: product_id, data_type: int64}
+                  - {name: dc_code, data_type: string}
+                  - {name: quantity_on_hand, data_type: int64}
+                  - {name: last_modified, data_type: timestamp}
+                  - {name: _loaded_at, data_type: "timestamp with local time zone"}
+          - name: snapshots
+            layer: snapshot
+            relations:
+              - kind: table
+                name: snap_products
+                columns:
+                  - {name: product_id, data_type: int64}
+                  - {name: product_name, data_type: string}
+                  - {name: brand, data_type: string}
+                  - {name: therapeutic_category, data_type: string}
+                  - {name: updated_at, data_type: timestamp}
+                  - {name: dbt_scd_id, data_type: string}
+                  - {name: dbt_valid_from, data_type: timestamp}
+                  - {name: dbt_valid_to, data_type: timestamp}
+          - name: staging
+            layer: staging
+            relations:
+              - {kind: view, name: stg_erp__orders}
+              - {kind: view, name: stg_erp__order_lines}
+              - {kind: view, name: stg_erp__customers}
+              - {kind: view, name: stg_erp__customer_reps}
+              - {kind: view, name: stg_wms__shipments}
+              - {kind: view, name: stg_wms__inventory}
+              - {kind: table, name: seed_distribution_centers}
+          - name: intermediate
+            layer: intermediate
+            relations:
+              - {kind: table, name: int_fulfillment_events}
+          - name: marts
+            layer: mart
+            relations:
+              - kind: table
+                name: dim_date
+                columns:
+                  - {name: date_key, data_type: int64, nullable: false}
+                  - {name: calendar_date, data_type: date}
+                  - {name: month_key, data_type: int64}
+                  - {name: fiscal_year, data_type: int64}
+                keys: [{name: pk_dim_date, key_kind: primary, columns: [date_key]}]
+              - kind: table
+                name: dim_month
+                columns:
+                  - {name: month_key, data_type: int64, nullable: false}
+                  - {name: month_start, data_type: date}
+                  - {name: fiscal_year, data_type: int64}
+                keys: [{name: pk_dim_month, key_kind: primary, columns: [month_key]}]
+              - kind: table
+                name: dim_product
+                columns:
+                  - name: product_key
+                    data_type: int64
+                    nullable: false
+                    identity: {start: 1, increment: 1}
+                  - {name: product_id, data_type: int64}
+                  - {name: product_name, data_type: string}
+                  - {name: brand, data_type: string}
+                  - {name: therapeutic_category, data_type: string}
+                  - {name: valid_from, data_type: timestamp}
+                  - {name: valid_to, data_type: timestamp}
+                  - {name: is_current, data_type: boolean}
+                  - {name: row_hash, data_type: string}
+                keys: [{name: pk_dim_product, key_kind: primary, columns: [product_key]}]
+              - kind: table
+                name: dim_customer
+                columns:
+                  - {name: customer_key, data_type: int64, nullable: false}
+                  - {name: customer_id, data_type: int64}
+                  - {name: customer_name, data_type: string}
+                  - {name: customer_segment, data_type: string, comment: "pharmacy, hospital, clinic"}
+                  - {name: region, data_type: string}
+                keys: [{name: pk_dim_customer, key_kind: primary, columns: [customer_key]}]
+              - kind: table
+                name: dim_sales_rep
+                columns:
+                  - {name: sales_rep_key, data_type: int64}
+                  - {name: sales_rep_id, data_type: int64}
+                  - {name: rep_name, data_type: string}
+                  - {name: team, data_type: string}
+              - kind: table
+                name: dim_distribution_center
+                columns:
+                  - {name: dc_key, data_type: int64}
+                  - {name: dc_code, data_type: string}
+                  - {name: dc_name, data_type: string}
+                  - {name: region, data_type: string}
+              - kind: table
+                name: bridge_customer_sales_rep
+                columns:
+                  - {name: customer_key, data_type: int64}
+                  - {name: sales_rep_key, data_type: int64}
+                  - {name: allocation_weight, data_type: "decimal(5,4)"}
+                  - {name: valid_from, data_type: date}
+                  - {name: valid_to, data_type: date}
+                checks:
+                  - name: ck_weight_range
+                    predicate:
+                      kind: between
+                      value: {kind: column_ref, column: allocation_weight}
+                      low: {kind: literal, value: 0}
+                      high: {kind: literal, value: 1}
+              - kind: table
+                name: fact_order_line
+                columns:
+                  - {name: order_number, data_type: int64, nullable: false}
+                  - {name: line_number, data_type: int64, nullable: false}
+                  - {name: order_date_key, data_type: int64}
+                  - {name: order_date, data_type: date, comment: "kept beside the key for the semantic layer's time dimension"}
+                  - {name: product_key, data_type: int64}
+                  - {name: ship_to_customer_key, data_type: int64}
+                  - {name: bill_to_customer_key, data_type: int64}
+                  - {name: quantity, data_type: int64}
+                  - {name: unit_price, data_type: "decimal(12,2)"}
+                  - {name: discount_amount, data_type: "decimal(12,2)"}
+                  - {name: net_amount, data_type: "decimal(14,2)"}
+                  - {name: _loaded_at, data_type: "timestamp with local time zone"}
+                keys:
+                  - {name: pk_fact_order_line, key_kind: primary, columns: [order_number, line_number], rely: true}
+                  - name: fk_fact_order_line_product
+                    key_kind: foreign
+                    columns: [product_key]
+                    references: warehouse.analytics.marts.dim_product.pk_dim_product
+                storage:
+                  storage_model: columnar
+                  clustering: {keys: [{kind: column_ref, column: order_date_key}], method: linear}
+                  retention: {time_travel: {quantity: 7, unit: day}, fail_safe: {quantity: 7, unit: day}}
+              - kind: table
+                name: fact_inventory_daily
+                columns:
+                  - {name: snapshot_date_key, data_type: int64, nullable: false}
+                  - {name: snapshot_date, data_type: date}
+                  - {name: product_key, data_type: int64, nullable: false}
+                  - {name: dc_key, data_type: int64, nullable: false}
+                  - {name: quantity_on_hand, data_type: int64}
+                  - {name: quantity_reserved, data_type: int64}
+                  - {name: inventory_value, data_type: "decimal(14,2)"}
+                keys:
+                  - {name: pk_fact_inventory_daily, key_kind: primary, columns: [snapshot_date_key, product_key, dc_key]}
+                storage:
+                  storage_model: columnar
+                  clustering: {keys: [{kind: column_ref, column: snapshot_date}]}
+              - kind: table
+                name: fact_order_fulfillment
+                columns:
+                  - {name: order_number, data_type: int64, nullable: false}
+                  - {name: ship_to_customer_key, data_type: int64}
+                  - {name: dc_key, data_type: int64}
+                  - {name: ordered_date_key, data_type: int64}
+                  - {name: picked_date_key, data_type: int64}
+                  - {name: shipped_date_key, data_type: int64}
+                  - {name: delivered_date_key, data_type: int64}
+                  - {name: order_line_count, data_type: int64}
+                  - {name: days_to_ship, data_type: int64}
+                  - {name: days_to_deliver, data_type: int64}
+                keys: [{name: pk_fact_order_fulfillment, key_kind: primary, columns: [order_number]}]
+              - kind: table
+                name: agg_sales_monthly
+                columns:
+                  - {name: month_key, data_type: int64}
+                  - {name: product_key, data_type: int64}
+                  - {name: quantity, data_type: int64}
+                  - {name: net_amount, data_type: "decimal(16,2)"}
+                keys: [{name: pk_agg_sales_monthly, key_kind: primary, columns: [month_key, product_key]}]
+
+projects:
+  - name: distribution
+    models:
+      - name: order_lines
+        description: Canonical business view of order lines (binds the fact table, never a rollup).
+        source: {kind: relation_source, relation: warehouse.analytics.marts.fact_order_line}
+        fields:
+          - {kind: entity, name: order, entity_type: foreign, expression: {kind: column_ref, column: order_number}}
+          - {kind: dimension, name: product_key, expression: {kind: column_ref, column: product_key}}
+          - {kind: time_dimension, name: order_date, min_grain: day, expression: {kind: column_ref, column: order_date}}
+        measures:
+          - {kind: base_measure, name: net_sales, label: Net sales, function: sum, value: {kind: column_ref, column: net_amount},
+             agg_time_dimension: order_date}
+          - {kind: base_measure, name: units_sold, function: sum, value: {kind: column_ref, column: quantity},
+             agg_time_dimension: order_date}
+
+contracts:
+  - name: erp_landing_contract
+    description: What the ERP CDC feed promises as it lands; checked at ingestion (shift left).
+    target: warehouse.analytics.raw_erp.orders
+    stage: ingestion
+    on_breach: block_pipeline
+    enforced: true
+    checks:
+      - name: erp_orders_fresh
+        target: warehouse.analytics.raw_erp.orders
+        stage: ingestion
+        spec:
+          kind: freshness_check
+          expectation: {timestamp_field: _loaded_at, warn_after: {quantity: 1, unit: hour}, error_after: {quantity: 3, unit: hour}}
+      - name: erp_orders_complete
+        description: Every one of the last 3 business days has landed orders (no missing CDC batch).
+        target: warehouse.analytics.raw_erp.orders
+        stage: ingestion
+        criticality: critical
+        spec: {kind: completeness_check, mode: records, partition_by: ordered_at, partition_grain: day,
+               lookback: {quantity: 3, unit: day}}
+      - name: erp_orders_keys_present
+        description: At least 99.9% of landed orders carry a customer.
+        target: warehouse.analytics.raw_erp.orders
+        stage: ingestion
+        severity: warn
+        spec: {kind: completeness_check, mode: values, columns: [customer_id], min_fraction: 0.999}
+  - name: fact_order_line_contract
+    target: warehouse.analytics.marts.fact_order_line
+    stage: mart
+    on_breach: block_consumers
+    enforced: true
+    checks:
+      - name: grain_is_unique
+        target: warehouse.analytics.marts.fact_order_line
+        stage: mart
+        spec: {kind: unique_check, columns: [order_number, line_number]}
+      - name: keys_not_null
+        target: warehouse.analytics.marts.fact_order_line
+        stage: mart
+        spec: {kind: not_null_check, columns: [order_number, line_number, product_key, order_date_key]}
+      - name: product_exists
+        target: warehouse.analytics.marts.fact_order_line
+        stage: mart
+        spec: {kind: relationship_check, column: product_key, to: warehouse.analytics.marts.dim_product, to_column: product_key}
+      - name: net_amount_not_negative
+        target: warehouse.analytics.marts.fact_order_line
+        stage: mart
+        spec:
+          kind: expression_check
+          predicate:
+            kind: comparison
+            op: gte
+            left: {kind: column_ref, column: net_amount}
+            right: {kind: literal, value: 0}
+        severity: warn
+        warn_when: {op: gt, value: 0.001, unit: fraction}
+      - name: loaded_recently
+        target: warehouse.analytics.marts.fact_order_line
+        stage: mart
+        spec:
+          kind: freshness_check
+          expectation:
+            timestamp_field: _loaded_at
+            warn_after: {quantity: 26, unit: hour}
+            error_after: {quantity: 48, unit: hour}
+      - name: has_rows
+        target: warehouse.analytics.marts.fact_order_line
+        stage: mart
+        spec: {kind: row_count_check, minimum: 1}
+
+# Consistency checks of the monthly rollup run ON the copy, but no contract is put on a copy's table (DRV08):
+# contracts govern canonical relations only.
+quality_checks:
+  - name: rollup_matches_fact
+    target: warehouse.analytics.marts.agg_sales_monthly
+    stage: mart
+    spec:
+      kind: custom_sql_check
+      sql:
+        text: |
+          select r.month_key from marts.agg_sales_monthly r
+          join (select d.month_key, sum(f.net_amount) as net from marts.fact_order_line f
+                join marts.dim_date d on d.date_key = f.order_date_key group by d.month_key) c using (month_key)
+          group by r.month_key, c.net having abs(sum(r.net_amount) - c.net) > 0.0001 * abs(c.net)
+  - name: rollup_fresh
+    target: warehouse.analytics.marts.agg_sales_monthly
+    stage: mart
+    spec:
+      kind: freshness_check
+      expectation: {timestamp_field: _loaded_at, error_after: {quantity: 30, unit: hour}}
+
+lineage:
+  - source: warehouse.analytics.raw_erp.orders
+    target: warehouse.analytics.staging.stg_erp__orders
+    transformation: rename
+    via: distribution_analytics.stg_erp__orders
+    origin: declared
+  - source: warehouse.analytics.marts.fact_order_line.net_amount
+    target: warehouse.analytics.marts.agg_sales_monthly.net_amount
+    transformation: aggregation
+    via: distribution_analytics.agg_sales_monthly
+    origin: parsed
+
+warehouses:
+  - name: distribution_dw
+    description: Analytical warehouse for a pharmaceutical distributor (orders, inventory, fulfillment).
+    modelling_approach: kimball
+    storage_architecture: warehouse
+    data_source: warehouse
+    layers:
+      - {name: raw, layer: raw, medallion: bronze, schemas: [warehouse.analytics.raw_erp, warehouse.analytics.raw_wms]}
+      - {name: snapshots, layer: snapshot, medallion: silver, schemas: [warehouse.analytics.snapshots], reads_sources: true}
+      - {name: staging, layer: staging, medallion: silver, schemas: [warehouse.analytics.staging], reads_sources: true}
+      - {name: intermediate, layer: intermediate, medallion: silver, schemas: [warehouse.analytics.intermediate],
+         may_read_from: [staging]}
+      - {name: marts, layer: mart, medallion: gold, schemas: [warehouse.analytics.marts],
+         may_read_from: [staging, intermediate, snapshots]}
+    conformed_dimensions:
+      - name: dim_date
+        relation: warehouse.analytics.marts.dim_date
+        entity: date
+        dimension_kind: date
+        surrogate_key: date_key
+        natural_key: [calendar_date]
+        scd_type: type0
+        hierarchies:
+          - {name: fiscal, levels: [fiscal_year, month_key, calendar_date]}
+      - name: dim_month
+        relation: warehouse.analytics.marts.dim_month
+        entity: month
+        dimension_kind: shrunken
+        related_dimension: dim_date
+        surrogate_key: month_key
+        natural_key: [month_start]
+        scd_type: type0
+      - name: dim_product
+        description: Products with history of brand and therapeutic category changes.
+        relation: warehouse.analytics.marts.dim_product
+        entity: product
+        surrogate_key: product_key
+        natural_key: [product_id]
+        scd_type: type2
+        history:
+          valid_from: valid_from
+          valid_to: valid_to
+          is_current: is_current
+          row_hash: row_hash
+          open_end: max_date
+        attributes:
+          - {column: product_name, scd_type: type1}
+          - {column: brand}
+          - {column: therapeutic_category}
+        unknown_member_key: -1
+      - name: dim_customer
+        relation: warehouse.analytics.marts.dim_customer
+        entity: customer
+        surrogate_key: customer_key
+        natural_key: [customer_id]
+        scd_type: type1
+        attributes:
+          - {column: customer_name}
+          - {column: customer_segment}
+          - {column: region}
+    marts:
+      - name: sales
+        subject_area: Order taking and sales
+        schema: warehouse.analytics.marts
+        dimensions:
+          - name: dim_sales_rep
+            relation: warehouse.analytics.marts.dim_sales_rep
+            entity: sales_rep
+            surrogate_key: sales_rep_key
+            natural_key: [sales_rep_id]
+        facts:
+          - name: fact_order_line
+            relation: warehouse.analytics.marts.fact_order_line   # the relation is the identity (decision 1)
+            fact_kind: transaction
+            business_process: order taking
+            grain:
+              statement: one row per order line
+              columns: [order_number, line_number]
+            dimensions:
+              - {dimension: dim_date, foreign_key: [order_date_key], role: order_date}
+              - {dimension: dim_product, foreign_key: [product_key]}
+              - {dimension: dim_customer, foreign_key: [ship_to_customer_key], role: ship_to}
+              - {dimension: dim_customer, foreign_key: [bill_to_customer_key], role: bill_to}
+            degenerate_dimensions:
+              - {column: order_number}
+              - {column: line_number}
+            measures:
+              - {column: quantity, unit: units}
+              - {column: net_amount, unit: IDR}
+              - {column: discount_amount, unit: IDR}
+              - {column: unit_price, additivity: non_additive, unit: IDR}
+        bridges:
+          - name: bridge_customer_sales_rep
+            description: Customers served by several sales reps; commission is split by allocation_weight.
+            relation: warehouse.analytics.marts.bridge_customer_sales_rep
+            bridge_kind: multivalued
+            from_dimension: dim_customer
+            to_dimension: distribution_dw.sales.dim_sales_rep
+            group_key: customer_key
+            member_key: sales_rep_key
+            weighting_factor: allocation_weight
+            history: {valid_from: valid_from, valid_to: valid_to}
+        aggregates:
+          - name: agg_sales_monthly
+            relation: warehouse.analytics.marts.agg_sales_monthly
+            base_fact: distribution_dw.sales.fact_order_line
+            derived: distribution_analytics.rollup_sales_monthly   # grain and measures live on the DerivedArtifact (decision 2)
+            dimensions:
+              - {dimension: dim_month, foreign_key: [month_key]}
+              - {dimension: dim_product, foreign_key: [product_key]}
+      - name: supply_chain
+        subject_area: Inventory and fulfillment
+        schema: warehouse.analytics.marts
+        dimensions:
+          - name: dim_distribution_center
+            relation: warehouse.analytics.marts.dim_distribution_center
+            entity: distribution_center
+            surrogate_key: dc_key
+            natural_key: [dc_code]
+        facts:
+          - name: fact_inventory_daily
+            relation: warehouse.analytics.marts.fact_inventory_daily
+            fact_kind: periodic_snapshot
+            business_process: inventory
+            grain:
+              statement: one row per product per distribution center per day
+              columns: [snapshot_date_key, product_key, dc_key]
+              time_grain: day
+            snapshot_period: day
+            snapshot_column: snapshot_date_key
+            dimensions:
+              - {dimension: dim_date, foreign_key: [snapshot_date_key], role: snapshot_date}
+              - {dimension: dim_product, foreign_key: [product_key]}
+              - {dimension: dim_distribution_center, foreign_key: [dc_key]}
+            measures:
+              - {column: quantity_on_hand, additivity: semi_additive, non_additive_across: [snapshot_date_key], unit: units}
+              - {column: quantity_reserved, additivity: semi_additive, non_additive_across: [snapshot_date_key], unit: units}
+              - {column: inventory_value, additivity: semi_additive, non_additive_across: [snapshot_date_key], unit: IDR}
+          - name: fact_order_fulfillment
+            relation: warehouse.analytics.marts.fact_order_fulfillment
+            fact_kind: accumulating_snapshot
+            business_process: order fulfillment
+            grain: {statement: one row per order, columns: [order_number]}
+            dimensions:
+              - {dimension: dim_date, foreign_key: [ordered_date_key], role: ordered_date}
+              - {dimension: dim_date, foreign_key: [picked_date_key], role: picked_date}
+              - {dimension: dim_date, foreign_key: [shipped_date_key], role: shipped_date}
+              - {dimension: dim_date, foreign_key: [delivered_date_key], role: delivered_date}
+              - {dimension: dim_customer, foreign_key: [ship_to_customer_key], role: ship_to}
+              - {dimension: dim_distribution_center, foreign_key: [dc_key]}
+            degenerate_dimensions: [{column: order_number}]
+            milestones:
+              - {name: ordered, date_column: ordered_date_key, role: ordered_date}
+              - {name: picked, date_column: picked_date_key, role: picked_date}
+              - {name: shipped, date_column: shipped_date_key, role: shipped_date}
+              - {name: delivered, date_column: delivered_date_key, role: delivered_date}
+            measures:
+              - {column: order_line_count}
+              - {column: days_to_ship, lag_between: [ordered, shipped], unit: days}
+              - {column: days_to_deliver, lag_between: [shipped, delivered], unit: days}
+    bus_matrix:
+      rows:
+        - {business_process: order taking, fact: distribution_dw.sales.fact_order_line, dimensions: [dim_date, dim_product, dim_customer]}
+        - {business_process: inventory, fact: distribution_dw.supply_chain.fact_inventory_daily,
+           dimensions: [dim_date, dim_product, distribution_dw.supply_chain.dim_distribution_center]}
+        - {business_process: order fulfillment, fact: distribution_dw.supply_chain.fact_order_fulfillment,
+           dimensions: [dim_date, dim_customer, distribution_dw.supply_chain.dim_distribution_center]}
+        - {business_process: returns, dimensions: [dim_date, dim_product, dim_customer]}   # planned, not built
+
+data_projects:
+  - name: distribution_analytics
+    framework: dbt
+    repository: git@example.com:data/distribution-analytics.git
+    source_systems:
+      - name: erp_platform
+        system_kind: relational_database
+        technology: postgres
+        objects: [public.orders, public.order_lines, public.products, public.customers, public.customer_rep_assignments]
+      - name: wms_platform
+        system_kind: relational_database
+        technology: sqlserver
+        objects: [dbo.shipments, dbo.inventory_levels]
+    ingestions:
+      - name: erp_cdc
+        source_system: erp_platform
+        method: {kind: change_data_capture, capture: log_based, log_source: wal, deletes: soft_delete,
+                 operation_column: _op, sequence_column: _lsn}
+        connector: {tool: debezium, managed: false}
+        schedule: {kind: interval_schedule, every: {quantity: 15, unit: minute}}
+        schema_evolution: {compatibility: none, new_columns: evolve}
+        streams:
+          - {source_object: public.orders, target: erp.orders, primary_key: [order_id], write: merge}
+          - {source_object: public.order_lines, target: erp.order_lines, primary_key: [order_id, line_number], write: merge}
+          - {source_object: public.products, target: erp.products, primary_key: [product_id], write: merge}
+          - {source_object: public.customers, target: erp.customers, primary_key: [customer_id], write: merge}
+          - {source_object: public.customer_rep_assignments, target: erp.customer_rep_assignments,
+             primary_key: [customer_id, sales_rep_id, valid_from], write: merge}
+        service_levels:
+          - {objective: latency, threshold: {quantity: 30, unit: minute}}
+        stewardship: {criticality: critical}
+        lineage_identity: {namespace: "debezium://erp-platform", name: erp_cdc}
+        checks:   # shift left: caught as data lands, before any model runs
+          - {check: erp_landing_contract.erp_orders_fresh, dimension: freshness}
+          - {check: erp_landing_contract.erp_orders_complete, dimension: completeness}
+          - {check: erp_landing_contract.erp_orders_keys_present, dimension: completeness, blocking: false}
+      - name: wms_cdc
+        source_system: wms_platform
+        method: {kind: change_data_capture, capture: query_based, cursor_field: last_modified, deletes: not_detected}
+        connector: {tool: fivetran, connector_name: sql_server}
+        schedule: {kind: cron_schedule, cron: "*/30 * * * *", timezone: Asia/Jakarta}
+        streams:
+          - {source_object: dbo.shipments, target: wms.shipments, primary_key: [shipment_id], write: merge}
+          - {source_object: dbo.inventory_levels, target: wms.inventory_levels, write: append}
+    sources:
+      - name: erp
+        system: erp_platform
+        schema: warehouse.analytics.raw_erp
+        loader: debezium
+        stewardship:   # the one home of the freshness promise (decision 3); tables inherit it
+          freshness: {timestamp_field: _loaded_at, warn_after: {quantity: 2, unit: hour}, error_after: {quantity: 6, unit: hour}}
+        tables:
+          - {name: orders, produces: warehouse.analytics.raw_erp.orders, loaded_at_field: _loaded_at}
+          - {name: order_lines, produces: warehouse.analytics.raw_erp.order_lines, loaded_at_field: _loaded_at}
+          - {name: products, produces: warehouse.analytics.raw_erp.products, loaded_at_field: _loaded_at}
+          - {name: customers, produces: warehouse.analytics.raw_erp.customers, loaded_at_field: _loaded_at}
+          - {name: customer_rep_assignments, produces: warehouse.analytics.raw_erp.customer_rep_assignments}
+      - name: wms
+        system: wms_platform
+        schema: warehouse.analytics.raw_wms
+        loader: fivetran
+        tables:
+          - {name: shipments, produces: warehouse.analytics.raw_wms.shipments, loaded_at_field: _loaded_at}
+          - name: inventory_levels
+            produces: warehouse.analytics.raw_wms.inventory_levels
+            loaded_at_field: _loaded_at
+            stewardship:
+              freshness: {warn_after: {quantity: 1, unit: day}, error_after: {quantity: 2, unit: day}}
+    seeds:
+      - {name: seed_distribution_centers, path: seeds/distribution_centers.csv,
+         produces: warehouse.analytics.staging.seed_distribution_centers}
+    snapshots:
+      - name: snap_products
+        source: erp.products
+        produces: warehouse.analytics.snapshots.snap_products
+        unique_key: [product_id]
+        strategy: timestamp
+        updated_at: updated_at
+        hard_deletes: invalidate
+    models:
+      # staging: one view per source table; rename, cast, deduplicate
+      - {name: stg_erp__orders, layer: staging, depends_on: [erp.orders], produces: warehouse.analytics.staging.stg_erp__orders,
+         operations: [rename, cast, deduplicate]}
+      - {name: stg_erp__order_lines, layer: staging, depends_on: [erp.order_lines],
+         produces: warehouse.analytics.staging.stg_erp__order_lines, operations: [rename, cast]}
+      - {name: stg_erp__customers, layer: staging, depends_on: [erp.customers],
+         produces: warehouse.analytics.staging.stg_erp__customers, operations: [rename, cast, conform]}
+      - {name: stg_erp__customer_reps, layer: staging, depends_on: [erp.customer_rep_assignments],
+         produces: warehouse.analytics.staging.stg_erp__customer_reps, operations: [rename, cast]}
+      - {name: stg_wms__shipments, layer: staging, depends_on: [wms.shipments],
+         produces: warehouse.analytics.staging.stg_wms__shipments, operations: [rename, cast]}
+      - {name: stg_wms__inventory, layer: staging, depends_on: [wms.inventory_levels],
+         produces: warehouse.analytics.staging.stg_wms__inventory, operations: [rename, cast, deduplicate]}
+      # intermediate
+      - name: int_order_lines_enriched
+        layer: intermediate
+        materialization: {kind: ephemeral_materialization}
+        depends_on: [stg_erp__order_lines, stg_erp__orders]
+        operations: [join, derive]
+      - name: int_fulfillment_events
+        layer: intermediate
+        materialization: {kind: table_materialization}
+        depends_on: [stg_erp__orders, stg_wms__shipments]
+        produces: warehouse.analytics.intermediate.int_fulfillment_events
+        operations: [join, pivot]
+      # marts: dimensions
+      - {name: dim_date, layer: mart, materialization: {kind: table_materialization},
+         produces: warehouse.analytics.marts.dim_date, operations: [derive]}
+      - {name: dim_month, layer: mart, materialization: {kind: table_materialization}, depends_on: [dim_date],
+         produces: warehouse.analytics.marts.dim_month, operations: [aggregate]}
+      - {name: dim_product, layer: mart, materialization: {kind: table_materialization}, depends_on: [snap_products],
+         produces: warehouse.analytics.marts.dim_product, operations: [surrogate_key, scd_merge]}
+      - {name: dim_customer, layer: mart, materialization: {kind: table_materialization}, depends_on: [stg_erp__customers],
+         produces: warehouse.analytics.marts.dim_customer, operations: [surrogate_key]}
+      - {name: dim_sales_rep, layer: mart, materialization: {kind: table_materialization}, depends_on: [stg_erp__customer_reps],
+         produces: warehouse.analytics.marts.dim_sales_rep, operations: [surrogate_key, deduplicate]}
+      - {name: dim_distribution_center, layer: mart, materialization: {kind: table_materialization},
+         depends_on: [seed_distribution_centers], produces: warehouse.analytics.marts.dim_distribution_center}
+      - {name: bridge_customer_sales_rep, layer: mart, materialization: {kind: table_materialization},
+         depends_on: [stg_erp__customer_reps, dim_customer, dim_sales_rep],
+         produces: warehouse.analytics.marts.bridge_customer_sales_rep, operations: [lookup, derive]}
+      # marts: facts
+      - name: fact_order_line
+        layer: mart
+        access: public
+        depends_on: [int_order_lines_enriched, dim_product, dim_customer, dim_date]
+        produces: warehouse.analytics.marts.fact_order_line
+        contract: fact_order_line_contract
+        operations: [join, lookup, derive]
+        materialization:
+          kind: incremental_materialization
+          strategy: merge
+          unique_key: [order_number, line_number]
+          on_schema_change: append_new_columns
+          filter:
+            kind: comparison
+            op: gt
+            left: {kind: column_ref, column: _loaded_at}
+            right: {kind: literal, value: "max(_loaded_at) from this - 3 days"}
+        backfill: {partition_grain: day, earliest: 2024-01-01, lookback: {quantity: 3, unit: day}}
+        sql:
+          text: |
+            select l.order_id as order_number, l.line_number, d.date_key as order_date_key,
+                   p.product_key, cs.customer_key as ship_to_customer_key, cb.customer_key as bill_to_customer_key,
+                   l.quantity, l.unit_price, l.discount_amount, l.quantity * l.unit_price - l.discount_amount as net_amount,
+                   l._loaded_at
+            from {{ ref('int_order_lines_enriched') }} l
+            join {{ ref('dim_product') }} p on p.product_id = l.product_id
+              and l.ordered_at >= p.valid_from and l.ordered_at < p.valid_to
+            join {{ ref('dim_customer') }} cs on cs.customer_id = l.customer_id
+            join {{ ref('dim_customer') }} cb on cb.customer_id = l.bill_to_customer_id
+            join {{ ref('dim_date') }} d on d.calendar_date = cast(l.ordered_at as date)
+          language: jinja_sql
+          dialect: snowflake
+        service_levels:
+          - {objective: timeliness, available_by: "06:00:00", timezone: Asia/Jakarta}
+        stewardship: {criticality: critical}
+        lineage_identity: {namespace: "snowflake://example-account", name: analytics.marts.fact_order_line}
+        checks:
+          - {check: fact_order_line_contract.grain_is_unique, dimension: uniqueness}
+          - {check: fact_order_line_contract.loaded_recently, dimension: freshness}
+          - {check: fact_order_line_contract.has_rows, dimension: completeness}
+          - {check: fact_order_line_contract.product_exists, dimension: consistency, blocking: false}
+      - name: fact_inventory_daily
+        layer: mart
+        depends_on: [stg_wms__inventory, dim_product, dim_distribution_center, dim_date]
+        produces: warehouse.analytics.marts.fact_inventory_daily
+        operations: [join, lookup]
+        materialization:
+          kind: incremental_materialization
+          strategy: microbatch
+          event_time: snapshot_date
+          batch_size: day
+          begin: 2024-01-01
+          lookback: 2
+      - name: fact_order_fulfillment
+        layer: mart
+        materialization: {kind: table_materialization}
+        depends_on: [int_fulfillment_events, dim_customer, dim_distribution_center, dim_date]
+        produces: warehouse.analytics.marts.fact_order_fulfillment
+        operations: [aggregate, pivot, lookup]
+      - name: agg_sales_monthly
+        layer: mart
+        depends_on: [fact_order_line, dim_month]
+        produces: warehouse.analytics.marts.agg_sales_monthly
+        operations: [aggregate]
+        materialization: {kind: incremental_materialization, strategy: delete_insert, unique_key: [month_key, product_key]}
+    exposures:
+      - {name: supply_chain_dashboard, exposure_type: dashboard, maturity: high,
+         depends_on: [fact_inventory_daily, fact_order_fulfillment]}
+      - {name: sales_analytics_agent, exposure_type: agent, maturity: medium, depends_on: [agg_sales_monthly, fact_order_line]}
+    derived_artifacts:
+      - name: rollup_sales_monthly
+        description: Monthly net sales and units by product, for fast dashboards. A copy, not a definition.
+        artifact_kind: aggregate_table
+        derived_from: distribution.order_lines.net_sales
+        materialized_as: warehouse.analytics.marts.agg_sales_monthly
+        built_by: agg_sales_monthly
+        spec:
+          grain: one row per month and product
+          dimensions: [distribution.order_lines.product_key]
+          time_dimension: distribution.order_lines.order_date
+          time_grain: month
+          measures: [distribution.order_lines.net_sales, distribution.order_lines.units_sold]
+        refresh: {strategy: scheduled, cron: "0 6 * * *"}
+        consistency:
+          max_lag_behind_source: {quantity: 6, unit: hour}
+          reconcile_by: [distribution.order_lines.order_date]
+          tolerance: 0.0001
+          checks:
+            - {check: rollup_matches_fact, dimension: consistency}
+            - {check: rollup_fresh, dimension: freshness}
+      - name: bi_cache_daily_sales
+        description: In-memory result cache of the sales dashboard; no table, refreshed when the fact changes.
+        artifact_kind: cache
+        derived_from: distribution.order_lines
+        spec:
+          grain: one row per day and product
+          dimensions: [distribution.order_lines.product_key]
+          time_dimension: distribution.order_lines.order_date
+          time_grain: day
+          measures: [distribution.order_lines.net_sales]
+        refresh: {strategy: on_upstream_change}
+        consistency: {max_lag_behind_source: {quantity: 1, unit: hour}}
+        planner_visible: false
+        consumers: [supply_chain_dashboard]
+    environments:
+      - name: dev
+        tier: development
+        target: {data_source: warehouse, database: analytics_dev, schema: dbt_dev, compute: wh_dev, threads: 4}
+        defer_to: prod
+        data_scope: sampled
+      - name: ci
+        tier: ci
+        target: {data_source: warehouse, database: analytics_ci, schema: pr_build, compute: wh_ci}
+        defer_to: prod
+        data_scope: zero_copy_clone
+      - name: staging_env
+        tier: staging
+        target: {data_source: warehouse, database: analytics_staging, compute: wh_transform}
+        promotes_to: prod
+      - name: prod
+        tier: production
+        target: {data_source: warehouse, database: analytics, compute: wh_transform, threads: 16}
+        publish_strategy: write_audit_publish
+    pipelines:
+      - name: daily_distribution
+        description: Builds the distribution marts every morning once the overnight CDC has landed.
+        orchestrator: airflow
+        triggers:
+          - {kind: cron_schedule, cron: "0 5 * * *", timezone: Asia/Jakarta}
+        start_date: 2024-01-01
+        partitioned_by: day
+        environments: [prod]
+        default_retry: {retries: 2, delay: {quantity: 10, unit: minute}, backoff: exponential}
+        tasks:
+          - name: wait_for_sources
+            action: {kind: wait_for, until: assets_fresh, assets: [erp.orders, erp.order_lines, wms.inventory_levels],
+                     poke_interval: {quantity: 5, unit: minute}, timeout: {quantity: 2, unit: hour}}
+          - name: snapshot_products
+            upstream: [wait_for_sources]
+            action: {kind: build_assets, assets: [snap_products]}
+          - name: build_staging
+            upstream: [wait_for_sources]
+            action: {kind: build_assets, selector: "path:models/staging"}
+          - name: build_marts
+            upstream: [build_staging, snapshot_products]
+            action: {kind: build_assets, selector: "path:models/intermediate path:models/marts"}
+            timeout: {quantity: 1, unit: hour}
+          - name: check_contracts
+            upstream: [build_marts]
+            action: {kind: run_checks, contracts: [fact_order_line_contract]}
+          - name: alert_on_failure
+            upstream: [check_contracts]
+            trigger_rule: one_failed
+            action: {kind: notify, channel: chat, target: data-platform-alerts}
+        service_levels:
+          - {objective: timeliness, available_by: "06:30:00", timezone: Asia/Jakarta}
+          - {objective: availability, percentage: 99.0, window: {quantity: 30, unit: day}}
+        stewardship: {criticality: critical}
+        lineage_identity: {namespace: "airflow://prod", name: daily_distribution}
+        checks:
+          - {check: erp_landing_contract.erp_orders_fresh, dimension: freshness}
+          - {check: erp_landing_contract.erp_orders_complete, dimension: completeness}
+          - {check: fact_order_line_contract.grain_is_unique, dimension: uniqueness}
+      - name: inventory_on_arrival
+        description: Asset-centric refresh of the inventory snapshot whenever new WMS levels land.
+        orchestrator: dagster
+        triggers:
+          - {kind: asset_trigger, assets: [wms.inventory_levels], condition: any_updated}
+        asset_selection: [stg_wms__inventory, fact_inventory_daily]
+        environments: [prod]

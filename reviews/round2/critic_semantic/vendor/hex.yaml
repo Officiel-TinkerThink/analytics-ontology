@@ -1,0 +1,58 @@
+# Hex modeling specification (learn.hex.tech .../modeling-specification), three resources in one file.
+id: orders
+type: model
+name: Orders
+description: One row per order
+base_sql_table: analytics.mart.orders
+visibility: public
+dimensions:
+  - {id: order_id, type: number, unique: true}
+  - {id: customer_id, type: number, visibility: internal}
+  - {id: seller_id, type: number, visibility: private}
+  - {id: ordered_at, type: timestamp_tz}
+  - {id: status, type: string}
+  - {id: is_paid, type: boolean, expr_sql: "status = 'paid'"}
+  - {id: amount, type: number}
+  - {id: amount_bucket, type: string, expr_calc: "if([amount] > 100, \"big\", \"small\")"}
+measures:
+  - {id: order_count, func: count}
+  - {id: paid_orders, func: count, of: order_id, filters: [is_paid]}
+  - {id: revenue, func: sum, of: amount}
+  - {id: buyers, func: count_distinct, of: customer_id}
+  - {id: amount_sd, func: stddev_pop, of: amount}
+  - {id: aov, func_sql: "sum(amount) / count(distinct order_id)", filters: [{id: not_test, type: boolean, expr_sql: "not is_test"}]}
+  - {id: paid_share, func_calc: "[paid_orders] / [order_count]"}
+relations:
+  - {id: buyer, target: customers, type: many_to_one, join_sql: "customer_id = ${buyer}.id"}
+  - {id: seller, target: customers, type: many_to_one, join_sql: "seller_id = ${seller}.id", visibility: internal}
+---
+id: balances
+type: model
+base_sql_query: "select * from fin.daily_balance where not is_test"
+dimensions:
+  - {id: account_id, type: number}
+  - {id: snapshot_date, type: date}
+  - {id: row_key, type: string, expr_sql: "account_id || '-' || snapshot_date", unique: true}
+measures:
+  - id: closing_balance
+    func: sum
+    of: {id: balance, type: number}
+    semi_additive:
+      over: [{dimension: snapshot_date}]
+      pick: max
+      groupings: [account_id]
+---
+id: sales_view
+type: view
+base: orders
+description: Orders for the sales team
+contents:
+  - name: Orders
+    dimensions: [..., ~seller_id]
+    measures: [revenue, {measure: order_count, name: Orders placed}]
+  - relation: buyer
+    name: Buyer
+    dimensions: [region, {dimension: segment, description: Buyer segment}]
+  - relation: seller
+    name: Seller
+    dimensions: [region]

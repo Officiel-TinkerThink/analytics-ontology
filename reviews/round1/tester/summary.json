@@ -1,0 +1,1026 @@
+{
+ "coverage": {
+  "tpch": {
+   "items": 22,
+   "decomposed": 22,
+   "strict": 0,
+   "no_T01": 12,
+   "no_T01_T03": 13,
+   "no_crit_major": 15,
+   "queries": 22,
+   "objects": 1570,
+   "links": 2417,
+   "forced_names": 996,
+   "forced_unknown_type": 98
+  },
+  "tpcds": {
+   "items": 99,
+   "decomposed": 99,
+   "strict": 0,
+   "no_T01": 26,
+   "no_T01_T03": 34,
+   "no_crit_major": 58,
+   "queries": 99,
+   "objects": 16314,
+   "links": 26517,
+   "forced_names": 10368,
+   "forced_unknown_type": 1289
+  },
+  "spider": {
+   "items": 322,
+   "decomposed": 322,
+   "strict": 0,
+   "no_T01": 207,
+   "no_T01_T03": 233,
+   "no_crit_major": 310,
+   "queries": 322,
+   "objects": 5508,
+   "links": 7491,
+   "forced_names": 3123,
+   "forced_unknown_type": 372
+  },
+  "classical": {
+   "items": 3509,
+   "decomposed": 3509,
+   "strict": 0,
+   "no_T01": 2319,
+   "no_T01_T03": 2369,
+   "no_crit_major": 3270,
+   "queries": 3509,
+   "objects": 137274,
+   "links": 211802,
+   "forced_names": 75460,
+   "forced_unknown_type": 6721
+  },
+  "bird_sqlite": {
+   "items": 500,
+   "decomposed": 493,
+   "strict": 0,
+   "no_T01": 350,
+   "no_T01_T03": 434,
+   "no_crit_major": 458,
+   "queries": 493,
+   "objects": 14579,
+   "links": 20262,
+   "forced_names": 9227,
+   "forced_unknown_type": 699,
+   "parse_error": 7
+  },
+  "bird_mysql": {
+   "items": 500,
+   "decomposed": 485,
+   "strict": 0,
+   "no_T01": 319,
+   "no_T01_T03": 392,
+   "no_crit_major": 461,
+   "queries": 485,
+   "objects": 14207,
+   "links": 19768,
+   "forced_names": 8962,
+   "forced_unknown_type": 696,
+   "corrupt_input": 6,
+   "parse_error": 9
+  },
+  "bird_postgresql": {
+   "items": 500,
+   "decomposed": 473,
+   "strict": 0,
+   "no_T01": 328,
+   "no_T01_T03": 392,
+   "no_crit_major": 468,
+   "queries": 473,
+   "objects": 13588,
+   "links": 18948,
+   "forced_names": 8544,
+   "forced_unknown_type": 649,
+   "corrupt_input": 10,
+   "parse_error": 17
+  },
+  "metricflow": {
+   "items": 146,
+   "decomposed": 146,
+   "strict": 0,
+   "no_T01": 1,
+   "no_T01_T03": 2,
+   "no_crit_major": 58,
+   "queries": 146,
+   "objects": 97228,
+   "links": 197270,
+   "forced_names": 45324,
+   "forced_unknown_type": 24099
+  },
+  "stress": {
+   "items": 1005,
+   "out_of_scope": 436,
+   "decomposed": 569,
+   "strict": 0,
+   "no_T01": 231,
+   "no_T01_T03": 266,
+   "no_crit_major": 466,
+   "queries": 488,
+   "objects": 6418,
+   "links": 7479,
+   "forced_names": 3872,
+   "forced_unknown_type": 537,
+   "statements": 81
+  }
+ },
+ "groups": {
+  "T01": {
+   "severity": "critical",
+   "title": "Query output columns have no legal owner (has_field source_card 1)",
+   "queries": 6094,
+   "occurrences": 12045,
+   "by_source": {
+    "tpch": 22,
+    "tpcds": 99,
+    "spider": 322,
+    "classical": 3509,
+    "bird_sqlite": 493,
+    "bird_mysql": 485,
+    "bird_postgresql": 473,
+    "metricflow": 146,
+    "stress": 545
+   },
+   "raw_kinds": {
+    "card_source:has_field:OutputColumn": 12045
+   },
+   "examples": [
+    {
+     "id": "TPC-H_1",
+     "source": "tpch",
+     "sql": "l_returnflag",
+     "kind": "card_source:has_field:OutputColumn"
+    },
+    {
+     "id": "TPC-H_2",
+     "source": "tpch",
+     "sql": "s_acctbal",
+     "kind": "card_source:has_field:OutputColumn"
+    },
+    {
+     "id": "TPC-H_3",
+     "source": "tpch",
+     "sql": "l_orderkey",
+     "kind": "card_source:has_field:OutputColumn"
+    }
+   ]
+  },
+  "T02": {
+   "severity": "critical",
+   "title": "CTE/derived OutputColumn owned twice (produces + has_field)",
+   "queries": 347,
+   "occurrences": 25173,
+   "by_source": {
+    "tpch": 6,
+    "tpcds": 55,
+    "spider": 1,
+    "classical": 66,
+    "bird_sqlite": 17,
+    "bird_mysql": 4,
+    "bird_postgresql": 5,
+    "metricflow": 138,
+    "stress": 55
+   },
+   "raw_kinds": {
+    "multiple_composition_owners:OutputColumn:has_field+produces": 25173
+   },
+   "examples": [
+    {
+     "id": "TPC-H_7",
+     "source": "tpch",
+     "sql": "n1.n_name AS supp_nation",
+     "kind": "multiple_composition_owners:OutputColumn:has_field+produces"
+    },
+    {
+     "id": "TPC-H_8",
+     "source": "tpch",
+     "sql": "EXTRACT(YEAR FROM CAST(o_orderdate AS DATE)) AS o_year",
+     "kind": "multiple_composition_owners:OutputColumn:has_field+produces"
+    },
+    {
+     "id": "TPC-H_9",
+     "source": "tpch",
+     "sql": "n_name AS nation",
+     "kind": "multiple_composition_owners:OutputColumn:has_field+produces"
+    }
+   ]
+  },
+  "T03": {
+   "severity": "critical",
+   "title": "Query-local relations have no owner (DerivedTable, Lateral, Values, Unnest, TableFunctionCall)",
+   "queries": 317,
+   "occurrences": 1647,
+   "by_source": {
+    "tpch": 5,
+    "tpcds": 39,
+    "spider": 1,
+    "classical": 66,
+    "bird_sqlite": 16,
+    "bird_mysql": 4,
+    "bird_postgresql": 5,
+    "metricflow": 138,
+    "stress": 43
+   },
+   "raw_kinds": {
+    "orphan_part:DerivedTable:-": 1634,
+    "orphan_part:TableFunctionCall:-": 2,
+    "orphan_part:LateralSubquery:-": 1,
+    "orphan_part:ValuesRelation:-": 2,
+    "orphan_part:UnnestRelation:-": 8
+   },
+   "examples": [
+    {
+     "id": "TPC-H_7",
+     "source": "tpch",
+     "sql": "(SELECT n1.n_name AS supp_nation, n2.n_name AS cust_nation, EXTRACT(YEAR FROM CAST(l_shipdate AS DATE)) AS l_year, l_extendedprice * (1 - l_...",
+     "kind": "orphan_part:DerivedTable:-"
+    },
+    {
+     "id": "TPC-H_8",
+     "source": "tpch",
+     "sql": "(SELECT EXTRACT(YEAR FROM CAST(o_orderdate AS DATE)) AS o_year, l_extendedprice * (1 - l_discount) AS volume, n2.n_name AS nation FROM part,...",
+     "kind": "orphan_part:DerivedTable:-"
+    },
+    {
+     "id": "TPC-H_9",
+     "source": "tpch",
+     "sql": "(SELECT n_name AS nation, EXTRACT(YEAR FROM CAST(o_orderdate AS DATE)) AS o_year, l_extendedprice * (1 - l_discount) - ps_supplycost * l_qua...",
+     "kind": "orphan_part:DerivedTable:-"
+    }
+   ]
+  },
+  "T04": {
+   "severity": "critical",
+   "title": "Expressions in ORDER BY / GROUP BY / PARTITION BY / window ORDER / GROUPING SETS / DISTINCT ON / USING have no owner",
+   "queries": 468,
+   "occurrences": 954,
+   "by_source": {
+    "tpcds": 22,
+    "spider": 34,
+    "classical": 76,
+    "bird_sqlite": 85,
+    "bird_mysql": 73,
+    "bird_postgresql": 66,
+    "metricflow": 34,
+    "stress": 78
+   },
+   "raw_kinds": {
+    "orphan_part:ColumnReference:partition_by": 299,
+    "orphan_part:ColumnReference:order_by": 242,
+    "orphan_part:OperatorExpression:partition_by": 3,
+    "orphan_part:ConditionalExpression:partition_by": 3,
+    "orphan_part:OperatorExpression:window_order": 1,
+    "orphan_part:ConditionalExpression:order_by": 3,
+    "orphan_part:ColumnReference:group_by": 102,
+    "orphan_part:ColumnReference:window_order": 125,
+    "orphan_part:OperatorExpression:order_by": 6,
+    "orphan_part:Literal:order_by": 2,
+    "orphan_part:AggregateCall:window_order": 3,
+    "orphan_part:AggregateCall:order_by": 74,
+    "orphan_part:FunctionCall:group_by": 5,
+    "orphan_part:FunctionCall:order_by": 1,
+    "orphan_part:CastExpression:order_by": 1,
+    "orphan_part:ColumnReference:distinct_on": 2,
+    "orphan_part:OperatorExpression:distinct_on": 1,
+    "orphan_part:ColumnReference:within_group": 5,
+    "orphan_part:Condition:order_by": 1,
+    "orphan_part:ConditionalExpression:group_by": 1,
+    "orphan_part:ColumnReference:grouping_set_key": 29,
+    "using_keys_unowned": 9,
+    "orphan_part:ColumnReference:using_key": 18,
+    "orphan_part:FunctionCall:partition_by": 2,
+    "orphan_part:Literal:window_order": 5,
+    "orphan_part:OperatorExpression:grouping_set_key": 5,
+    "orphan_part:FunctionCall:grouping_set_key": 6
+   },
+   "examples": [
+    {
+     "id": "TPC-DS_12",
+     "source": "tpcds",
+     "sql": "i_class",
+     "kind": "orphan_part:ColumnReference:partition_by"
+    },
+    {
+     "id": "TPC-DS_20",
+     "source": "tpcds",
+     "sql": "i_class",
+     "kind": "orphan_part:ColumnReference:partition_by"
+    },
+    {
+     "id": "TPC-DS_47",
+     "source": "tpcds",
+     "sql": "i_category",
+     "kind": "orphan_part:ColumnReference:partition_by"
+    }
+   ]
+  },
+  "T05": {
+   "severity": "major",
+   "title": "Comma-join keys land on a later Join (join order is a graph, not FROM order)",
+   "queries": 1067,
+   "occurrences": 1405,
+   "by_source": {
+    "tpch": 3,
+    "tpcds": 5,
+    "classical": 1059
+   },
+   "raw_kinds": {
+    "comma_join_key_on_later_join": 1405
+   },
+   "examples": [
+    {
+     "id": "TPC-H_2",
+     "source": "tpch",
+     "sql": "comma join #1",
+     "kind": "comma_join_key_on_later_join"
+    },
+    {
+     "id": "TPC-H_8",
+     "source": "tpch",
+     "sql": "comma join #1",
+     "kind": "comma_join_key_on_later_join"
+    },
+    {
+     "id": "TPC-H_9",
+     "source": "tpch",
+     "sql": "comma join #1",
+     "kind": "comma_join_key_on_later_join"
+    }
+   ]
+  },
+  "T06": {
+   "severity": "major",
+   "title": "Window and WITHIN GROUP SortKeys break has_sort_key source_card 1",
+   "queries": 72,
+   "occurrences": 139,
+   "by_source": {
+    "tpcds": 9,
+    "bird_sqlite": 1,
+    "bird_postgresql": 1,
+    "metricflow": 30,
+    "stress": 31
+   },
+   "raw_kinds": {
+    "card_source:has_sort_key:SortKey": 139
+   },
+   "examples": [
+    {
+     "id": "TPC-DS_36",
+     "source": "tpcds",
+     "sql": "SUM(ss_net_profit) / SUM(ss_ext_sales_price) ASC NULLS LAST",
+     "kind": "card_source:has_sort_key:SortKey"
+    },
+    {
+     "id": "TPC-DS_44",
+     "source": "tpcds",
+     "sql": "rank_col ASC NULLS LAST",
+     "kind": "card_source:has_sort_key:SortKey"
+    },
+    {
+     "id": "TPC-DS_47",
+     "source": "tpcds",
+     "sql": "d_year NULLS LAST",
+     "kind": "card_source:has_sort_key:SortKey"
+    }
+   ]
+  },
+  "T07": {
+   "severity": "major",
+   "title": "Keyword arguments (EXTRACT(YEAR ...), date parts) forced to string Literal",
+   "queries": 189,
+   "occurrences": 6687,
+   "by_source": {
+    "tpch": 3,
+    "bird_mysql": 7,
+    "bird_postgresql": 33,
+    "metricflow": 141,
+    "stress": 5
+   },
+   "raw_kinds": {
+    "keyword_argument_as_literal": 6687
+   },
+   "examples": [
+    {
+     "id": "TPC-H_7",
+     "source": "tpch",
+     "sql": "YEAR",
+     "kind": "keyword_argument_as_literal"
+    },
+    {
+     "id": "TPC-H_8",
+     "source": "tpch",
+     "sql": "YEAR",
+     "kind": "keyword_argument_as_literal"
+    },
+    {
+     "id": "TPC-H_9",
+     "source": "tpch",
+     "sql": "YEAR",
+     "kind": "keyword_argument_as_literal"
+    }
+   ]
+  },
+  "T08": {
+   "severity": "major",
+   "title": "SELECT * cannot produce its OutputColumns",
+   "queries": 219,
+   "occurrences": 247,
+   "by_source": {
+    "tpch": 3,
+    "tpcds": 20,
+    "spider": 66,
+    "bird_sqlite": 4,
+    "bird_mysql": 3,
+    "bird_postgresql": 5,
+    "stress": 118
+   },
+   "raw_kinds": {
+    "star_output_columns_unknown": 247
+   },
+   "examples": [
+    {
+     "id": "TPC-H_4",
+     "source": "tpch",
+     "sql": "*",
+     "kind": "star_output_columns_unknown"
+    },
+    {
+     "id": "TPC-H_21",
+     "source": "tpch",
+     "sql": "*",
+     "kind": "star_output_columns_unknown"
+    },
+    {
+     "id": "TPC-H_22",
+     "source": "tpch",
+     "sql": "*",
+     "kind": "star_output_columns_unknown"
+    }
+   ]
+  },
+  "T09": {
+   "severity": "major",
+   "title": "SelectItem.item_kind cannot classify subquery items and window-over-aggregate items",
+   "queries": 131,
+   "occurrences": 156,
+   "by_source": {
+    "tpcds": 13,
+    "bird_sqlite": 21,
+    "bird_mysql": 56,
+    "bird_postgresql": 35,
+    "stress": 6
+   },
+   "raw_kinds": {
+    "ambiguous_item_kind": 156
+   },
+   "examples": [
+    {
+     "id": "TPC-DS_9",
+     "source": "tpcds",
+     "sql": "CASE WHEN (SELECT COUNT(*) FROM store_sales WHERE ss_quantity BETWEEN 1 AND 20) > 3672 THEN (SELECT AVG(ss_ext_list_price) FROM store_sales ...",
+     "kind": "ambiguous_item_kind"
+    },
+    {
+     "id": "TPC-DS_12",
+     "source": "tpcds",
+     "sql": "SUM(ws_ext_sales_price) * 100 / SUM(SUM(ws_ext_sales_price)) OVER (PARTITION BY i_class)",
+     "kind": "ambiguous_item_kind"
+    },
+    {
+     "id": "TPC-DS_20",
+     "source": "tpcds",
+     "sql": "SUM(cs_ext_sales_price) * 100 / SUM(SUM(cs_ext_sales_price)) OVER (PARTITION BY i_class)",
+     "kind": "ambiguous_item_kind"
+    }
+   ]
+  },
+  "T10": {
+   "severity": "major",
+   "title": "SetOperation has no output columns; lineage card 1 names one operand",
+   "queries": 93,
+   "occurrences": 124,
+   "by_source": {
+    "tpcds": 21,
+    "spider": 18,
+    "bird_sqlite": 1,
+    "bird_mysql": 8,
+    "bird_postgresql": 4,
+    "stress": 41
+   },
+   "raw_kinds": {
+    "set_operation_output_columns_unheld": 124
+   },
+   "examples": [
+    {
+     "id": "TPC-DS_2",
+     "source": "tpcds",
+     "sql": "SELECT sold_date_sk, sales_price FROM (SELECT ws_sold_date_sk AS sold_date_sk, ws_ext_sales_price AS sales_price FROM web_sales) UNION ALL (...",
+     "kind": "set_operation_output_columns_unheld"
+    },
+    {
+     "id": "TPC-DS_4",
+     "source": "tpcds",
+     "sql": "SELECT c_customer_id AS customer_id, c_first_name AS customer_first_name, c_last_name AS customer_last_name, c_preferred_cust_flag AS custom...",
+     "kind": "set_operation_output_columns_unheld"
+    },
+    {
+     "id": "TPC-DS_5",
+     "source": "tpcds",
+     "sql": "SELECT ss_store_sk AS store_sk, ss_sold_date_sk AS date_sk, ss_ext_sales_price AS sales_price, ss_net_profit AS profit, CAST(0 AS DECIMAL(7,...",
+     "kind": "set_operation_output_columns_unheld"
+    }
+   ]
+  },
+  "T11": {
+   "severity": "major",
+   "title": "Boolean expression used as predicate (WHERE flag, ON TRUE, IS TRUE) is not a PredicateNode",
+   "queries": 74,
+   "occurrences": 144,
+   "by_source": {
+    "classical": 15,
+    "metricflow": 49,
+    "stress": 10
+   },
+   "raw_kinds": {
+    "non_predicate_in_predicate_slot": 143,
+    "is_true_false_unheld": 1
+   },
+   "examples": [
+    {
+     "id": "classical_2038",
+     "source": "classical",
+     "sql": "TRUE",
+     "kind": "non_predicate_in_predicate_slot"
+    },
+    {
+     "id": "classical_2039",
+     "source": "classical",
+     "sql": "TRUE",
+     "kind": "non_predicate_in_predicate_slot"
+    },
+    {
+     "id": "classical_2040",
+     "source": "classical",
+     "sql": "TRUE",
+     "kind": "non_predicate_in_predicate_slot"
+    }
+   ]
+  },
+  "T12": {
+   "severity": "major",
+   "title": "EXISTS has no left operand (left_operand card 1)",
+   "queries": 23,
+   "occurrences": 32,
+   "by_source": {
+    "tpch": 3,
+    "tpcds": 5,
+    "bird_sqlite": 4,
+    "bird_mysql": 3,
+    "bird_postgresql": 4,
+    "stress": 4
+   },
+   "raw_kinds": {
+    "exists_has_no_left_operand": 32
+   },
+   "examples": [
+    {
+     "id": "TPC-H_4",
+     "source": "tpch",
+     "sql": "EXISTS(SELECT * FROM lineitem WHERE l_orderkey = o_orderkey AND l_commitdate < l_receiptdate)",
+     "kind": "exists_has_no_left_operand"
+    },
+    {
+     "id": "TPC-H_21",
+     "source": "tpch",
+     "sql": "EXISTS(SELECT * FROM lineitem AS l2 WHERE l2.l_orderkey = l1.l_orderkey AND l2.l_suppkey <> l1.l_suppkey)",
+     "kind": "exists_has_no_left_operand"
+    },
+    {
+     "id": "TPC-H_22",
+     "source": "tpch",
+     "sql": "EXISTS(SELECT * FROM orders WHERE o_custkey = c_custkey)",
+     "kind": "exists_has_no_left_operand"
+    }
+   ]
+  },
+  "T13": {
+   "severity": "major",
+   "title": "Non-SELECT statements: INSERT/CTAS targets, UPDATE/DELETE/MERGE, INSERT VALUES",
+   "queries": 81,
+   "occurrences": 111,
+   "by_source": {
+    "stress": 81
+   },
+   "raw_kinds": {
+    "dml_statement_unheld": 18,
+    "card_target:has_root:Query": 24,
+    "statement_target_unheld": 63,
+    "values_statement_no_query_expression": 6
+   },
+   "examples": [
+    {
+     "id": "identity_544",
+     "source": "stress",
+     "sql": "foo",
+     "kind": "statement_target_unheld"
+    },
+    {
+     "id": "identity_546",
+     "source": "stress",
+     "sql": "a.b",
+     "kind": "statement_target_unheld"
+    },
+    {
+     "id": "identity_547",
+     "source": "stress",
+     "sql": "a.b",
+     "kind": "statement_target_unheld"
+    }
+   ]
+  },
+  "T14": {
+   "severity": "major",
+   "title": "Simple CASE operand has no slot",
+   "queries": 10,
+   "occurrences": 12,
+   "by_source": {
+    "tpcds": 1,
+    "stress": 9
+   },
+   "raw_kinds": {
+    "simple_case_operand_unheld": 12
+   },
+   "examples": [
+    {
+     "id": "TPC-DS_39",
+     "source": "tpcds",
+     "sql": "CASE mean WHEN 0 THEN NULL ELSE stdev / mean END",
+     "kind": "simple_case_operand_unheld"
+    },
+    {
+     "id": "identity_322",
+     "source": "stress",
+     "sql": "CASE 1 WHEN 1 THEN 1 END",
+     "kind": "simple_case_operand_unheld"
+    },
+    {
+     "id": "identity_336",
+     "source": "stress",
+     "sql": "CASE 1 WHEN 1 THEN 1 ELSE 2 END",
+     "kind": "simple_case_operand_unheld"
+    }
+   ]
+  },
+  "T15": {
+   "severity": "minor",
+   "title": "NOT has three encodings (negative operator, negated flag, ConditionGroup not)",
+   "queries": 353,
+   "occurrences": 491,
+   "by_source": {
+    "tpch": 3,
+    "tpcds": 7,
+    "spider": 12,
+    "classical": 238,
+    "bird_sqlite": 24,
+    "bird_mysql": 18,
+    "bird_postgresql": 2,
+    "metricflow": 47,
+    "stress": 2
+   },
+   "raw_kinds": {
+    "ambiguous_not_encoding": 491
+   },
+   "examples": [
+    {
+     "id": "TPC-H_16",
+     "source": "tpch",
+     "sql": "NOT ps_suppkey IN (SELECT s_suppkey FROM supplier WHERE s_comment LIKE '%Customer%Complaints%')",
+     "kind": "ambiguous_not_encoding"
+    },
+    {
+     "id": "TPC-H_21",
+     "source": "tpch",
+     "sql": "NOT EXISTS(SELECT * FROM lineitem AS l3 WHERE l3.l_orderkey = l1.l_orderkey AND l3.l_suppkey <> l1.l_suppkey AND l3.l_receiptdate > l3.l_com...",
+     "kind": "ambiguous_not_encoding"
+    },
+    {
+     "id": "TPC-H_22",
+     "source": "tpch",
+     "sql": "NOT EXISTS(SELECT * FROM orders WHERE o_custkey = c_custkey)",
+     "kind": "ambiguous_not_encoding"
+    }
+   ]
+  },
+  "T16": {
+   "severity": "minor",
+   "title": "Row-level calculation forced to item_kind=dimension",
+   "queries": 109,
+   "occurrences": 163,
+   "by_source": {
+    "tpch": 3,
+    "tpcds": 13,
+    "classical": 1,
+    "bird_sqlite": 10,
+    "bird_mysql": 5,
+    "bird_postgresql": 2,
+    "metricflow": 70,
+    "stress": 5
+   },
+   "raw_kinds": {
+    "row_level_calc_forced_dimension": 163
+   },
+   "examples": [
+    {
+     "id": "TPC-H_7",
+     "source": "tpch",
+     "sql": "l_extendedprice * (1 - l_discount)",
+     "kind": "row_level_calc_forced_dimension"
+    },
+    {
+     "id": "TPC-H_8",
+     "source": "tpch",
+     "sql": "l_extendedprice * (1 - l_discount)",
+     "kind": "row_level_calc_forced_dimension"
+    },
+    {
+     "id": "TPC-H_9",
+     "source": "tpch",
+     "sql": "l_extendedprice * (1 - l_discount) - ps_supplycost * l_quantity",
+     "kind": "row_level_calc_forced_dimension"
+    }
+   ]
+  },
+  "T17": {
+   "severity": "minor",
+   "title": "YAML bug: DataTypeFamily 'null' loads as YAML null, so NULL literals fail the enum",
+   "queries": 20,
+   "occurrences": 50,
+   "by_source": {
+    "tpcds": 15,
+    "bird_sqlite": 2,
+    "bird_mysql": 1,
+    "bird_postgresql": 1,
+    "stress": 1
+   },
+   "raw_kinds": {
+    "enum_value_invalid:Literal.literal_type": 50
+   },
+   "examples": [
+    {
+     "id": "TPC-DS_2",
+     "source": "tpcds",
+     "sql": "NULL",
+     "kind": "enum_value_invalid:Literal.literal_type"
+    },
+    {
+     "id": "TPC-DS_4",
+     "source": "tpcds",
+     "sql": "NULL",
+     "kind": "enum_value_invalid:Literal.literal_type"
+    },
+    {
+     "id": "TPC-DS_21",
+     "source": "tpcds",
+     "sql": "NULL",
+     "kind": "enum_value_invalid:Literal.literal_type"
+    }
+   ]
+  },
+  "T18": {
+   "severity": "minor",
+   "title": "Grouping: ROLLUP/CUBE set meaning ambiguous, mixed modes, nested grouping constructs",
+   "queries": 22,
+   "occurrences": 28,
+   "by_source": {
+    "tpcds": 11,
+    "stress": 11
+   },
+   "raw_kinds": {
+    "rollup_cube_sets_ambiguous": 21,
+    "mixed_grouping_mode": 3,
+    "nested_grouping_construct": 4
+   },
+   "examples": [
+    {
+     "id": "TPC-DS_5",
+     "source": "tpcds",
+     "sql": "ROLLUP (channel, id)",
+     "kind": "rollup_cube_sets_ambiguous"
+    },
+    {
+     "id": "TPC-DS_14",
+     "source": "tpcds",
+     "sql": "ROLLUP (channel, i_brand_id, i_class_id, i_category_id)",
+     "kind": "rollup_cube_sets_ambiguous"
+    },
+    {
+     "id": "TPC-DS_18",
+     "source": "tpcds",
+     "sql": "ROLLUP (i_item_id, ca_country, ca_state, ca_county)",
+     "kind": "rollup_cube_sets_ambiguous"
+    }
+   ]
+  },
+  "T19": {
+   "severity": "minor",
+   "title": "Parenthesized join group (a JOIN b) as one join operand",
+   "queries": 13,
+   "occurrences": 24,
+   "by_source": {
+    "stress": 13
+   },
+   "raw_kinds": {
+    "parenthesized_join_group": 24
+   },
+   "examples": [
+    {
+     "id": "identity_432",
+     "source": "stress",
+     "sql": "b JOIN c ON b.id = c.id",
+     "kind": "parenthesized_join_group"
+    },
+    {
+     "id": "identity_433",
+     "source": "stress",
+     "sql": "b JOIN c USING (id)",
+     "kind": "parenthesized_join_group"
+    },
+    {
+     "id": "identity_442",
+     "source": "stress",
+     "sql": "(x CROSS JOIN foo LATERAL VIEW EXPLODE(y))",
+     "kind": "parenthesized_join_group"
+    }
+   ]
+  },
+  "T20": {
+   "severity": "minor",
+   "title": "UNNEST / table function / VALUES / LATERAL VIEW: no link to arguments or rows; their columns have no producer",
+   "queries": 21,
+   "occurrences": 40,
+   "by_source": {
+    "stress": 21
+   },
+   "raw_kinds": {
+    "table_function_arguments_unheld": 2,
+    "card_target:has_field:TableFunctionCall": 2,
+    "unheld_table_arg:laterals": 1,
+    "values_rows_unheld": 2,
+    "card_target:output_lineage:OutputColumn": 4,
+    "card_source:produces:OutputColumn": 4,
+    "unnest_or_function_argument_unheld": 8,
+    "card_target:has_field:UnnestRelation": 8,
+    "unheld_clause:laterals": 9
+   },
+   "examples": [
+    {
+     "id": "identity_532",
+     "source": "stress",
+     "sql": "[Lateral(\n  this=Explode(\n    this=Column(\n      this=Identifier(this=scores, quoted=False))),\n  view=True,\n  outer=Fals",
+     "kind": "unheld_clause:laterals"
+    },
+    {
+     "id": "identity_533",
+     "source": "stress",
+     "sql": "[Lateral(\n  this=Explode(\n    this=Column(\n      this=Identifier(this=scores, quoted=False))),\n  view=True,\n  outer=Fals",
+     "kind": "unheld_clause:laterals"
+    },
+    {
+     "id": "identity_534",
+     "source": "stress",
+     "sql": "[Lateral(\n  this=Explode(\n    this=Column(\n      this=Identifier(this=scores, quoted=False))),\n  view=True,\n  outer=Fals",
+     "kind": "unheld_clause:laterals"
+    }
+   ]
+  },
+  "T21": {
+   "severity": "minor",
+   "title": "RowLimit limit/offset integer only (LIMIT ?, LIMIT (SELECT ...), LIMIT 1+1)",
+   "queries": 7,
+   "occurrences": 9,
+   "by_source": {
+    "stress": 7
+   },
+   "raw_kinds": {
+    "row_limit_not_integer": 9
+   },
+   "examples": [
+    {
+     "id": "identity_281",
+     "source": "stress",
+     "sql": "1 + 1",
+     "kind": "row_limit_not_integer"
+    },
+    {
+     "id": "identity_283",
+     "source": "stress",
+     "sql": "(SELECT 1)",
+     "kind": "row_limit_not_integer"
+    },
+    {
+     "id": "identity_284",
+     "source": "stress",
+     "sql": "(SELECT 1)",
+     "kind": "row_limit_not_integer"
+    }
+   ]
+  },
+  "T22": {
+   "severity": "minor",
+   "title": "Long tail",
+   "queries": 51,
+   "occurrences": 69,
+   "by_source": {
+    "tpch": 1,
+    "stress": 50
+   },
+   "raw_kinds": {
+    "derived_column_aliases_unheld": 1,
+    "interval_quantity_expression": 2,
+    "interval_unit_missing": 2,
+    "named_argument_unheld": 1,
+    "quantified_comparison_lossy": 4,
+    "named_window_definition_unheld": 1,
+    "pivot_as_text": 6,
+    "null_treatment_unheld": 2,
+    "natural_keys_unresolvable": 3,
+    "query_expression_unmapped": 3,
+    "card_target:has_field:DerivedTable": 3,
+    "card_target:has_select_item:QueryBlock": 3,
+    "reference_column_aliases_unheld": 1,
+    "star_modifier_unheld": 4,
+    "frame_bound_expression_unheld": 6,
+    "expression_unmapped": 13,
+    "window_aggregate_filter_lost": 1,
+    "window_distinct_lost": 1,
+    "collation_unheld": 1,
+    "unheld_clause:sort": 1,
+    "join_without_condition": 3,
+    "unheld_clause:query_hint": 2,
+    "join_type_missing": 1,
+    "aggregate_function_not_in_enum": 2,
+    "window_function_without_over": 1,
+    "hierarchical_predicates_unheld": 1
+   },
+   "examples": [
+    {
+     "id": "identity_515",
+     "source": "stress",
+     "sql": "EXCLUDING a",
+     "kind": "expression_unmapped"
+    },
+    {
+     "id": "identity_516",
+     "source": "stress",
+     "sql": "EXCLUDING a, b",
+     "kind": "expression_unmapped"
+    },
+    {
+     "id": "identity_814",
+     "source": "stress",
+     "sql": "ANY XXX('a', 'b')",
+     "kind": "expression_unmapped"
+    }
+   ]
+  }
+ },
+ "rules": {
+  "V08_role": {
+   "tpch": 2,
+   "tpcds": 10,
+   "spider": 2,
+   "classical": 485,
+   "bird_sqlite": 13,
+   "bird_mysql": 6,
+   "bird_postgresql": 7,
+   "stress": 1
+  },
+  "V05": {
+   "tpch": 1,
+   "tpcds": 9,
+   "classical": 95,
+   "bird_sqlite": 2,
+   "metricflow": 9,
+   "stress": 19
+  },
+  "V04": {
+   "spider": 3,
+   "classical": 33,
+   "bird_sqlite": 29,
+   "bird_mysql": 25,
+   "bird_postgresql": 32,
+   "stress": 25
+  },
+  "V02": {
+   "bird_mysql": 1,
+   "stress": 5
+  },
+  "V08": {
+   "stress": 1
+  },
+  "V18": {
+   "stress": 1
+  }
+ }
+}

@@ -1,0 +1,1634 @@
+model_version: 3.0.0
+data_sources:
+- kind: data_source
+  name: dw
+  engine: duckdb
+  databases:
+  - kind: database
+    name: d
+    schemas:
+    - kind: schema
+      name: s
+      relations:
+      - kind: table
+        name: dates
+        columns:
+        - kind: column
+          name: date_day
+          data_type:
+            kind: simple_type
+            name: date
+          nullable: true
+        - kind: column
+          name: retail_week_start
+          data_type:
+            kind: simple_type
+            name: date
+          nullable: true
+        temporary: false
+        transient: false
+        system_versioned: false
+projects:
+- kind: semantic_project
+  name: edge
+  models:
+  - kind: semantic_model
+    name: orders
+    source:
+      kind: path_source
+      path:
+      - mart
+      - orders
+    primary_entity: order
+    fields:
+    - kind: entity
+      name: order
+      expression:
+        kind: column_ref
+        column: order_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: entity
+      name: customer
+      expression:
+        kind: column_ref
+        column: customer_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: entity
+      name: ship_to
+      expression:
+        kind: column_ref
+        column: ship_to_address_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: entity
+      name: bill_to
+      expression:
+        kind: column_ref
+        column: bill_to_address_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: time_dimension
+      name: ordered_at
+      expression:
+        kind: column_ref
+        column: ordered_at
+        outer_join_marker: false
+      data_type:
+        kind: timestamp_type
+        extensions:
+        - vendor: cam_v2
+          content:
+            review: v2 timestamp_tz migrated as instant; check whether the engine
+              keeps the offset
+        time_zone: instant
+      visibility: normal
+      min_grain: day
+      timezone: UTC
+      calendar: edge.retail
+    - kind: dimension
+      name: status
+      expression:
+        kind: column_ref
+        column: status
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: dimension
+      name: currency_code
+      expression:
+        kind: column_ref
+        column: currency_code
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: fact
+      name: amount
+      expression:
+        kind: column_ref
+        column: amount
+        outer_join_marker: false
+      visibility: normal
+    - kind: fact
+      name: discount
+      expression:
+        kind: column_ref
+        column: discount
+        outer_join_marker: false
+      visibility: normal
+    measures:
+    - kind: base_measure
+      name: revenue_local
+      unit_field: currency_code
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: amount
+      distinct: false
+      agg_time_dimension: ordered_at
+      join_to_timespine: false
+    - kind: base_measure
+      name: revenue_usd
+      unit: USD
+      visibility: normal
+      function: sum
+      value:
+        kind: operator
+        op: mul
+        operands:
+        - kind: semantic_ref
+          target: amount
+        - kind: semantic_ref
+          extensions:
+          - vendor: cam_v2
+            content:
+              entity_path:
+              - order
+          target: edge.fx.rate
+      distinct: false
+      join_to_timespine: false
+    - kind: base_measure
+      name: order_count
+      visibility: normal
+      function: count
+      distinct: false
+      join_to_timespine: false
+    - kind: base_measure
+      name: discounted_orders
+      description: 'COUNT(discount): rows where discount is not NULL'
+      visibility: normal
+      function: count
+      value:
+        kind: semantic_ref
+        target: discount
+      distinct: false
+      join_to_timespine: false
+    - kind: base_measure
+      name: avg_discount
+      visibility: normal
+      function: avg
+      value:
+        kind: semantic_ref
+        target: discount
+      distinct: false
+      join_to_timespine: false
+    - kind: base_measure
+      name: buyers
+      visibility: normal
+      function: count
+      value:
+        kind: semantic_ref
+        target: customer
+      distinct: true
+      join_to_timespine: false
+    - kind: base_measure
+      name: buyers_sketch
+      visibility: normal
+      function: approx_count_distinct
+      value:
+        kind: semantic_ref
+        target: customer
+      distinct: false
+      join_to_timespine: false
+    - kind: base_measure
+      name: margin_pct_avg
+      description: 'Sum-of-ratios style, on purpose: average of per-order margin'
+      visibility: normal
+      function: avg
+      value:
+        kind: operator
+        op: div
+        operands:
+        - kind: semantic_ref
+          target: discount
+        - kind: semantic_ref
+          target: amount
+      distinct: false
+      join_to_timespine: false
+    visibility: normal
+  - kind: semantic_model
+    name: line_items
+    source:
+      kind: path_source
+      path:
+      - mart
+      - line_items
+    primary_entity: line
+    fields:
+    - kind: entity
+      name: line
+      expression:
+        kind: column_ref
+        column: line_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: entity
+      name: order
+      expression:
+        kind: column_ref
+        column: order_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: dimension
+      name: product_category
+      expression:
+        kind: column_ref
+        column: category
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: fact
+      name: line_amount
+      expression:
+        kind: column_ref
+        column: line_amount
+        outer_join_marker: false
+      visibility: normal
+    measures:
+    - kind: base_measure
+      name: line_revenue
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: line_amount
+      distinct: false
+      join_to_timespine: false
+    visibility: normal
+  - kind: semantic_model
+    name: returns
+    source:
+      kind: path_source
+      path:
+      - mart
+      - returns
+    fields:
+    - kind: entity
+      name: return_id
+      expression:
+        kind: column_ref
+        column: return_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: entity
+      name: customer
+      expression:
+        kind: column_ref
+        column: customer_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    measures:
+    - kind: base_measure
+      name: refunds
+      visibility: normal
+      function: sum
+      value:
+        kind: column_ref
+        column: refund_amount
+        outer_join_marker: false
+      distinct: false
+      join_to_timespine: false
+    visibility: normal
+  - kind: semantic_model
+    name: balances
+    source:
+      kind: path_source
+      path:
+      - mart
+      - daily_balances
+    fields:
+    - kind: entity
+      name: account
+      expression:
+        kind: column_ref
+        column: account_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: time_dimension
+      name: snapshot_date
+      expression:
+        kind: column_ref
+        column: snapshot_date
+        outer_join_marker: false
+      data_type:
+        kind: simple_type
+        name: date
+      visibility: normal
+      min_grain: day
+      calendar: edge.retail
+    - kind: dimension
+      name: currency_code
+      expression:
+        kind: column_ref
+        column: currency_code
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    measures:
+    - kind: base_measure
+      name: ending_balance
+      visibility: normal
+      function: sum
+      value:
+        kind: column_ref
+        column: balance
+        outer_join_marker: false
+      distinct: false
+      non_additive:
+        kind: non_additive_spec
+        dimension: snapshot_date
+        choose: last
+        within:
+        - account
+        nulls: skip
+      join_to_timespine: false
+    - kind: base_measure
+      name: avg_daily_balance_parts
+      visibility: normal
+      function: sum
+      value:
+        kind: column_ref
+        column: balance
+        outer_join_marker: false
+      distinct: false
+      join_to_timespine: false
+    visibility: normal
+  - kind: semantic_model
+    name: events
+    source:
+      kind: path_source
+      path:
+      - mart
+      - events
+    fields:
+    - kind: entity
+      name: user
+      expression:
+        kind: column_ref
+        column: user_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: time_dimension
+      name: event_at
+      expression:
+        kind: column_ref
+        column: event_at
+        outer_join_marker: false
+      visibility: normal
+      min_grain: day
+      timezone: UTC
+    - kind: dimension
+      name: event_type
+      expression:
+        kind: column_ref
+        column: event_type
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    measures:
+    - kind: base_measure
+      name: visits
+      visibility: normal
+      function: count
+      distinct: false
+      filters:
+      - kind: filter
+        predicate:
+          kind: comparison
+          op: eq
+          left:
+            kind: semantic_ref
+            target: event_type
+          right:
+            kind: literal
+            value: visit
+      join_to_timespine: false
+    - kind: base_measure
+      name: carts
+      visibility: normal
+      function: count
+      distinct: false
+      filters:
+      - kind: filter
+        predicate:
+          kind: comparison
+          op: eq
+          left:
+            kind: semantic_ref
+            target: event_type
+          right:
+            kind: literal
+            value: cart
+      join_to_timespine: false
+    - kind: base_measure
+      name: purchases
+      visibility: normal
+      function: count
+      distinct: false
+      filters:
+      - kind: filter
+        predicate:
+          kind: comparison
+          op: eq
+          left:
+            kind: semantic_ref
+            target: event_type
+          right:
+            kind: literal
+            value: purchase
+      join_to_timespine: false
+    visibility: normal
+  - kind: semantic_model
+    name: customers_scd
+    source:
+      kind: path_source
+      path:
+      - mart
+      - customers_history
+    fields:
+    - kind: entity
+      name: customer
+      expression:
+        kind: column_ref
+        column: customer_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: natural
+      groupable: true
+    - kind: dimension
+      name: region
+      expression:
+        kind: column_ref
+        column: region
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: time_dimension
+      name: valid_from
+      expression:
+        kind: column_ref
+        column: valid_from
+        outer_join_marker: false
+      visibility: normal
+      min_grain: day
+      validity_role: valid_from
+    - kind: time_dimension
+      name: valid_to
+      expression:
+        kind: column_ref
+        column: valid_to
+        outer_join_marker: false
+      visibility: normal
+      min_grain: day
+      validity_role: valid_to
+    - kind: dimension
+      name: ltv
+      source_text:
+      - kind: expression_text
+        text: '{}'
+        language: sql
+        dialect: vendor
+      visibility: normal
+      dimension_type: numeric
+      from_measure: edge.orders.revenue_usd
+      per_entity: customer
+    - kind: dimension
+      name: ltv_bucket
+      expression:
+        kind: case
+        branches:
+        - kind: case_branch
+          when:
+            kind: comparison
+            op: lt
+            left:
+              kind: semantic_ref
+              target: ltv
+            right:
+              kind: literal
+              value: 100
+          then:
+            kind: literal
+            value: low
+        - kind: case_branch
+          when:
+            kind: comparison
+            op: lt
+            left:
+              kind: semantic_ref
+              target: ltv
+            right:
+              kind: literal
+              value: 1000
+          then:
+            kind: literal
+            value: mid
+        else:
+          kind: literal
+          value: high
+      visibility: normal
+      dimension_type: categorical
+    measures:
+    - kind: base_measure
+      name: customer_count
+      visibility: normal
+      function: count
+      value:
+        kind: semantic_ref
+        target: customer
+      distinct: true
+      join_to_timespine: false
+    visibility: normal
+  - kind: semantic_model
+    name: addresses
+    source:
+      kind: path_source
+      path:
+      - mart
+      - addresses
+    fields:
+    - kind: entity
+      name: address
+      expression:
+        kind: column_ref
+        column: address_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: dimension
+      name: country
+      expression:
+        kind: column_ref
+        column: country
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    visibility: normal
+  - kind: semantic_model
+    name: accounts
+    source:
+      kind: path_source
+      path:
+      - mart
+      - accounts
+    fields:
+    - kind: entity
+      name: account
+      expression:
+        kind: column_ref
+        column: account_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    visibility: normal
+  - kind: semantic_model
+    name: account_holders
+    source:
+      kind: path_source
+      path:
+      - mart
+      - account_holders
+    fields:
+    - kind: entity
+      name: account
+      expression:
+        kind: column_ref
+        column: account_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: entity
+      name: customer
+      expression:
+        kind: column_ref
+        column: customer_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: fact
+      name: ownership_share
+      expression:
+        kind: column_ref
+        column: share
+        outer_join_marker: false
+      visibility: normal
+    visibility: normal
+  - kind: semantic_model
+    name: fx
+    source:
+      kind: path_source
+      path:
+      - ref
+      - fx_rates
+    fields:
+    - kind: dimension
+      name: from_ccy
+      expression:
+        kind: column_ref
+        column: from_ccy
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: dimension
+      name: to_ccy
+      expression:
+        kind: column_ref
+        column: to_ccy
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: time_dimension
+      name: rate_date
+      expression:
+        kind: column_ref
+        column: rate_date
+        outer_join_marker: false
+      visibility: normal
+      min_grain: day
+    - kind: fact
+      name: rate
+      expression:
+        kind: column_ref
+        column: rate
+        outer_join_marker: false
+      visibility: normal
+    visibility: normal
+  - kind: semantic_model
+    name: order_lines_w
+    source:
+      kind: path_source
+      path:
+      - mart
+      - order_lines
+    fields:
+    - kind: entity
+      name: line
+      expression:
+        kind: column_ref
+        column: line_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: entity
+      name: customer
+      expression:
+        kind: column_ref
+        column: customer_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: time_dimension
+      name: sold_at
+      expression:
+        kind: column_ref
+        column: sold_at
+        outer_join_marker: false
+      visibility: normal
+      min_grain: day
+      calendar: edge.retail
+    - kind: dimension
+      name: product
+      expression:
+        kind: column_ref
+        column: product
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: fact
+      name: price
+      expression:
+        kind: column_ref
+        column: price
+        outer_join_marker: false
+      visibility: normal
+    - kind: fact
+      name: qty
+      expression:
+        kind: column_ref
+        column: qty
+        outer_join_marker: false
+      visibility: normal
+    measures:
+    - kind: base_measure
+      name: qty_sum
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: qty
+      distinct: false
+      agg_time_dimension: sold_at
+      join_to_timespine: false
+    - kind: base_measure
+      name: price_x_qty
+      visibility: normal
+      function: sum
+      value:
+        kind: operator
+        op: mul
+        operands:
+        - kind: semantic_ref
+          target: price
+        - kind: semantic_ref
+          target: qty
+      distinct: false
+      agg_time_dimension: sold_at
+      join_to_timespine: false
+    - kind: base_measure
+      name: sales
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: price
+      distinct: false
+      agg_time_dimension: sold_at
+      join_to_timespine: false
+    - kind: base_measure
+      name: active_customers
+      visibility: normal
+      function: count
+      value:
+        kind: semantic_ref
+        target: customer
+      distinct: true
+      agg_time_dimension: sold_at
+      join_to_timespine: false
+    - kind: base_measure
+      name: first_sale
+      visibility: normal
+      function: min
+      value:
+        kind: semantic_ref
+        target: sold_at
+      distinct: false
+      join_to_timespine: false
+    visibility: normal
+  - kind: semantic_model
+    name: cohorts
+    source:
+      kind: path_source
+      path:
+      - mart
+      - customers
+    fields:
+    - kind: entity
+      name: customer
+      expression:
+        kind: column_ref
+        column: customer_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: dimension
+      name: cohort_month
+      visibility: normal
+      dimension_type: categorical
+      from_measure: edge.order_lines_w.first_sale
+      per_entity: customer
+    visibility: normal
+  - kind: semantic_model
+    name: budget
+    source:
+      kind: path_source
+      path:
+      - fin
+      - budget_monthly
+    fields:
+    - kind: dimension
+      name: region
+      expression:
+        kind: column_ref
+        column: region
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: time_dimension
+      name: budget_month
+      expression:
+        kind: column_ref
+        column: month_start
+        outer_join_marker: false
+      visibility: normal
+      min_grain: month
+    measures:
+    - kind: base_measure
+      name: budget_amount
+      visibility: normal
+      function: sum
+      value:
+        kind: column_ref
+        column: amount
+        outer_join_marker: false
+      distinct: false
+      agg_time_dimension: budget_month
+      join_to_timespine: false
+    visibility: normal
+  - kind: semantic_model
+    name: employees
+    source:
+      kind: path_source
+      path:
+      - hr
+      - employees
+    fields:
+    - kind: entity
+      name: employee
+      expression:
+        kind: column_ref
+        column: employee_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: entity
+      name: manager
+      expression:
+        kind: column_ref
+        column: manager_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: dimension
+      name: l1
+      expression:
+        kind: column_ref
+        column: l1
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: dimension
+      name: l2
+      expression:
+        kind: column_ref
+        column: l2
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: dimension
+      name: l3
+      expression:
+        kind: column_ref
+        column: l3
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    hierarchies:
+    - kind: hierarchy
+      name: org
+      levels:
+      - kind: member_path
+        target: edge.employees.l1
+      - kind: member_path
+        target: edge.employees.l2
+      - kind: member_path
+        target: edge.employees.l3
+    visibility: normal
+  - kind: semantic_model
+    name: sessions_src
+    source:
+      kind: path_source
+      path:
+      - mart
+      - events
+    fields:
+    - kind: entity
+      name: user
+      expression:
+        kind: column_ref
+        column: user_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: time_dimension
+      name: ts
+      expression:
+        kind: column_ref
+        column: event_at
+        outer_join_marker: false
+      visibility: normal
+      min_grain: day
+    - kind: dimension
+      name: new_session_flag
+      source_text:
+      - kind: expression_text
+        text: event_at - LAG(event_at) OVER (PARTITION BY user_id ORDER BY event_at)
+          > INTERVAL 30 MINUTE
+        language: sql
+        dialect: snowflake
+      visibility: normal
+      dimension_type: boolean
+    visibility: normal
+  relationships:
+  - kind: semantic_relationship
+    name: orders_lines
+    from_model: orders
+    to_model: line_items
+    cardinality: one_to_many
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: edge.orders.order
+      to_key:
+        kind: semantic_ref
+        target: edge.line_items.order
+      match: equality
+      null_safe: false
+    join_type: left
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    name: orders_customer_asof
+    description: SCD2 as of the order time
+    from_model: orders
+    to_model: customers_scd
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: edge.orders.customer
+      to_key:
+        kind: semantic_ref
+        target: edge.customers_scd.customer
+      match: equality
+      null_safe: false
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: edge.orders.ordered_at
+      to_key:
+        kind: semantic_ref
+        target: edge.customers_scd.valid_from
+      match: range
+      range_end:
+        kind: semantic_ref
+        target: edge.customers_scd.valid_to
+      null_safe: false
+    join_type: left
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    name: returns_customer
+    from_model: returns
+    to_model: customers_scd
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: edge.returns.customer
+      to_key:
+        kind: semantic_ref
+        target: edge.customers_scd.customer
+      match: equality
+      null_safe: false
+    join_type: left
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    name: ship_to
+    from_model: orders
+    to_model: addresses
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: edge.orders.ship_to
+      to_key:
+        kind: semantic_ref
+        target: edge.addresses.address
+      match: equality
+      null_safe: false
+    join_type: left
+    role: ship_to
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    name: bill_to
+    from_model: orders
+    to_model: addresses
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: edge.orders.bill_to
+      to_key:
+        kind: semantic_ref
+        target: edge.addresses.address
+      match: equality
+      null_safe: false
+    join_type: left
+    role: bill_to
+    is_default: false
+    visibility: normal
+  - kind: semantic_relationship
+    name: accounts_customers
+    from_model: accounts
+    to_model: customers_scd
+    cardinality: many_to_many
+    join_type: left
+    is_default: true
+    bridge:
+      kind: bridge
+      hops:
+      - kind: bridge_hop
+        model: edge.account_holders
+        enter_keys:
+        - kind: key_pair
+          from_key:
+            kind: semantic_ref
+            target: edge.accounts.account
+          to_key:
+            kind: semantic_ref
+            target: edge.account_holders.account
+          match: equality
+          null_safe: false
+        exit_keys:
+        - kind: key_pair
+          from_key:
+            kind: semantic_ref
+            target: edge.account_holders.customer
+          to_key:
+            kind: semantic_ref
+            target: edge.customers_scd.customer
+          match: equality
+          null_safe: false
+      weight:
+        kind: semantic_ref
+        target: edge.account_holders.ownership_share
+    visibility: normal
+  - kind: semantic_relationship
+    name: balances_accounts
+    from_model: balances
+    to_model: accounts
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: edge.balances.account
+      to_key:
+        kind: semantic_ref
+        target: edge.accounts.account
+      match: equality
+      null_safe: false
+    join_type: left
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    name: orders_fx
+    from_model: orders
+    to_model: fx
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: edge.orders.currency_code
+      to_key:
+        kind: semantic_ref
+        target: edge.fx.from_ccy
+      match: equality
+      null_safe: false
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: edge.orders.ordered_at
+      to_key:
+        kind: semantic_ref
+        target: edge.fx.rate_date
+      match: asof
+      null_safe: false
+    condition:
+      kind: comparison
+      op: eq
+      left:
+        kind: semantic_ref
+        target: edge.fx.to_ccy
+      right:
+        kind: parameter
+        style: named
+        name: target_currency
+        binds: edge.target_currency
+    join_type: left
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    name: lines_cohort
+    from_model: order_lines_w
+    to_model: cohorts
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: edge.order_lines_w.customer
+      to_key:
+        kind: semantic_ref
+        target: edge.cohorts.customer
+      match: equality
+      null_safe: false
+    join_type: left
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    name: lines_customer
+    from_model: order_lines_w
+    to_model: customers_scd
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: edge.order_lines_w.customer
+      to_key:
+        kind: semantic_ref
+        target: edge.customers_scd.customer
+      match: equality
+      null_safe: false
+    join_type: left
+    is_default: true
+    visibility: normal
+  measures:
+  - kind: derived_measure
+    name: aov
+    visibility: normal
+    calculation:
+      kind: ratio
+      numerator:
+        kind: measure_input
+        measure: edge.orders.revenue_usd
+        alias: r
+      denominator:
+        kind: measure_input
+        measure: edge.orders.order_count
+        alias: n
+      on_zero: 'null'
+  - kind: derived_measure
+    name: net_revenue
+    description: Chasm trap across orders and returns through customers
+    visibility: normal
+    calculation:
+      kind: formula
+      inputs:
+      - kind: measure_input
+        measure: edge.orders.revenue_usd
+        alias: r
+      - kind: measure_input
+        measure: edge.returns.refunds
+        alias: f
+      expression:
+        kind: operator
+        op: sub
+        operands:
+        - kind: alias_ref
+          alias: r
+        - kind: alias_ref
+          alias: f
+      inline_aggregate_scope: per_model
+  - kind: derived_measure
+    name: revenue_yoy_retail
+    visibility: normal
+    calculation:
+      kind: period_comparison
+      input:
+        kind: measure_input
+        measure: edge.orders.revenue_usd
+        alias: r
+        fill_nulls_with:
+          kind: literal
+          value: 0
+        join_to_timespine: true
+      offset:
+        kind: grain_duration
+        quantity: 52
+        grain: week
+      comparison: percent_change
+      on_zero: 'null'
+      ratio_input: components
+  - kind: derived_measure
+    name: revenue_t28d
+    visibility: normal
+    calculation:
+      kind: cumulative
+      input:
+        kind: measure_input
+        measure: edge.orders.revenue_usd
+        alias: r
+      window:
+        kind: grain_duration
+        quantity: 28
+        grain: day
+      period_aggregation: first
+      ratio_input: components
+  - kind: derived_measure
+    name: visit_to_purchase
+    visibility: normal
+    calculation:
+      kind: conversion
+      base:
+        kind: measure_input
+        measure: edge.events.visits
+        alias: v
+      conversion:
+        kind: measure_input
+        measure: edge.events.purchases
+        alias: p
+      entity: edge.events.user
+      window:
+        kind: grain_duration
+        quantity: 7
+        grain: day
+      calculation: conversion_rate
+  - kind: derived_measure
+    name: category_revenue_all
+    visibility: normal
+    calculation:
+      kind: level_of_detail
+      input:
+        kind: measure_input
+        measure: edge.line_items.line_revenue
+        alias: r
+      mode: exclude
+      dimensions:
+      - edge.line_items.product_category
+      reaggregate: sum
+      ratio_input: components
+  - kind: derived_measure
+    name: category_share
+    visibility: normal
+    calculation:
+      kind: ratio
+      numerator:
+        kind: measure_input
+        measure: edge.line_items.line_revenue
+        alias: r
+      denominator:
+        kind: measure_input
+        measure: category_revenue_all
+        alias: t
+      on_zero: 'null'
+  - kind: derived_measure
+    name: avg_daily_balance
+    visibility: normal
+    calculation:
+      kind: formula
+      inputs:
+      - kind: measure_input
+        measure: edge.balances.avg_daily_balance_parts
+        alias: s
+      expression:
+        kind: operator
+        op: div
+        operands:
+        - kind: alias_ref
+          alias: s
+        - kind: aggregate_call
+          name: count
+          args:
+          - kind: semantic_ref
+            target: edge.balances.snapshot_date
+          distinct: true
+      inline_aggregate_scope: per_model
+  - kind: derived_measure
+    name: weighted_avg_price
+    visibility: normal
+    calculation:
+      kind: ratio
+      numerator:
+        kind: measure_input
+        measure: edge.order_lines_w.price_x_qty
+      denominator:
+        kind: measure_input
+        measure: edge.order_lines_w.qty_sum
+      on_zero: 'null'
+  - kind: derived_measure
+    name: sales_ytd_fiscal
+    visibility: normal
+    calculation:
+      kind: cumulative
+      input:
+        kind: measure_input
+        measure: edge.order_lines_w.sales
+      grain_to_date: fiscal_year_jul
+      period_aggregation: first
+      ratio_input: components
+  - kind: derived_measure
+    name: sales_plus_fee
+    visibility: normal
+    calculation:
+      kind: formula
+      inputs:
+      - kind: measure_input
+        measure: edge.order_lines_w.sales
+        alias: s
+      expression:
+        kind: operator
+        op: add
+        operands:
+        - kind: alias_ref
+          alias: s
+        - kind: literal
+          value: 100
+      inline_aggregate_scope: per_model
+  - kind: derived_measure
+    name: sales_t7d
+    visibility: normal
+    calculation:
+      kind: cumulative
+      input:
+        kind: measure_input
+        measure: edge.order_lines_w.sales
+      window:
+        kind: grain_duration
+        quantity: 7
+        grain: day
+      period_aggregation: first
+      ratio_input: components
+  - kind: derived_measure
+    name: budget_vs_actual
+    visibility: normal
+    calculation:
+      kind: formula
+      inputs:
+      - kind: measure_input
+        measure: edge.order_lines_w.sales
+        alias: a
+      - kind: measure_input
+        measure: edge.budget.budget_amount
+        alias: b
+      expression:
+        kind: operator
+        op: sub
+        operands:
+        - kind: alias_ref
+          alias: a
+        - kind: alias_ref
+          alias: b
+      inline_aggregate_scope: per_model
+  - kind: derived_measure
+    name: cohort_size
+    visibility: normal
+    calculation:
+      kind: level_of_detail
+      input:
+        kind: measure_input
+        measure: edge.order_lines_w.active_customers
+      mode: fixed
+      dimensions:
+      - edge.cohorts.cohort_month
+      ratio_input: components
+  - kind: derived_measure
+    name: retention_rate
+    visibility: normal
+    calculation:
+      kind: ratio
+      numerator:
+        kind: measure_input
+        measure: edge.order_lines_w.active_customers
+      denominator:
+        kind: measure_input
+        measure: edge.cohort_size
+      on_zero: 'null'
+  - kind: derived_measure
+    version: 2.0.0
+    name: active_customers_v2
+    visibility: normal
+    calculation:
+      kind: formula
+      inputs:
+      - kind: measure_input
+        measure: edge.order_lines_w.active_customers
+        alias: a
+      expression:
+        kind: alias_ref
+        alias: a
+      inline_aggregate_scope: per_model
+  - kind: derived_measure
+    name: sales_rank
+    visibility: normal
+    calculation:
+      kind: window_calculation
+      input:
+        kind: measure_input
+        measure: edge.order_lines_w.sales
+      function: rank
+      partition_mode: listed
+      order_by:
+      - kind: semantic_sort_key
+        target:
+          kind: semantic_ref
+          target: edge.order_lines_w.sales
+        direction: desc
+  views:
+  - kind: semantic_view
+    name: orders_view
+    base_model: orders
+    members:
+    - kind: exposed_member
+      member:
+        kind: member_path
+        target: edge.orders.revenue_usd
+    - kind: exposed_member
+      member:
+        kind: member_path
+        target: edge.addresses.country
+        via:
+        - edge.ship_to
+      alias: ship_country
+    - kind: exposed_member
+      member:
+        kind: member_path
+        target: edge.addresses.country
+        via:
+        - edge.bill_to
+      alias: bill_country
+    filters:
+    - kind: view_filter
+      filter:
+        kind: filter
+        predicate:
+          kind: comparison
+          op: gte
+          left:
+            kind: semantic_ref
+            target: edge.orders.ordered_at
+            grain: retail_week
+          right:
+            kind: literal
+            value: '2026-01-01'
+      mode: required
+    - kind: view_filter
+      filter:
+        kind: filter
+        predicate:
+          kind: comparison
+          op: neq
+          left:
+            kind: semantic_ref
+            target: edge.orders.status
+          right:
+            kind: literal
+            value: returned
+      mode: default
+    visibility: normal
+  parameters:
+  - kind: semantic_parameter
+    name: target_currency
+    data_type:
+      kind: string_type
+      fixed: false
+      length_unit: characters
+    default:
+      kind: literal
+      value: USD
+    multiple: false
+  calendars:
+  - kind: calendar
+    name: retail
+    calendar_kind: retail_445
+    week_start: sunday
+    timezone: America/New_York
+    spine: dw.d.s.dates
+    custom_grains:
+    - kind: custom_grain
+      name: retail_week
+      base: week
+      column: retail_week_start
+    - kind: custom_grain
+      name: retail_month
+      base: month
+      column: retail_month_start
+    - kind: custom_grain
+      name: fiscal_year
+      base: year
+      column: fiscal_year_start
+    - kind: custom_grain
+      name: fiscal_year_jul
+      base: year
+      column: fy_jul_start
+  pre_aggregations:
+  - kind: pre_aggregation_spec
+    name: daily_rollup
+    strategy: rollup
+    measures:
+    - edge.orders.revenue_usd
+    - edge.orders.order_count
+    - edge.orders.buyers
+    - edge.orders.avg_discount
+    - edge.orders.buyers_sketch
+    - edge.aov
+    dimensions:
+    - kind: member_path
+      target: edge.orders.status
+    time_dimension: edge.orders.ordered_at
+    grain: day
+  - kind: pre_aggregation_spec
+    name: balance_rollup
+    strategy: rollup
+    measures:
+    - edge.balances.ending_balance
+    dimensions:
+    - kind: member_path
+      target: edge.balances.currency_code
+    time_dimension: edge.balances.snapshot_date
+    grain: day
+  - kind: pre_aggregation_spec
+    name: lines_monthly
+    strategy: rollup
+    measures:
+    - edge.order_lines_w.sales
+    - edge.order_lines_w.qty_sum
+    - edge.order_lines_w.price_x_qty
+    dimensions:
+    - kind: member_path
+      target: edge.order_lines_w.product
+    time_dimension: edge.order_lines_w.sold_at
+    grain: month
+  - kind: pre_aggregation_spec
+    name: lines_daily_product
+    strategy: rollup
+    measures:
+    - edge.order_lines_w.sales
+    dimensions:
+    - kind: member_path
+      target: edge.order_lines_w.product
+    time_dimension: edge.order_lines_w.sold_at
+    grain: day
+  - kind: pre_aggregation_spec
+    name: balance_by_account_daily
+    strategy: rollup
+    measures:
+    - edge.balances.ending_balance
+    dimensions:
+    - kind: member_path
+      target: edge.balances.account
+    time_dimension: edge.balances.snapshot_date
+    grain: day
+user_attributes:
+- kind: user_attribute
+  name: allowed_regions
+  data_type:
+    kind: array_type
+    element:
+      kind: string_type
+      fixed: false
+      length_unit: characters
+    element_nullable: true
+  multiple: false
+  source: identity_provider
+access_policies:
+- kind: access_policy
+  name: region_rls
+  rule:
+    kind: row_filter_rule
+    predicate:
+      kind: in
+      value:
+        kind: semantic_ref
+        target: edge.customers_scd.region
+      items:
+      - kind: parameter
+        style: session_variable
+        name: allowed_regions
+        binds: allowed_regions
+    binds:
+    - allowed_regions
+  applies_to:
+  - edge.orders
+  enabled: true

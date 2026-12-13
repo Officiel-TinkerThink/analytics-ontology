@@ -1,0 +1,45 @@
+# Apache Ossie 0.3.0.dev0 (local spec /root/corpus/ossie/spec.md)
+version: 0.3.0.dev0
+name: ecommerce_analytics
+description: E-commerce analytics
+ai_context: {instructions: Use for sales trends, synonyms: [shop model], examples: ["Show total sales last month"]}
+datasets:
+  - name: orders
+    source: sales.public.orders
+    primary_key: [order_id]
+    unique_keys: [[order_number, store_id]]
+    fields:
+      - {name: order_id, expression: {sql: order_id}, extended_metadata: {default_aggregation: none}}
+      - {name: order_number, expression: {sql: order_number}}
+      - {name: store_id, expression: {sql: store_id}}
+      - {name: customer_id, expression: {sql: customer_id}, label: keys}
+      - name: order_date
+        expression:
+          sql: order_date
+          nonportable_dialects: [{dialect: SNOWFLAKE, expression: "TO_DATE(order_ts)"}]
+        datatype: Date
+        dimension: {is_time: true}
+        display_name: Order Date
+        extended_metadata: {default_time_granularity: auto}
+      - {name: amount, expression: {sql: amount}, datatype: Decimal, extended_metadata: {default_aggregation: sum, group_labels: [Revenue, Financial Metrics]}}
+      - {name: refund_amount, expression: {sql: refund_amount}, extended_metadata: {hidden: true}}
+    metrics:
+      - {name: total_amount, expression: {sql: SUM(amount)}, datatype: Decimal, ai_context: {synonyms: [sales]}}
+      - {name: total_refunds, expression: {sql: SUM(refund_amount)}, extended_metadata: {desired_direction: lower_is_better, group_labels: [Revenue]}}
+      - {name: net_per_order, expression: {sql: "SUM(source.net) / COUNT(DISTINCT order_id)"}}
+    nonportable_extensions: [{vendor_name: DBT, data: {model: fct_orders, tags: [a, null]}}]
+  - name: customers
+    source: "SELECT id, email, region FROM sales.public.customers WHERE NOT is_test"
+    primary_key: [id]
+    fields:
+      - {name: id, expression: {sql: id}}
+      - {name: region, expression: {sql: region}, ai_context: "sales region, territory"}
+    metrics:
+      - {name: customer_count, expression: {sql: COUNT(DISTINCT id)}, datatype: Integer}
+relationships:
+  - {name: orders_to_customers, from: orders, to: customers, from_columns: [customer_id], to_columns: [id], cardinality: ManyToOne, ai_context: Each order has one buyer}
+metrics:
+  - {name: revenue_per_customer, expression: {sql: "AGG(orders.total_amount) / COUNT(DISTINCT customers.id)"}, datatype: Decimal}
+nonportable_extensions:
+  - {vendor_name: SNOWFLAKE, data: {warehouse: ANALYTICS_WH}}
+  - {vendor_name: SNOWFLAKE, data: {role: ANALYST}}

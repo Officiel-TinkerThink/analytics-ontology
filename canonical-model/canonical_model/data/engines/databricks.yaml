@@ -1,0 +1,121 @@
+# Databricks SQL engine profile (CAM v3). Spark SQL inherits it (spark.yaml).
+id: databricks
+title: Databricks SQL
+version_tested: "Databricks Runtime 17 / SQL warehouses 2026"
+version: "17.3"
+verified_against:
+  - {url: "https://docs.databricks.com/aws/en/sql/language-manual/data-types/geometry-type", checked_on: 2026-12-12, method: fetched,
+     covers: ["GEOMETRY(srid | ANY) from Databricks Runtime 17.1 and Databricks SQL"]}
+  - {url: "https://docs.databricks.com/aws/en/sql/language-manual/data-types/geography-type", checked_on: 2026-12-12, method: fetched,
+     covers: ["GEOGRAPHY(srid | ANY) from Runtime 17.1", "only SRID 4326 allowed", "GEOGRAPHY(ANY) cannot be persisted"]}
+unverified:
+  - "recursive CTEs supported from Runtime 17 (release notes not read)"
+  - "whether GEOMETRY(ANY) can be stored in a table column (only stated for GEOGRAPHY)"
+docs:
+  types: https://docs.databricks.com/en/sql/language-manual/sql-ref-datatypes.html
+  variant: https://docs.databricks.com/en/sql/language-manual/data-types/variant-type.html
+  identifiers: https://docs.databricks.com/en/sql/language-manual/sql-ref-identifiers.html
+  null_ordering: https://docs.databricks.com/en/sql/language-manual/sql-ref-syntax-qry-select-orderby.html
+  formats: https://docs.databricks.com/en/sql/language-manual/sql-ref-datetime-pattern.html
+  connection: https://docs.databricks.com/en/dev-tools/python-sql-connector.html
+dialect: {sqlglot: databricks, format_syntax: spark, number_syntax: java_decimal, limit_style: limit, struct_field: "{name}: {type}"}
+storage_model: columnar
+identifiers: {quote_start: "`", quote_end: "`", unquoted_folding: insensitive, quoted_case_sensitive: false, max_length: 255}
+null_ordering: nulls_low
+strings: {case_sensitive: true, default_collation: UTF8_BINARY}
+time_zone: {session_default: UTC, session_setting: "SET TIME ZONE / spark.sql.session.timeZone", plain_timestamp_means: timestamp with local time zone, current_timestamp_type: timestamp with local time zone,
+  note: "TIMESTAMP is an instant (LTZ); TIMESTAMP_NTZ is wall clock"}
+max_decimal_precision: 38
+types:
+  boolean: BOOLEAN
+  int8: {native: TINYINT, reads: [BYTE]}
+  int16: {native: SMALLINT, reads: [SHORT]}
+  int32: {native: INT, reads: [INTEGER]}
+  int64: {native: BIGINT, reads: [LONG]}
+  uint8: {native: SMALLINT, quality: widened, reason: "no unsigned integers"}
+  uint16: {native: INT, quality: widened, reason: "no unsigned integers"}
+  uint32: {native: BIGINT, quality: widened, reason: "no unsigned integers"}
+  uint64: {native: "DECIMAL(20,0)", quality: widened, reason: "no unsigned integers"}
+  int128: {native: "DECIMAL(38,0)", quality: lossy, reason: "39-digit values overflow"}
+  decimal:
+    - {when: precision is null, native: "DECIMAL(38,18)", quality: lossy, reason: "no unbounded decimal; DECIMAL alone means DECIMAL(10,0)"}
+    - {when: precision <= 38, native: "DECIMAL({precision},{scale})", reads: ["DECIMAL({precision})", "NUMERIC({precision}[,{scale}])", "DEC({precision}[,{scale}])"]}
+    - {quality: none, fallback: string, reason: "precision above 38"}
+  float32: {native: FLOAT, reads: [REAL]}
+  float64: DOUBLE
+  char: "CHAR({length})"
+  varchar: "VARCHAR({length})"
+  string: STRING
+  binary: {native: BINARY, quality: emulated, reason: "no fixed-length binary"}
+  varbinary: {native: BINARY, quality: widened, reason: "no length limit"}
+  bytes: BINARY
+  date: DATE
+  timestamp:
+    - {when: precision is null or precision == 6, native: TIMESTAMP_NTZ, canonical_reading: "timestamp(6)"}
+    - {when: precision < 6, native: TIMESTAMP_NTZ, quality: widened, reason: "microsecond precision"}
+    - {native: TIMESTAMP_NTZ, quality: lossy, reason: "sub-microsecond digits truncated"}
+  timestamp_ltz:
+    - {when: precision is null or precision == 6, native: TIMESTAMP, canonical_reading: "timestamp(6) with local time zone"}
+    - {when: precision < 6, native: TIMESTAMP, quality: widened, reason: "microsecond precision"}
+    - {native: TIMESTAMP, quality: lossy, reason: "sub-microsecond digits truncated"}
+  interval_ym: INTERVAL YEAR TO MONTH
+  interval_dt:
+    - {when: precision is null or precision == 6, native: INTERVAL DAY TO SECOND, canonical_reading: "interval day to second(6)"}
+    - {native: INTERVAL DAY TO SECOND, quality: lossy, reason: "microsecond precision only"}
+  interval: {quality: none, fallback: "varchar(64)", reason: "mixed month/day/time intervals cannot be stored (CalendarInterval); store ISO 8601 text or split into year-month and day-time columns"}
+  variant: VARIANT
+  json: {native: VARIANT, quality: widened, reason: "VARIANT holds every JSON value and also non-JSON values (dates, binary)"}
+  geometry:
+    - {when: srid is not null and shape == any, native: "GEOMETRY({srid})", since: "17.1", canonical_reading: "geometry(any, {srid})"}
+    - {when: srid is not null, native: "GEOMETRY({srid})", since: "17.1", quality: widened, reason: "the column does not restrict the shape"}
+    - {native: "GEOMETRY(ANY)", since: "17.1", quality: emulated, reason: "GEOMETRY(ANY) lets each value carry its own SRID; declare the SRID to store it in a table", canonical_reading: geometry}
+  geography:
+    - {when: srid is null or srid == 4326, native: "GEOGRAPHY(4326)", since: "17.1", canonical_reading: "geography(4326)"}
+  array:
+    - {when: element_nullable == false, native: "ARRAY<{element}>", quality: emulated, reason: "containsNull=false cannot be declared in DDL"}
+    - "ARRAY<{element}>"
+  struct: "STRUCT<{fields}>"
+  map: "MAP<{key}, {value}>"
+  "null": VOID
+aliases:
+  TIMESTAMP_LTZ: timestamp with local time zone
+  DECIMAL: "decimal(10,0)"
+  DEC: "decimal(10,0)"
+  NUMERIC: "decimal(10,0)"
+capabilities:
+  qualify: yes
+  pivot: yes
+  unpivot: yes
+  lateral_join: {support: yes, note: "LATERAL subqueries and LATERAL VIEW explode"}
+  asof_join: no
+  match_recognize: no
+  semi_structured_access: {support: yes, note: "col:path on STRING/VARIANT"}
+  unnest: {support: yes, note: "explode / LATERAL VIEW"}
+  grouping_sets: yes
+  rollup: yes
+  cube: yes
+  filter_clause: yes
+  groups_frame: no
+  range_frame_interval: yes
+  window_functions: yes
+  recursive_cte: {support: yes, since: "17.0", note: "recursive CTEs from Runtime 17 (unverified)"}
+  merge: yes
+  time_travel: {support: yes, note: "Delta VERSION AS OF / TIMESTAMP AS OF"}
+  distinct_on: no
+  ilike: yes
+  nulls_first_last: yes
+  returning: no
+  materialized_view: {support: yes, note: "Unity Catalog materialized views"}
+aggregate_results:
+  - {function: count, argument: any, result: int64}
+  - {function: sum, argument: integer, result: int64}
+  - {function: sum, argument: decimal, result: "decimal({min(p+10,38)},{s})"}
+  - {function: sum, argument: float, result: float64}
+  - {function: avg, argument: integer, result: float64}
+  - {function: avg, argument: decimal, result: "decimal({min(p+4,38)},{min(s+4,38)})"}
+  - {function: avg, argument: float, result: float64}
+connection_properties:
+  - {name: server_hostname, description: "Workspace host name", required: true}
+  - {name: http_path, description: "SQL warehouse or cluster HTTP path", required: true}
+  - {name: catalog, description: "Default Unity Catalog catalog"}
+  - {name: schema, description: "Default schema"}

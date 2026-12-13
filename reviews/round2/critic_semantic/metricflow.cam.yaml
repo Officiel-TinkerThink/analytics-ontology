@@ -1,0 +1,161 @@
+model_version: "2.0.0"
+data_sources:
+  - name: dw
+    engine: snowflake
+    databases:
+      - name: analytics
+        schemas:
+          - name: marts
+            relations:
+              - kind: table
+                name: time_spine_daily
+                columns:
+                  - {name: date_day, data_type: {family: date}}
+                  - {name: fiscal_quarter_start, data_type: {family: date}}
+projects:
+  - name: jaffle
+    calendars:
+      - name: spine
+        spine: dw.analytics.marts.time_spine_daily
+        spine_column: date_day
+        custom_grains: [{name: fiscal_quarter, base: quarter, column: fiscal_quarter_start}]
+    models:
+      - name: orders
+        description: Order facts
+        source: {path: [fct_orders]}
+        primary_entity: order
+        default_time_dimension: ordered_at
+        extensions: {dbt: {config: {meta: {owner_team: finance}}, semantic_model: {enabled: true}}}
+        fields:
+          - {kind: entity, name: order, entity_type: primary, expression: {kind: column_ref, column: order_id}}
+          - {kind: entity, name: customer, entity_type: foreign, expression: {kind: column_ref, column: customer_id}}
+          - {kind: time_dimension, name: ordered_at, min_grain: day, calendar: jaffle.spine, expression: {kind: column_ref, column: ordered_at}}
+          - {kind: dimension, name: order_status, expression: {kind: column_ref, column: order_status}}
+          - {kind: time_dimension, name: is_partition_day, min_grain: day, expression: {kind: column_ref, column: is_partition_day}, extensions: {dbt: {is_partition: true}}}
+        measures:
+          - {kind: base_measure, name: revenue, label: Revenue, function: sum, value: {kind: column_ref, column: amount}, agg_time_dimension: ordered_at}
+          - {kind: base_measure, name: orders, function: count, value: {kind: literal, value: 1}}
+          - kind: base_measure
+            name: paid_flags
+            function: sum
+            value: {kind: cast, value: {kind: column_ref, column: is_paid}, to: {family: integer}}
+            extensions: {dbt: {agg: sum_boolean}}
+          - {kind: base_measure, name: buyers, function: count, distinct: true, value: {kind: column_ref, column: customer_id}}
+          - kind: base_measure
+            name: revenue_p95
+            function: percentile_disc
+            params: [{kind: literal, value: 0.95}]
+            order_by: [{value: {kind: column_ref, column: amount}}]
+          - kind: base_measure
+            name: revenue_filled
+            function: sum
+            value: {kind: column_ref, column: amount}
+            extensions: {dbt: {fill_nulls_with: 0, join_to_timespine: true}}
+          - kind: base_measure
+            name: eu_revenue
+            function: sum
+            value: {kind: column_ref, column: amount}
+            filters:
+              - predicate:
+                  kind: comparison
+                  op: eq
+                  left: {kind: semantic_ref, target: jaffle.customers.region, entity_path: [customer]}
+                  right: {kind: literal, value: EU}
+            source_text: [{text: "{{ Dimension('customer__region') }} = 'EU'", language: jinja_sql}]
+      - name: mrr
+        source: {path: [fct_mrr]}
+        default_time_dimension: snapshot_date
+        fields:
+          - {kind: entity, name: user, entity_type: foreign, expression: {kind: column_ref, column: user_id}}
+          - {kind: time_dimension, name: snapshot_date, min_grain: day, expression: {kind: column_ref, column: snapshot_date}}
+        measures:
+          - kind: base_measure
+            name: mrr
+            function: sum
+            value: {kind: column_ref, column: subscription_value}
+            non_additive: [{dimension: snapshot_date, choose: last, within: [user]}]
+      - name: signups
+        source: {path: [fct_signups]}
+        fields:
+          - {kind: entity, name: user, entity_type: foreign, expression: {kind: column_ref, column: user_id}}
+          - {kind: dimension, name: plan, expression: {kind: column_ref, column: plan}}
+          - {kind: time_dimension, name: event_at, expression: {kind: column_ref, column: event_at}}
+        measures:
+          - {kind: base_measure, name: signups, function: count, agg_time_dimension: event_at}
+          - kind: base_measure
+            name: paid_signups
+            function: count
+            agg_time_dimension: event_at
+            filters: [{predicate: {kind: comparison, op: eq, left: {kind: column_ref, column: event_type}, right: {kind: literal, value: paid}}}]
+      - name: customers
+        source: {path: [dim_customers]}
+        fields:
+          - {kind: entity, name: customer, entity_type: natural, expression: {kind: column_ref, column: customer_id}}
+          - {kind: dimension, name: region, expression: {kind: column_ref, column: region}}
+          - {kind: time_dimension, name: valid_from, validity_role: valid_from, expression: {kind: column_ref, column: valid_from}}
+          - {kind: time_dimension, name: valid_to, validity_role: valid_to, expression: {kind: column_ref, column: valid_to}}
+    relationships:
+      - name: orders_customer
+        from_model: orders
+        to_model: customers
+        cardinality: many_to_one
+        keys: [{from_key: {kind: semantic_ref, target: jaffle.orders.customer}, to_key: {kind: semantic_ref, target: jaffle.customers.customer}}]
+    measures:
+      - kind: derived_measure
+        name: aov
+        inputs:
+          - {measure: revenue, alias: revenue}
+          - measure: orders
+            alias: real_orders
+            filters: [{predicate: {kind: comparison, op: neq, left: {kind: semantic_ref, target: order_status, entity_path: [order]}, right: {kind: literal, value: test}}}]
+        calculation: {kind: ratio, numerator: revenue, denominator: real_orders}
+      - kind: derived_measure
+        name: revenue_t30d
+        inputs: [{measure: revenue, alias: r}]
+        calculation: {kind: cumulative, input: r, window: {quantity: 30, unit: day}, period_aggregation: last}
+      - kind: derived_measure
+        name: revenue_qtd
+        inputs: [{measure: revenue, alias: r}]
+        calculation: {kind: cumulative, input: r, grain_to_date: quarter}
+      - kind: derived_measure
+        name: revenue_wow
+        inputs:
+          - {measure: revenue, alias: revenue}
+          - {measure: revenue, alias: revenue_lw, offset: {quantity: 1, unit: week}}
+        calculation:
+          kind: formula
+          expression:
+            kind: arithmetic
+            op: div
+            operands:
+              - {kind: arithmetic, op: sub, operands: [{kind: alias_ref, alias: revenue}, {kind: alias_ref, alias: revenue_lw}]}
+              - {kind: alias_ref, alias: revenue_lw}
+      - kind: derived_measure
+        name: revenue_fqtd_start
+        inputs: [{measure: revenue, alias: revenue_start, offset_to_grain: quarter}]
+        extensions: {dbt: {offset_to_grain: fiscal_quarter}}
+        calculation: {kind: formula, expression: {kind: alias_ref, alias: revenue_start}}
+      - kind: derived_measure
+        name: signup_to_paid
+        inputs: [{measure: signups, alias: base}, {measure: paid_signups, alias: conv}]
+        calculation:
+          kind: conversion
+          base: base
+          conversion: conv
+          entity: jaffle.signups.user
+          window: {quantity: 7, unit: day}
+          constant_properties: [[jaffle.signups.plan, jaffle.signups.plan]]
+    saved_queries:
+      - name: revenue_by_region
+        label: Revenue by region
+        query:
+          measures: [{kind: semantic_ref, target: revenue}, {kind: semantic_ref, target: aov}]
+          group_by:
+            - {kind: semantic_ref, target: ordered_at, grain: month}
+            - {kind: semantic_ref, target: jaffle.customers.region, entity_path: [customer]}
+          filters:
+            - predicate: {kind: comparison, op: gte, left: {kind: semantic_ref, target: ordered_at, grain: day}, right: {kind: literal, value: "2026-01-01"}}
+          order_by: [{target: {kind: semantic_ref, target: revenue}}]
+          limit: 100
+        exports: [{name: revenue_by_region, export_as: table, target_path: [exports, rbr]}]
+        extensions: {dbt: {config: {cache: {enabled: true}}, group_by_text: ["TimeDimension('metric_time', 'month')"]}}

@@ -1,0 +1,19 @@
+{
+ "corpus": {
+  "stats": {
+   "identical_tree": 5547,
+   "tested": 5564,
+   "identical_text": 17,
+   "render_unparseable": 1
+  },
+  "unsupported": {},
+  "diffs": [
+   [
+    "bird_postgresql_104",
+    "postgres",
+    "UNPARSEABLE Invalid expression / Unexpected token. Line 1, Col: 71.\n  SELECT sex, string_agg",
+    "SELECT sex, string_agg(DISTINCT CAST(patient_id AS TEXT) SEPARATOR ', ') AS patient_list FROM Examination JOIN Patient ON (Examination.patient_id = Patient.id) WHERE (t_bil >= 2.0) GROUP BY sex"
+   ]
+  ]
+ }
+}

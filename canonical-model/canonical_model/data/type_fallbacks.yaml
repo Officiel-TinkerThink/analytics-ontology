@@ -1,0 +1,60 @@
+# Engine-independent fallbacks (CAM v3), validated by engines.default_fallbacks().
+# Fallbacks keep the type's parameters (precision, length) through every step of the chain.
+# Used when an engine profile lists no rule for a canonical type. The fallback is
+# mapped again on the same engine (chain), so chains must end in a type every
+# engine lists (string, bytes, int64, decimal, json -> string).
+# quality: how well the fallback holds the original values (widened / emulated / lossy).
+version: 4.0.0
+fallbacks:
+  int8: {fallback: int16, quality: widened, reason: "stored in a wider integer"}
+  int16: {fallback: int32, quality: widened, reason: "stored in a wider integer"}
+  int32: {fallback: int64, quality: widened, reason: "stored in a wider integer"}
+  int64: {fallback: "decimal(19,0)", quality: widened, reason: "stored as an exact decimal"}
+  int128: {fallback: "decimal(39,0)", quality: widened, reason: "stored as an exact decimal"}
+  int256: {fallback: "decimal(77,0)", quality: widened, reason: "stored as an exact decimal"}
+  uint8: {fallback: int16, quality: widened, reason: "unsigned values fit the next signed width"}
+  uint16: {fallback: int32, quality: widened, reason: "unsigned values fit the next signed width"}
+  uint32: {fallback: int64, quality: widened, reason: "unsigned values fit the next signed width"}
+  uint64: {fallback: "decimal(20,0)", quality: widened, reason: "unsigned 64-bit values need 20 digits"}
+  uint128: {fallback: "decimal(39,0)", quality: widened, reason: "unsigned 128-bit values need 39 digits"}
+  uint256: {fallback: "decimal(78,0)", quality: widened, reason: "unsigned 256-bit values need 78 digits"}
+  decimal: {fallback: string, quality: emulated, reason: "decimal text keeps every digit but arithmetic needs a cast"}
+  decfloat: {fallback: float64, quality: lossy, reason: "decimal floating point becomes binary floating point (0.1 is approximate)"}
+  float16: {fallback: float32, quality: widened, reason: "half precision fits single precision"}
+  bfloat16: {fallback: float32, quality: widened, reason: "bfloat16 fits single precision"}
+  float32: {fallback: float64, quality: widened, reason: "single precision fits double precision"}
+  char: {fallback: "varchar({length})", quality: emulated, reason: "no blank padding; trailing spaces become significant"}
+  varchar: {fallback: string, quality: widened, reason: "maximum length is not enforced"}
+  binary: {fallback: "varbinary[({length})]", quality: emulated, reason: "no zero padding"}
+  varbinary: {fallback: bytes, quality: widened, reason: "maximum length is not enforced"}
+  bit: {fallback: "varbit[({length})]", quality: emulated, reason: "fixed bit length not enforced"}
+  varbit: {fallback: bytes, quality: emulated, reason: "bits packed into bytes; bit length must be kept separately"}
+  date: {fallback: "timestamp(0)", quality: emulated, reason: "time of day kept at midnight"}
+  time: {fallback: "varchar(18)", quality: emulated, reason: "HH:MM:SS.ffffff text; sorts correctly only when zero-padded"}
+  time_tz: {fallback: "time[({precision})]", quality: lossy, reason: "the offset is dropped"}
+  timestamp: {fallback: "varchar(32)", quality: emulated, reason: "ISO 8601 text"}
+  timestamp_ltz: {fallback: "timestamp[({precision})]", quality: emulated, reason: "store UTC wall-clock values by convention; the type no longer says it is an instant"}
+  timestamp_tz: {fallback: "timestamp[({precision})] with local time zone", quality: lossy, reason: "the instant is kept, the original offset is lost; store it in a second column if needed"}
+  interval_ym: {fallback: int32, quality: emulated, reason: "store a number of months"}
+  interval_dt: {fallback: int64, quality: emulated, reason: "store a number of microseconds"}
+  interval: {fallback: "varchar(64)", quality: emulated, reason: "ISO 8601 duration text such as P1M2DT3H"}
+  uuid: {fallback: "char(36)", quality: emulated, reason: "canonical 8-4-4-4-12 text; 36 characters instead of 16 bytes"}
+  json: {fallback: string, quality: emulated, reason: "JSON text; validity not enforced, paths need parse functions"}
+  xml: {fallback: string, quality: emulated, reason: "XML text; validity not enforced"}
+  variant: {fallback: json, quality: lossy, reason: "per-value type tags of non-JSON scalars (dates, binary, decimals) are lost"}
+  array: {fallback: json, quality: emulated, reason: "JSON array; element type not enforced"}
+  struct: {fallback: json, quality: emulated, reason: "JSON object; field types not enforced"}
+  map: {fallback: json, quality: emulated, reason: "JSON object; keys become strings"}
+  geometry: {fallback: bytes, quality: emulated, reason: "well-known binary (WKB); spatial functions need a library"}
+  geography: {fallback: "geometry[({srid})]", quality: lossy, reason: "spheroidal meaning lost; distances and areas become planar"}
+  enum: {fallback: "varchar({label_length})", quality: emulated, reason: "label text in a column as wide as the longest label; closed set and declared sort order are lost unless a CHECK constraint is added"}
+  range: {fallback: "struct<lower: {element}, upper: {element}, lower_inclusive: boolean, upper_inclusive: boolean>", quality: emulated, reason: "bounds as a record; range operators must be rewritten"}
+  multirange: {fallback: "array<range<{element}> not null>", quality: emulated, reason: "list of ranges"}
+  vector: {fallback: "array<{element} not null>", quality: emulated, reason: "plain array; no vector index or distance operators"}
+  inet: {fallback: "varchar(43)", quality: emulated, reason: "address text; no network operators"}
+  cidr: {fallback: "varchar(43)", quality: emulated, reason: "network text; no containment operators"}
+  macaddr: {fallback: "char(17)", quality: emulated, reason: "MAC address text"}
+  macaddr8: {fallback: "char(23)", quality: emulated, reason: "EUI-64 address text"}
+  ipv4: {fallback: uint32, quality: emulated, reason: "IPv4 as a 32-bit number"}
+  ipv6: {fallback: "binary(16)", quality: emulated, reason: "IPv6 as 16 bytes"}
+  "null": {fallback: string, quality: emulated, reason: "a column that only holds NULL; any nullable type works"}

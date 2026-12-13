@@ -1,0 +1,189 @@
+model_version: "2.0.0"
+data_sources:
+  - name: warehouse
+    engine: snowflake
+    databases:
+      - name: analytics
+        schemas:
+          - name: mart
+            layer: mart
+            relations:
+              - kind: table
+                name: orders
+                columns:
+                  - {name: order_id, data_type: {family: integer}, nullable: false}
+                  - {name: customer_id, data_type: {family: integer}}
+                  - {name: ordered_at, data_type: {family: timestamp_tz}}
+                  - {name: amount, data_type: {family: decimal, precision: 12, scale: 2}}
+                  - {name: status, data_type: {family: string}}
+                keys:
+                  - {name: pk_orders, key_kind: primary, columns: [order_id]}
+              - kind: table
+                name: customers
+                columns:
+                  - {name: customer_id, data_type: {family: integer}}
+                  - {name: region, data_type: {family: string}}
+              - kind: table
+                name: account_balances
+                columns:
+                  - {name: account_id, data_type: {family: integer}}
+                  - {name: snapshot_date, data_type: {family: date}}
+                  - {name: balance, data_type: {family: decimal}}
+projects:
+  - name: sales
+    calendars:
+      - name: fiscal
+        calendar_kind: fiscal
+        fiscal_year_start_month: 4
+    models:
+      - name: orders
+        source: {relation: warehouse.analytics.mart.orders}
+        primary_entity: order
+        fields:
+          - {kind: entity, name: order, entity_type: primary, expression: {kind: column_ref, column: order_id}}
+          - {kind: entity, name: customer, entity_type: foreign, expression: {kind: column_ref, column: customer_id}}
+          - kind: time_dimension
+            name: ordered_at
+            min_grain: day
+            timezone: UTC
+            calendar: sales.fiscal
+            expression: {kind: column_ref, column: ordered_at}
+          - kind: dimension
+            name: status
+            expression: {kind: column_ref, column: status}
+            value_domain:
+              domain_kind: enum
+              is_complete: true
+              values: [{value: placed}, {value: shipped}, {value: returned}]
+        measures:
+          - kind: base_measure
+            name: revenue
+            label: Revenue
+            synonyms: [sales, gmv]
+            unit: USD
+            function: sum
+            value: {kind: column_ref, column: amount}
+            agg_time_dimension: ordered_at
+          - kind: base_measure
+            name: order_count
+            function: count
+          - kind: base_measure
+            name: shipped_revenue
+            function: sum
+            value: {kind: column_ref, column: amount}
+            filters:
+              - predicate:
+                  kind: comparison
+                  op: eq
+                  left: {kind: semantic_ref, target: status}
+                  right: {kind: literal, value: shipped}
+          - kind: base_measure
+            name: customers_buying
+            function: count
+            distinct: true
+            value: {kind: column_ref, column: customer_id}
+      - name: customers
+        source: {relation: warehouse.analytics.mart.customers}
+        fields:
+          - {kind: entity, name: customer, entity_type: primary, expression: {kind: column_ref, column: customer_id}}
+          - {kind: dimension, name: region, expression: {kind: column_ref, column: region}}
+      - name: balances
+        source: {relation: warehouse.analytics.mart.account_balances}
+        fields:
+          - {kind: entity, name: account, entity_type: foreign, expression: {kind: column_ref, column: account_id}}
+          - {kind: time_dimension, name: snapshot_date, expression: {kind: column_ref, column: snapshot_date}}
+        measures:
+          - kind: base_measure
+            name: ending_balance
+            function: sum
+            value: {kind: column_ref, column: balance}
+            non_additive:
+              - {dimension: snapshot_date, choose: last, within: [account]}
+    relationships:
+      - name: orders_to_customers
+        from_model: orders
+        to_model: customers
+        cardinality: many_to_one
+        keys:
+          - from_key: {kind: semantic_ref, target: orders.customer}
+            to_key: {kind: semantic_ref, target: customers.customer}
+    measures:
+      - kind: derived_measure
+        name: average_order_value
+        unit: USD
+        inputs:
+          - {measure: revenue, alias: rev}
+          - {measure: order_count, alias: n}
+        calculation: {kind: ratio, numerator: rev, denominator: n}
+      - kind: derived_measure
+        name: revenue_mtd
+        inputs: [{measure: revenue, alias: rev}]
+        calculation: {kind: cumulative, input: rev, grain_to_date: month}
+      - kind: derived_measure
+        name: revenue_yoy
+        inputs: [{measure: revenue, alias: rev}]
+        calculation: {kind: period_comparison, input: rev, offset: {quantity: 1, unit: year}}
+      - kind: derived_measure
+        name: aov_running
+        description: A cumulative ratio, built from two calculations without a new class.
+        inputs: [{measure: average_order_value, alias: aov}]
+        calculation: {kind: cumulative, input: aov}
+    views:
+      - name: sales_overview
+        base_model: orders
+        members:
+          - {target: revenue}
+          - {target: average_order_value, label: AOV}
+          - {target: region}
+          - {target: ordered_at}
+        filters:
+          - mode: default
+            filter:
+              predicate: {kind: comparison, op: neq, left: {kind: semantic_ref, target: status}, right: {kind: literal, value: returned}}
+    examples:
+      - name: revenue_by_region
+        question: What was revenue by region last month?
+        semantic_query:
+          measures: [{kind: semantic_ref, target: revenue}]
+          group_by: [{kind: semantic_ref, target: region}]
+queries:
+  - name: top_customers
+    dialect: snowflake
+    sql: |
+      SELECT c.region, SUM(o.amount) AS revenue
+      FROM orders o LEFT JOIN customers c ON o.customer_id = c.customer_id
+      WHERE o.status <> 'returned'
+      GROUP BY c.region
+      QUALIFY RANK() OVER (ORDER BY SUM(o.amount) DESC) <= 3
+    statements:
+      - kind: select_statement
+        query:
+          kind: select
+          select:
+            - {kind: expression_item, value: {kind: column_ref, qualifier: [c], column: region}}
+            - kind: expression_item
+              alias: revenue
+              value: {kind: aggregate_call, name: sum, args: [{kind: column_ref, qualifier: [o], column: amount}]}
+          from_items:
+            - kind: joined_table
+              join_type: left
+              left: {kind: table_ref, path: [orders], alias: {name: o}}
+              right: {kind: table_ref, path: [customers], alias: {name: c}}
+              condition:
+                kind: comparison
+                op: eq
+                left: {kind: column_ref, qualifier: [o], column: customer_id}
+                right: {kind: column_ref, qualifier: [c], column: customer_id}
+          where: {kind: comparison, op: neq, left: {kind: column_ref, qualifier: [o], column: status}, right: {kind: literal, value: returned}}
+          group_by: {elements: [{kind: expr, value: {kind: column_ref, qualifier: [c], column: region}}]}
+          qualify:
+            kind: comparison
+            op: lte
+            left:
+              kind: window_call
+              function: {kind: function_call, name: rank}
+              window:
+                order_by:
+                  - value: {kind: aggregate_call, name: sum, args: [{kind: column_ref, qualifier: [o], column: amount}]}
+                    direction: desc
+            right: {kind: literal, value: 3}

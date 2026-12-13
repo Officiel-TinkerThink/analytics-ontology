@@ -1,0 +1,100 @@
+[
+ {
+  "rule": "V01",
+  "sql": "SELECT a FROM t WHERE SUM(b) > 1 GROUP BY a",
+  "expected": true,
+  "fired": true,
+  "ok": true
+ },
+ {
+  "rule": "V01",
+  "sql": "SELECT a FROM t WHERE b > 1",
+  "expected": false,
+  "fired": false,
+  "ok": true
+ },
+ {
+  "rule": "V02",
+  "sql": "SELECT a, COUNT(*) FROM t GROUP BY a HAVING a > 1",
+  "expected": true,
+  "fired": true,
+  "ok": true
+ },
+ {
+  "rule": "V02",
+  "sql": "SELECT a FROM t GROUP BY a HAVING COUNT(*) > 1",
+  "expected": false,
+  "fired": false,
+  "ok": true
+ },
+ {
+  "rule": "V03",
+  "sql": "SELECT a FROM t QUALIFY a > 1",
+  "expected": true,
+  "fired": true,
+  "ok": true
+ },
+ {
+  "rule": "V03",
+  "sql": "SELECT a FROM t QUALIFY ROW_NUMBER() OVER (ORDER BY a) = 1",
+  "expected": false,
+  "fired": false,
+  "ok": true
+ },
+ {
+  "rule": "V04",
+  "sql": "SELECT a, b, COUNT(*) FROM t GROUP BY a",
+  "expected": true,
+  "fired": true,
+  "ok": true
+ },
+ {
+  "rule": "V04",
+  "sql": "SELECT a, COUNT(*) FROM t GROUP BY 1",
+  "expected": false,
+  "fired": false,
+  "ok": true
+ },
+ {
+  "rule": "V05",
+  "sql": "SELECT * FROM a, b",
+  "expected": true,
+  "fired": true,
+  "ok": true
+ },
+ {
+  "rule": "V05",
+  "sql": "SELECT * FROM a, b WHERE a.k = b.k",
+  "expected": false,
+  "fired": false,
+  "ok": true
+ },
+ {
+  "rule": "V08",
+  "sql": "SELECT * FROM t, t",
+  "expected": true,
+  "fired": true,
+  "ok": true
+ },
+ {
+  "rule": "V08",
+  "sql": "SELECT * FROM t AS x JOIN t AS y ON x.p = y.id",
+  "expected": false,
+  "fired": false,
+  "ok": true
+ },
+ {
+  "rule": "V18",
+  "sql": "SELECT a, b FROM t UNION SELECT a FROM u",
+  "expected": true,
+  "fired": true,
+  "ok": true
+ },
+ {
+  "rule": "V18",
+  "sql": "SELECT a FROM t UNION SELECT a FROM u",
+  "expected": false,
+  "fired": false,
+  "ok": true
+ }
+]

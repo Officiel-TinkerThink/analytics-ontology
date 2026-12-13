@@ -1,0 +1,37 @@
+WRONG IK1   SELECT (SELECT count(*) FROM u WHERE u.k=t.k) * 2 FROM t                       got='constant' want='scalar_subquery|row_calculation'
+WRONG IK2   SELECT a+1 AS b, b*2 AS c FROM t   (lateral alias)                             got='constant' want='row_calculation'
+WRONG IK3   SELECT CASE WHEN EXISTS(SELECT 1 FROM u WHERE u.id=t.id) THEN 1 END            got='constant' want='row_calculation'
+WRONG IK4   SELECT upper(a), count(*) FROM t GROUP BY upper(a)                             got='row_calculation' want='dimension'
+WRONG IK5   SELECT GROUPING(a) ... GROUP BY ROLLUP(a)                                      got='row_calculation' want='aggregate|post_aggregate'
+WRONG IK6   SELECT <SemanticRef to measure revenue>                                        got='dimension' want='aggregate'
+WRONG IK7   SELECT random() FROM t                                                         got='constant' want='row_calculation'
+WRONG IK8   SELECT * FROM t  as ExpressionItem(Star)                                       got='constant' want='star'
+WRONG AG1   SELECT (SELECT sum(t.x) FROM u) FROM t  (outer-level aggregate, ISO 6.9)       got=False want=True
+ok   AG2   SELECT sum(x) OVER () FROM t                                                   got=False want=False
+ok   AG3   SELECT sum(sum(x)) OVER () FROM t                                              got=True want=True
+ok   AG4   SELECT DISTINCT a FROM t                                                       got=False want=False
+WRONG AG5   SELECT a FROM t WINDOW w AS (ORDER BY count(*))  -- agg only in named window   got=False want=True
+WRONG CQ1   SELECT a, sum(sum(x)) OVER () FROM t GROUP BY a   (legal)                      got=['Q03'] want=[]
+WRONG CQ2   SELECT a FROM t WHERE a IN (SELECT max(b) FROM u GROUP BY c)   (legal)         got=['Q01'] want=[]
+WRONG CQ3   SELECT mode(x) FROM t   (DuckDB, legal)                                        got=['Q04'] want=[]
+WRONG CQ4   SELECT PERCENTILE_CONT(x, 0.5) OVER () FROM t  (BigQuery, legal)               got=['Q04'] want=[]
+WRONG CQ5   SELECT a FROM t GROUP BY ROLLUP(sum(x))   (illegal)                            got=[] want=['Q01']
+WRONG CQ6   SELECT * FROM t JOIN u ON sum(t.x) > 0   (illegal)                             got=[] want=['Q01']
+WRONG CQ7   SELECT a FROM t WHERE a + 1   (non-boolean predicate)                          got=[] want=['Q06']
+ok   CQ8   SELECT 1 UNION SELECT 1, 2 (nested in a derived table)                         got=['Q05'] want=['Q05']
+WRONG FL1   START WITH mgr IS NULL CONNECT BY PRIOR id = mgr  -> stages                    got=['connect'] want=['start', 'connect']
+WRONG JK1   SELECT * FROM a JOIN b USING (id)                                              got=[] want=[('a', 'id', 'b', 'id')]
+ok   JK2   SELECT * FROM a NATURAL JOIN b (a,b share id)                                  got='needs binder' want='needs binder'
+WRONG JK3   SELECT * FROM a JOIN b ON a.k <=> b.k  (Spark null-safe key)                   got=[] want=[('a', 'k', 'b', 'k')]
+WRONG JK4   inner block of EXISTS(SELECT 1 FROM u WHERE u.k = t.k): t is outer             got=[('u', 'k', 't', 'k')] want=[]
+WRONG JK5   FROM public.orders o JOIN items i ON o.id = i.oid WHERE orders.x = public.orders.y got=[('orders', 'x', 'public.orders', 'y')] want=[]
+WRONG OC1   SELECT * FROM t  as ExpressionItem(Star)                                       got=[None] want=['*']
+WRONG OC2   SELECT AS STRUCT 1 AS a, 2 AS b                                                got=2 want=1
+WRONG OC3   SELECT a FROM t UNION ALL BY NAME SELECT b FROM u  (DuckDB)                    got=['a'] want=['a', 'b']
+WRONG OC4   SELECT * FROM t EXCEPT CORRESPONDING BY (a) SELECT * FROM u                    got=['*'] want=['a']
+WRONG OC5   SELECT s.f FROM t  (struct path) -> engine names it f                          got=[None] want=['f']
+WRONG CO1   EXISTS (SELECT 1 FROM u WHERE u.k = t_k)  -- t_k is an outer column, unqualified got=False want=True
+WRONG CO2   SELECT 1 FROM u WHERE u.k = t.k AND EXISTS (SELECT 1 FROM v t)  -- inner alias t deeper got=False want=True
+ok   CO3   (SELECT x.v FROM UNNEST(t.arr) x) -- references t.arr                          got=True want=True
+
+29 wrong answers

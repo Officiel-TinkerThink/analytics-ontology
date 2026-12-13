@@ -1,0 +1,75 @@
+# dbt MetricFlow, latest spec (semantic_model on the model, simple metrics).
+models:
+  - name: fct_orders
+    description: Order facts
+    semantic_model: {enabled: true, name: orders}
+    agg_time_dimension: ordered_at
+    config: {meta: {owner_team: finance}}
+    columns:
+      - {name: order_id, entity: {type: primary, name: order}}
+      - {name: customer_id, entity: {type: foreign, name: customer}}
+      - {name: ordered_at, granularity: day, dimension: {type: time}}
+      - {name: order_status, dimension: {type: categorical}}
+      - {name: is_partition_day, granularity: day, dimension: {type: time, is_partition: true}}
+    metrics:
+      - {name: revenue, type: simple, agg: sum, expr: amount, label: Revenue}
+      - {name: orders, type: simple, agg: count, expr: 1}
+      - {name: paid_flags, type: simple, agg: sum_boolean, expr: is_paid}
+      - {name: buyers, type: simple, agg: count_distinct, expr: customer_id}
+      - {name: revenue_p95, type: simple, agg: percentile, expr: amount, percentile: 95.0, percentile_type: discrete}
+      - {name: revenue_filled, type: simple, agg: sum, expr: amount, fill_nulls_with: 0, join_to_timespine: true}
+      - name: eu_revenue
+        type: simple
+        agg: sum
+        expr: amount
+        filter: "{{ Dimension('customer__region') }} = 'EU'"
+  - name: fct_mrr
+    semantic_model: {enabled: true}
+    agg_time_dimension: snapshot_date
+    columns:
+      - {name: user_id, entity: {type: foreign, name: user}}
+      - {name: snapshot_date, granularity: day, dimension: {type: time}}
+    metrics:
+      - name: mrr
+        type: simple
+        agg: sum
+        expr: subscription_value
+        non_additive_dimension: {name: snapshot_date, window_agg: max, group_by: [user]}
+  - name: dim_customers
+    semantic_model: {enabled: true, name: customers}
+    columns:
+      - {name: customer_id, entity: {type: primary, name: customer}}
+      - {name: region, dimension: {type: categorical}}
+      - {name: valid_from, dimension: {type: time, validity_params: {is_start: true}}, granularity: day}
+      - {name: valid_to, dimension: {type: time, validity_params: {is_end: true}}, granularity: day}
+  - name: time_spine_daily
+    time_spine:
+      standard_granularity_column: date_day
+      custom_granularities: [{name: fiscal_quarter, column_name: fiscal_quarter_start}]
+    columns: [{name: date_day, granularity: day}]
+metrics:
+  - {name: aov, type: ratio, numerator: revenue, denominator: {name: orders, filter: "{{ Dimension('order__order_status') }} != 'test'", alias: real_orders}}
+  - {name: revenue_t30d, type: cumulative, input_metric: revenue, window: 30 days, period_agg: last}
+  - {name: revenue_qtd, type: cumulative, input_metric: revenue, grain_to_date: quarter}
+  - name: revenue_wow
+    type: derived
+    expr: (revenue - revenue_lw) / revenue_lw
+    input_metrics:
+      - {name: revenue}
+      - {name: revenue, alias: revenue_lw, offset_window: 1 week}
+  - name: revenue_fqtd_start
+    type: derived
+    expr: revenue_start
+    input_metrics: [{name: revenue, alias: revenue_start, offset_to_grain: fiscal_quarter}]
+  - {name: signup_to_paid, type: conversion, entity: user, calculation: conversion_rate, base_metric: signups, conversion_metric: paid_signups, window: 7 days, constant_properties: [{base_property: plan, conversion_property: plan}]}
+saved_queries:
+  - name: revenue_by_region
+    label: Revenue by region
+    config: {cache: {enabled: true}}
+    query_params:
+      metrics: [revenue, aov]
+      group_by: ["TimeDimension('metric_time', 'month')", "Dimension('customer__region')"]
+      where: ["{{ TimeDimension('metric_time', 'day') }} >= '2026-01-01'"]
+    order_by: [revenue]
+    limit: 100
+    exports: [{name: revenue_by_region, config: {export_as: table, schema: exports, alias: rbr}}]

@@ -1,0 +1,74 @@
+model_version: "2.0.0"
+projects:
+  - name: ecommerce_analytics
+    description: E-commerce analytics
+    version: 0.3.0.dev0
+    synonyms: [shop model]
+    ai_context: {instructions: Use for sales trends}
+    extensions:
+      SNOWFLAKE: {warehouse: ANALYTICS_WH}
+      osi: {ai_context_examples: ["Show total sales last month"], duplicate_vendor_entries: [{vendor_name: SNOWFLAKE, data: {role: ANALYST}}]}
+    models:
+      - name: orders
+        source: {path: [sales, public, orders]}
+        primary_entity: order_id
+        extensions: {DBT: {model: fct_orders, tags: [a, null]}}
+        fields:
+          - {kind: entity, name: order_id, entity_type: primary, expression: {kind: column_ref, column: order_id}, presentation: {default_aggregation: none}}
+          - {kind: dimension, name: order_number, expression: {kind: column_ref, column: order_number}}
+          - {kind: dimension, name: store_id, expression: {kind: column_ref, column: store_id}}
+          - {kind: entity, name: order_number_store, entity_type: unique, groupable: false, expression: {kind: row, items: [{kind: column_ref, column: order_number}, {kind: column_ref, column: store_id}]}}
+          - {kind: entity, name: customer_id, entity_type: foreign, expression: {kind: column_ref, column: customer_id}, extensions: {osi: {label: keys}}}
+          - kind: time_dimension
+            name: order_date
+            label: Order Date
+            data_type: {family: date}
+            default_grain: auto
+            expression: {kind: column_ref, column: order_date}
+            source_text:
+              - {text: order_date, language: sql, dialect: OSSIE_SQL_2026}
+              - {text: "TO_DATE(order_ts)", language: sql, dialect: SNOWFLAKE}
+          - {kind: fact, name: amount, data_type: {family: decimal}, expression: {kind: column_ref, column: amount}, presentation: {default_aggregation: sum, folder: Revenue/Financial Metrics}}
+          - {kind: fact, name: refund_amount, expression: {kind: column_ref, column: refund_amount}, presentation: {hidden: true}}
+        measures:
+          - {kind: base_measure, name: total_amount, synonyms: [sales], data_type: {family: decimal}, function: sum, value: {kind: semantic_ref, target: amount}, source_text: [{text: SUM(amount)}]}
+          - {kind: base_measure, name: total_refunds, function: sum, value: {kind: semantic_ref, target: refund_amount}, presentation: {desired_direction: lower_is_better, folder: Revenue}}
+          - kind: derived_measure
+            name: net_per_order
+            source_text: [{text: "SUM(source.net) / COUNT(DISTINCT order_id)"}]
+            calculation:
+              kind: formula
+              expression:
+                kind: arithmetic
+                op: div
+                operands:
+                  - {kind: aggregate_call, name: sum, args: [{kind: column_ref, qualifier: [source], column: net}]}
+                  - {kind: aggregate_call, name: count, distinct: true, args: [{kind: semantic_ref, target: order_id}]}
+      - name: customers
+        source: {sql: {text: "SELECT id, email, region FROM sales.public.customers WHERE NOT is_test"}}
+        fields:
+          - {kind: entity, name: id, entity_type: primary, expression: {kind: column_ref, column: id}}
+          - {kind: dimension, name: region, synonyms: ["sales region", territory], expression: {kind: column_ref, column: region}}
+        measures:
+          - {kind: base_measure, name: customer_count, data_type: {family: integer}, function: count, distinct: true, value: {kind: semantic_ref, target: id}}
+    relationships:
+      - name: orders_to_customers
+        from_model: orders
+        to_model: customers
+        cardinality: many_to_one
+        description: Each order has one buyer
+        keys: [{from_key: {kind: semantic_ref, target: ecommerce_analytics.orders.customer_id}, to_key: {kind: semantic_ref, target: ecommerce_analytics.customers.id}}]
+    measures:
+      - kind: derived_measure
+        name: revenue_per_customer
+        data_type: {family: decimal}
+        source_text: [{text: "AGG(orders.total_amount) / COUNT(DISTINCT customers.id)"}]
+        inputs: [{measure: ecommerce_analytics.orders.total_amount, alias: total_amount}]
+        calculation:
+          kind: formula
+          expression:
+            kind: arithmetic
+            op: div
+            operands:
+              - {kind: alias_ref, alias: total_amount}
+              - {kind: aggregate_call, name: count, distinct: true, args: [{kind: semantic_ref, target: ecommerce_analytics.customers.id}]}

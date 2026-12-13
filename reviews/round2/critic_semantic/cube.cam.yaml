@@ -1,0 +1,172 @@
+model_version: "2.0.0"
+principals:
+  - {name: sales_rep, principal_type: group}
+user_attributes:
+  - {name: country, data_type: string}
+  - {name: is_employee, data_type: boolean}
+access_policies:
+  - name: sales_rep_rows
+    policy_kind: row_filter
+    applies_to: [cube.orders, cube.customers]
+    principals: [sales_rep]
+    predicate:
+      kind: comparison
+      op: eq
+      left: {kind: semantic_ref, target: cube.customers.country}
+      right: {kind: parameter, style: session_variable, name: country, binds: country}
+  - name: sales_rep_members
+    policy_kind: member_grant
+    applies_to: [cube.orders, cube.customers]
+    principals: [sales_rep]
+    allowed_members: [cube.orders.revenue, cube.orders.count, cube.orders.status, cube.customers.country]
+    extensions: {cube: {member_level: {includes: "*", excludes: [amount]}, conditions: [{if: "{ securityContext.is_employee }"}]}}
+  - name: sales_rep_mask
+    policy_kind: column_mask
+    applies_to: [cube.orders]
+    principals: [sales_rep]
+    mask: {kind: literal, value: null}
+    extensions: {cube: {member_masking: {includes: [status]}}}
+projects:
+  - name: cube
+    calendars:
+      - name: cube_grains
+        custom_grains: []
+        extensions: {cube: {granularities: [{name: fiscal_year, interval: 1 year, offset: 3 months}, {name: sunday_week, interval: 1 week, origin: "2024-01-07"}]}}
+    models:
+      - name: orders
+        label: Orders
+        description: All orders
+        source: {path: [mart, orders]}
+        primary_entity: id
+        extensions: {cube: {sql_alias: ord, data_source: default, refresh_key: {every: 1 hour}, meta: {team: sales}}}
+        ai_context: {instructions: Use for revenue questions}
+        fields:
+          - {kind: entity, name: id, entity_type: primary, groupable: true, expression: {kind: column_ref, column: id}}
+          - {kind: entity, name: customer_id, entity_type: foreign, groupable: false, expression: {kind: column_ref, column: customer_id}}
+          - {kind: dimension, name: status, expression: {kind: column_ref, column: status}, extensions: {cube: {order: asc}}}
+          - kind: dimension
+            name: status_label
+            expression:
+              kind: case
+              branches:
+                - {when: {kind: comparison, op: eq, left: {kind: column_ref, column: status}, right: {kind: literal, value: p}}, then: {kind: literal, value: Paid}}
+                - {when: {kind: comparison, op: eq, left: {kind: column_ref, column: status}, right: {kind: literal, value: r}}, then: {kind: literal, value: Refunded}}
+              else_: {kind: literal, value: Other}
+            value_domain: {domain_kind: enum, is_complete: true, values: [{value: Paid}, {value: Refunded}, {value: Other}]}
+          - {kind: time_dimension, name: created_at, calendar: cube.cube_grains, expression: {kind: column_ref, column: created_at}}
+          - {kind: fact, name: amount, expression: {kind: column_ref, column: amount}, presentation: {format: currency}, extensions: {cube: {currency: USD}}}
+          - kind: dimension
+            name: store_location
+            dimension_type: geographic
+            expression: {kind: struct, fields: [{kind: named_argument, name: latitude, value: {kind: column_ref, column: lat}}, {kind: named_argument, name: longitude, value: {kind: column_ref, column: lng}}]}
+          - {kind: dimension, name: customer_ltv, dimension_type: numeric, from_measure: cube.customers.lifetime_revenue, per_entity: id, extensions: {cube: {propagate_filters_to_sub_query: true}}}
+          - {kind: dimension, name: detail_link, expression: {kind: column_ref, column: id}, extensions: {cube: {links: [{label: Open, url: "https://example.invalid/o/{id}"}]}}}
+        measures:
+          - {kind: base_measure, name: count, function: count, presentation: {drill_members: [id, status, created_at]}}
+          - {kind: base_measure, name: revenue, function: sum, value: {kind: semantic_ref, target: amount}, unit: USD, presentation: {format: currency}}
+          - kind: base_measure
+            name: paid_revenue
+            function: sum
+            value: {kind: semantic_ref, target: amount}
+            filters: [{predicate: {kind: comparison, op: eq, left: {kind: column_ref, column: status}, right: {kind: literal, value: p}}}]
+          - {kind: base_measure, name: buyers, function: count, distinct: true, value: {kind: column_ref, column: customer_id}}
+          - {kind: base_measure, name: buyers_approx, function: approx_count_distinct, value: {kind: column_ref, column: customer_id}}
+          - {kind: base_measure, name: avg_amount, function: avg, value: {kind: semantic_ref, target: amount}}
+          - kind: derived_measure
+            name: aov
+            presentation: {format: currency}
+            inputs: [{measure: revenue, alias: revenue}, {measure: count, alias: n}]
+            calculation: {kind: ratio, numerator: revenue, denominator: n}
+          - kind: derived_measure
+            name: last_order_at
+            data_type: {family: timestamp}
+            calculation: {kind: formula, expression: {kind: aggregate_call, name: max, args: [{kind: column_ref, column: created_at}]}}
+          - kind: derived_measure
+            name: p90_amount
+            calculation:
+              kind: formula
+              expression: {kind: aggregate_call, name: percentile_cont, args: [{kind: literal, value: 0.9}], within_group: [{value: {kind: column_ref, column: amount}}]}
+          - kind: derived_measure
+            name: revenue_t7d
+            inputs: [{measure: revenue, alias: r}]
+            calculation: {kind: cumulative, input: r, window: {quantity: 7, unit: day}}
+            extensions: {cube: {rolling_window: {leading: 1 day, offset: start}}}
+          - kind: derived_measure
+            name: revenue_mtd
+            inputs: [{measure: revenue, alias: r}]
+            calculation: {kind: cumulative, input: r, grain_to_date: month}
+          - kind: derived_measure
+            name: revenue_prior_year
+            agg_time_dimension: created_at
+            inputs: [{measure: revenue, alias: r}]
+            calculation: {kind: period_comparison, input: r, offset: {quantity: 1, unit: year}, comparison: value}
+          - kind: derived_measure
+            name: revenue_all_status
+            inputs: [{measure: revenue, alias: r}]
+            calculation: {kind: level_of_detail, input: r, mode: exclude, dimensions: [status], reaggregate: sum}
+          - kind: derived_measure
+            name: status_share
+            presentation: {format: percent}
+            inputs: [{measure: revenue, alias: r}, {measure: revenue_all_status, alias: t}]
+            calculation: {kind: ratio, numerator: r, denominator: t}
+          - kind: derived_measure
+            name: revenue_rank
+            inputs: [{measure: revenue, alias: r}]
+            calculation: {kind: window_calculation, input: r, function: rank, order_by: [revenue], direction: desc}
+        segments:
+          - {name: big_orders, predicate: {kind: comparison, op: gt, left: {kind: column_ref, column: amount}, right: {kind: literal, value: 1000}}}
+        hierarchies:
+          - {name: geo, levels: [cube.customers.country, cube.customers.city]}
+      - name: customers
+        source: {path: [mart, customers]}
+        fields:
+          - {kind: entity, name: id, entity_type: primary, expression: {kind: column_ref, column: id}}
+          - {kind: dimension, name: country, expression: {kind: column_ref, column: country}}
+          - {kind: dimension, name: city, expression: {kind: column_ref, column: city}}
+          - kind: dimension
+            name: tier
+            value_domain: {domain_kind: enum, is_complete: true, values: [{value: gold}, {value: silver}, {value: bronze}]}
+            extensions: {cube: {type: switch}}
+        measures:
+          - kind: derived_measure
+            name: lifetime_revenue
+            inputs: [{measure: cube.orders.revenue, alias: r}]
+            calculation: {kind: formula, expression: {kind: alias_ref, alias: r}}
+      - name: line_items
+        source: {path: [mart, line_items]}
+        fields:
+          - {kind: entity, name: order_id, entity_type: foreign, expression: {kind: column_ref, column: order_id}}
+    relationships:
+      - name: orders_customers
+        from_model: orders
+        to_model: customers
+        cardinality: many_to_one
+        condition: {kind: comparison, op: eq, left: {kind: column_ref, qualifier: [orders], column: customer_id}, right: {kind: column_ref, qualifier: [customers], column: id}}
+      - name: orders_line_items
+        from_model: orders
+        to_model: line_items
+        cardinality: one_to_many
+        keys: [{from_key: {kind: semantic_ref, target: cube.orders.id}, to_key: {kind: semantic_ref, target: cube.line_items.order_id}}]
+    views:
+      - name: sales
+        label: Sales
+        members:
+          - {target: cube.orders.revenue}
+          - {target: cube.orders.count}
+          - {target: cube.orders.status}
+          - {target: cube.orders.created_at, alias: order_date}
+        include_all_from: [customers]
+        exclude: [cube.customers.id]
+        groups: [{name: Orders, members: [revenue, count, status]}]
+        access_policies: [sales_rep_rows, sales_rep_members]
+        extensions: {cube: {cubes: [{join_path: orders, prefix: false}, {join_path: orders.customers, prefix: true}]}}
+    pre_aggregations:
+      - name: daily_by_status
+        strategy: rollup
+        measures: [cube.orders.count, cube.orders.revenue, cube.orders.buyers_approx, cube.orders.avg_amount]
+        dimensions: [cube.orders.status]
+        time_dimension: cube.orders.created_at
+        grain: day
+        partition_grain: month
+        refresh: {strategy: incremental, every: {quantity: 1, unit: hour}}
+        extensions: {cube: {refresh_key: {update_window: 7 day}, build_range_start: {sql: "SELECT '2024-01-01'"}, indexes: [{name: by_status, columns: [status]}]}}

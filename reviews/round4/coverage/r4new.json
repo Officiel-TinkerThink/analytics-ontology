@@ -1,0 +1,671 @@
+[
+{
+"id": "N01",
+"dialect": "teradata",
+"sql": "SELECT a, b FROM t QUALIFY ROW_NUMBER() OVER (PARTITION BY a ORDER BY b DESC) = 1",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N02",
+"dialect": "teradata",
+"sql": "SELECT * FROM t SAMPLE 100",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N03",
+"dialect": "teradata",
+"sql": "SELECT * FROM t SAMPLE .25, .25",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.from_.From.this.Table.sample.TableSample.expressions', 'len 2 != 0') :: SELECT * FROM t TABLESAMPLE (0.25)",
+"cq": [],
+"faith": []
+},
+{
+"id": "N04",
+"dialect": "teradata",
+"sql": "SEL a FROM t WHERE b = 1",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N05",
+"dialect": "teradata",
+"sql": "SELECT TOP 10 WITH TIES a FROM t ORDER BY a",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.limit', 'Limit != Fetch') :: SELECT a FROM t ORDER BY a FETCH FIRST 10 ROWS WITH TIES",
+"cq": [],
+"faith": []
+},
+{
+"id": "N06",
+"dialect": "trino",
+"sql": "SELECT u.x, u.n FROM t CROSS JOIN UNNEST(arr) WITH ORDINALITY AS u(x, n)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N07",
+"dialect": "trino",
+"sql": "SELECT transform(arr, x -> x + 1), filter(arr, x -> x > 0), reduce(arr, 0, (s, x) -> s + x, s -> s) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N08",
+"dialect": "trino",
+"sql": "SELECT u.k, u.v FROM t CROSS JOIN UNNEST(m) AS u(k, v)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N09",
+"dialect": "presto",
+"sql": "SELECT approx_percentile(x, 0.5), array_agg(x ORDER BY y) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N10",
+"dialect": "trino",
+"sql": "SELECT * FROM TABLE(exclude_columns(input => TABLE(t), columns => DESCRIPTOR(a)))",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N11",
+"dialect": "oracle",
+"sql": "SELECT y, s FROM t MODEL DIMENSION BY (y) MEASURES (s) RULES (s[2025] = s[2024] * 1.1)",
+"status": "sqlglot_error"
+},
+{
+"id": "N12",
+"dialect": "tsql",
+"sql": "SELECT * FROM t FOR SYSTEM_TIME AS OF '2024-01-01'",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N13",
+"dialect": "tsql",
+"sql": "SELECT * FROM t FOR SYSTEM_TIME BETWEEN '2024-01-01' AND '2024-02-01'",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N14",
+"dialect": "tsql",
+"sql": "SELECT * FROM t FOR SYSTEM_TIME ALL",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N15",
+"dialect": "mysql",
+"sql": "SELECT jt.id FROM t, JSON_TABLE(t.doc, '$[*]' COLUMNS (id INT PATH '$.id')) AS jt",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "unrendered(JSON_TABLE columns / TABLE(t) arguments)",
+"cq": [],
+"faith": []
+},
+{
+"id": "N16",
+"dialect": "postgres",
+"sql": "SELECT e.v, e.n FROM t, LATERAL jsonb_array_elements(t.j) WITH ORDINALITY AS e(v, n)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N17",
+"dialect": "postgres",
+"sql": "SELECT * FROM ROWS FROM (generate_series(1, 3), unnest(ARRAY['a', 'b'])) WITH ORDINALITY AS r(a, b, n)",
+"misfits": [
+"expr.unhandled(opaque): GENERATE_SERIES(1, 3)",
+"from.table_function_call(statement): GENERATE_SERIES(1, 3)"
+],
+"other": [
+"unmappable:from.table_function_call"
+],
+"oos": [],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "N18",
+"dialect": "postgres",
+"sql": "SELECT SUM(x) OVER (ORDER BY d ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING EXCLUDE CURRENT ROW) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N19",
+"dialect": "postgres",
+"sql": "SELECT SUM(x) OVER (ORDER BY d GROUPS BETWEEN 1 PRECEDING AND CURRENT ROW EXCLUDE TIES) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N20",
+"dialect": "duckdb",
+"sql": "SELECT a, b, SUM(x) FROM t GROUP BY ALL",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N21",
+"dialect": "databricks",
+"sql": "SELECT a, SUM(x) AS s FROM t GROUP BY ALL ORDER BY ALL",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N22",
+"dialect": "duckdb",
+"sql": "SELECT * EXCLUDE (a) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N23",
+"dialect": "duckdb",
+"sql": "SELECT * REPLACE (b * 2 AS b) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N24",
+"dialect": "snowflake",
+"sql": "SELECT * RENAME (a AS x) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N25",
+"dialect": "bigquery",
+"sql": "SELECT * EXCEPT (a) REPLACE (b + 1 AS b) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N26",
+"dialect": "bigquery",
+"sql": "SELECT a FROM t WINDOW w AS (PARTITION BY g ORDER BY d) QUALIFY ROW_NUMBER() OVER w = 1",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N27",
+"dialect": "postgres",
+"sql": "WITH RECURSIVE g(id, p) AS (SELECT id, parent FROM n UNION ALL SELECT n.id, n.parent FROM n JOIN g ON n.parent = g.id) CYCLE id SET is_cycle USING path SELECT * FROM g",
+"misfits": [
+"model.rejected(statement): WITH RECURSIVE g(id, p) AS (SELECT id, parent FROM n UNION A"
+],
+"other": [
+"unmappable:model.rejected"
+],
+"oos": [],
+"rt": "DIFF None :: ",
+"cq": [],
+"faith": []
+},
+{
+"id": "N28",
+"dialect": "postgres",
+"sql": "WITH RECURSIVE g(id, p) AS (SELECT id, parent FROM n UNION ALL SELECT n.id, n.parent FROM n JOIN g ON n.parent = g.id) SEARCH DEPTH FIRST BY id SET ord SELECT * FROM g ORDER BY ord",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N29",
+"dialect": "tsql",
+"sql": "MERGE t USING s ON t.id = s.id WHEN MATCHED AND s.d = 1 THEN DELETE WHEN MATCHED THEN UPDATE SET v = s.v WHEN NOT MATCHED BY TARGET THEN INSERT (id, v) VALUES (s.id, s.v) WHEN NOT MATCHED BY SOURCE THEN DELETE OUTPUT $action, inserted.id;",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N30",
+"dialect": "postgres",
+"sql": "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE SET v = s.v WHEN NOT MATCHED BY SOURCE THEN DELETE RETURNING merge_action(), t.*",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N31",
+"dialect": "postgres",
+"sql": "BEGIN; INSERT INTO t VALUES (1); UPDATE u SET a = 1; COMMIT",
+"misfits": [],
+"other": [],
+"oos": [
+"transaction",
+"transaction"
+],
+"rt": "DIFF ('root', 'Transaction != Insert') :: INSERT INTO t VALUES (1); UPDATE u SET a = 1",
+"cq": [],
+"faith": []
+},
+{
+"id": "N32",
+"dialect": "snowflake",
+"sql": "BEGIN TRANSACTION; DELETE FROM t WHERE a = 1; ROLLBACK",
+"misfits": [],
+"other": [],
+"oos": [
+"transaction",
+"transaction"
+],
+"rt": "DIFF ('root', 'Transaction != Delete') :: DELETE FROM t WHERE (a = 1)",
+"cq": [],
+"faith": []
+},
+{
+"id": "N33",
+"dialect": "tsql",
+"sql": "BEGIN TRAN; UPDATE t SET a = 1; SAVE TRANSACTION s1; ROLLBACK TRANSACTION s1; COMMIT",
+"status": "sqlglot_error"
+},
+{
+"id": "N34",
+"dialect": "bigquery",
+"sql": "SELECT * FROM t FOR SYSTEM_TIME AS OF TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N35",
+"dialect": "bigquery",
+"sql": "SELECT x, pos FROM UNNEST([1, 2, 3]) AS x WITH OFFSET AS pos",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N36",
+"dialect": "snowflake",
+"sql": "SELECT f.value FROM t, LATERAL FLATTEN(input => t.v, path => 'a', outer => TRUE) f",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N37",
+"dialect": "postgres",
+"sql": "SELECT DISTINCT ON (a) a, b FROM t ORDER BY a, b DESC",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N38",
+"dialect": "duckdb",
+"sql": "SELECT * FROM t ASOF JOIN u ON t.k = u.k AND t.ts >= u.ts",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N39",
+"dialect": "duckdb",
+"sql": "SELECT list_transform(l, x -> x * 2), list_filter(l, x -> x > 1) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N40",
+"dialect": "spark",
+"sql": "SELECT transform(arr, (x, i) -> x + i), aggregate(arr, 0, (acc, x) -> acc + x) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N41",
+"dialect": "clickhouse",
+"sql": "SELECT arrayMap(x -> x * 2, arr) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N42",
+"dialect": "mysql",
+"sql": "SELECT * FROM t1 NATURAL LEFT JOIN t2",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N43",
+"dialect": "mysql",
+"sql": "INSERT INTO t (a) VALUES (1) ON DUPLICATE KEY UPDATE a = VALUES(a) + 1",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "rterr(ParseError: Expecting ). Line 1, Col: 69.\n  INSERT INTO t (a) VALUES (1) ON DUPLICATE KEY UP)",
+"cq": [],
+"faith": []
+},
+{
+"id": "N44",
+"dialect": "oracle",
+"sql": "SELECT a FROM t ORDER BY a FETCH FIRST 10 PERCENT ROWS ONLY",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N45",
+"dialect": "oracle",
+"sql": "SELECT * FROM t AS OF TIMESTAMP SYSTIMESTAMP - INTERVAL '1' HOUR",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "rterr(ParseError: Required keyword: 'this' missing for <class 'sqlglot.expressions.core.Paren'>. L)",
+"cq": [],
+"faith": []
+},
+{
+"id": "N46",
+"dialect": "postgres",
+"sql": "SELECT json_agg(x ORDER BY y) FILTER (WHERE z) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N47",
+"dialect": "bigquery",
+"sql": "SELECT * FROM t PIVOT (SUM(s) FOR q IN ('Q1', 'Q2'))",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N48",
+"dialect": "snowflake",
+"sql": "SELECT ARRAY_AGG(DISTINCT x) WITHIN GROUP (ORDER BY x) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N49",
+"dialect": "postgres",
+"sql": "SELECT * FROM t WHERE (a, b) IN (SELECT a, b FROM u) AND (a, b) > (1, 2)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N50",
+"dialect": "tsql",
+"sql": "SELECT TOP (10) PERCENT WITH TIES a FROM t ORDER BY a",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N51",
+"dialect": "snowflake",
+"sql": "SELECT CONDITIONAL_TRUE_EVENT(x > 0) OVER (ORDER BY d) FROM t",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N52",
+"dialect": "postgres",
+"sql": "SELECT * FROM t WHERE ts <@ tstzrange(now() - interval '1 day', now())",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N53",
+"dialect": "tsql",
+"sql": "CREATE TABLE t (id INT PRIMARY KEY, vf DATETIME2 GENERATED ALWAYS AS ROW START, vt DATETIME2 GENERATED ALWAYS AS ROW END, PERIOD FOR SYSTEM_TIME (vf, vt)) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.t_hist))",
+"misfits": [
+"create.column_constraint(dropped): GENERATED ALWAYS AS ROW START",
+"create.column_constraint(dropped): GENERATED ALWAYS AS ROW END",
+"create.table_constraint(dropped): PERIOD FOR SYSTEM_TIME (vf, vt)"
+],
+"other": [],
+"oos": [],
+"rt": "rterr(ParseError: Required keyword: 'expression' missing for <class 'sqlglot.expressions.core.EQ'>)",
+"cq": [],
+"faith": []
+},
+{
+"id": "N54",
+"dialect": "trino",
+"sql": "SELECT * FROM t FOR TIMESTAMP AS OF TIMESTAMP '2024-01-01 00:00:00 UTC'",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.from_.From.this.Table.version', 'Version != NoneType') :: SELECT * FROM t AT(TIMESTAMP => TIMESTAMP(0) WITH TIME ZONE '2024-01-01 00:00:00 UTC')",
+"cq": [],
+"faith": []
+},
+{
+"id": "N55",
+"dialect": "trino",
+"sql": "SELECT * FROM t FOR VERSION AS OF 123",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "DIFF ('root.Select.from_.From.this.Table.version', 'Version != NoneType') :: SELECT * FROM t AT(VERSION => 123)",
+"cq": [],
+"faith": []
+},
+{
+"id": "N56",
+"dialect": "postgres",
+"sql": "INSERT INTO t (id, v) VALUES (1, 2) ON CONFLICT ON CONSTRAINT t_pk DO UPDATE SET v = excluded.v WHERE t.v < excluded.v",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N57",
+"dialect": "sqlite",
+"sql": "INSERT INTO t (id, v) VALUES (1, 2) ON CONFLICT (id) DO UPDATE SET v = excluded.v RETURNING id",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N58",
+"dialect": "duckdb",
+"sql": "SELECT * FROM read_parquet('s3://b/*.parquet', hive_partitioning = true)",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N59",
+"dialect": "snowflake",
+"sql": "SELECT a FROM t QUALIFY COUNT(*) OVER (PARTITION BY a) > 1",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+},
+{
+"id": "N60",
+"dialect": "postgres",
+"sql": "SELECT * FROM t WHERE x IS DISTINCT FROM y AND z IS NOT TRUE",
+"misfits": [],
+"other": [],
+"oos": [],
+"rt": "same",
+"cq": [],
+"faith": []
+}
+]

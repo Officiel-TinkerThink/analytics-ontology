@@ -1,0 +1,122 @@
+# MySQL engine profile (CAM v3).
+id: mysql
+title: MySQL
+version_tested: "8.4"
+verified_against:
+  - {url: "https://dev.mysql.com/doc/refman/8.4/en/data-types.html", checked_on: 2026-12-12, method: recalled, covers: ['type list', 'YEAR and SERIAL spellings', 'lower_case_table_names']}
+unverified:
+  - "aggregate precision p+22 for SUM of integers is approximated by 65"
+docs:
+  types: https://dev.mysql.com/doc/refman/8.4/en/data-types.html
+  numeric: https://dev.mysql.com/doc/refman/8.4/en/numeric-types.html
+  datetime: https://dev.mysql.com/doc/refman/8.4/en/date-and-time-types.html
+  identifiers: https://dev.mysql.com/doc/refman/8.4/en/identifier-case-sensitivity.html
+  aggregates: https://dev.mysql.com/doc/refman/8.4/en/aggregate-functions.html
+  formats: https://dev.mysql.com/doc/refman/8.4/en/date-and-time-functions.html#function_date-format
+  connection: https://dev.mysql.com/doc/connector-python/en/connector-python-connectargs.html
+dialect: {sqlglot: mysql, format_syntax: mysql, number_syntax: mysql_format, limit_style: limit, concat_operator: null}
+storage_model: row
+identifiers: {quote_start: "`", quote_end: "`", unquoted_folding: insensitive, quoted_case_sensitive: false, max_length: 64,
+  folding_by_class: {database: sensitive, table: sensitive, column: insensitive}, depends_on_setting: lower_case_table_names,
+  note: "table name case sensitivity follows lower_case_table_names and the OS; columns are case-insensitive"}
+null_ordering: nulls_low
+strings: {case_sensitive: false, accent_sensitive: false, default_collation: utf8mb4_0900_ai_ci}
+time_zone: {session_default: SYSTEM, session_setting: time_zone, plain_timestamp_means: timestamp with local time zone, current_timestamp_type: timestamp,
+  note: "TIMESTAMP converts to UTC for storage (instant, 1970-2038); DATETIME is wall clock"}
+max_decimal_precision: 65
+types:
+  boolean: {native: "TINYINT(1)", quality: emulated, reason: "BOOLEAN is TINYINT(1); any small integer can be stored"}
+  int8: TINYINT
+  int16: SMALLINT
+  int32: {native: INT, reads: [INTEGER]}
+  int64: BIGINT
+  uint8: TINYINT UNSIGNED
+  uint16: SMALLINT UNSIGNED
+  uint32: {native: INT UNSIGNED, reads: [INTEGER UNSIGNED]}
+  uint64: BIGINT UNSIGNED
+  int128: {native: "DECIMAL(39,0)", quality: widened, reason: "no 128-bit integer"}
+  uint128: {native: "DECIMAL(39,0)", quality: widened, reason: "no 128-bit integer"}
+  decimal:
+    - {when: precision is null, native: "DECIMAL(65,30)", quality: lossy, reason: "no unbounded decimal; DECIMAL alone is DECIMAL(10,0)"}
+    - {when: precision <= 65 and scale <= 30, native: "DECIMAL({precision},{scale})", reads: ["NUMERIC({precision}[,{scale}])", "DECIMAL({precision})"]}
+    - {quality: none, fallback: string, reason: "precision above 65 or scale above 30"}
+  float32: FLOAT
+  float64: {native: DOUBLE, reads: [DOUBLE PRECISION, REAL]}
+  char: {native: "CHAR({length})", when: length <= 255, reason: "trailing spaces are removed on read"}
+  varchar:
+    - {when: length <= 16383, native: "VARCHAR({length})"}
+    - {native: LONGTEXT, quality: widened, reason: "row size limit; long text is LONGTEXT"}
+  string: LONGTEXT
+  binary: {native: "BINARY({length})", when: length <= 255}
+  varbinary:
+    - {when: length <= 65535, native: "VARBINARY({length})"}
+    - {native: LONGBLOB, quality: widened, reason: "long bytes are LONGBLOB"}
+  bytes: LONGBLOB
+  bit: {native: "BIT({length})", when: length <= 64}
+  date: DATE
+  time: {native: "TIME[({precision})]", when: precision is null or precision <= 6, reason: "TIME is also a duration (-838:59:59 to 838:59:59)"}
+  timestamp:
+    - {when: precision is null or precision <= 6, native: "DATETIME[({precision})]"}
+    - {native: DATETIME(6), quality: lossy, reason: "microsecond precision"}
+  timestamp_ltz: {native: "TIMESTAMP[({precision})]", quality: lossy, reason: "range 1970-01-01 to 2038-01-19 UTC"}
+  json: JSON
+  geometry: {native: "{shape}[ SRID {srid}]", canonical_reading: "geometry[({shape}, {srid})]"}
+  geography: {native: "{shape} SRID {srid}", when: srid is not null, quality: emulated, reason: "geographic only when the SRID is a geographic SRS", canonical_reading: "geometry({shape}, {srid})"}
+  enum: "ENUM({values})"
+aliases:
+  BOOLEAN: boolean
+  BOOL: boolean
+  "TINYINT(1)": boolean
+  MEDIUMINT: int32
+  DECIMAL: "decimal(10,0)"
+  NUMERIC: "decimal(10,0)"
+  TEXT: string
+  MEDIUMTEXT: string
+  TINYTEXT: string
+  LONGTEXT: string
+  BLOB: bytes
+  MEDIUMBLOB: bytes
+  LONGBLOB: bytes
+  DATETIME: timestamp(0)
+  YEAR: int16
+  SERIAL: uint64
+  TIMESTAMP: timestamp(0) with local time zone
+  POINT: geometry(point)
+  LINESTRING: geometry(linestring)
+  POLYGON: geometry(polygon)
+capabilities:
+  qualify: no
+  pivot: no
+  unpivot: no
+  lateral_join: {support: yes, note: "8.0.14+"}
+  asof_join: no
+  match_recognize: no
+  semi_structured_access: {support: yes, note: "-> and ->> JSON paths"}
+  unnest: {support: partial, note: "JSON_TABLE"}
+  grouping_sets: no
+  rollup: {support: partial, note: "WITH ROLLUP"}
+  cube: no
+  filter_clause: no
+  groups_frame: no
+  range_frame_interval: yes
+  window_functions: {support: yes, note: "8.0+"}
+  recursive_cte: yes
+  merge: {support: no, note: "INSERT ... ON DUPLICATE KEY UPDATE"}
+  time_travel: no
+  distinct_on: no
+  ilike: no
+  nulls_first_last: no
+  returning: no
+  materialized_view: no
+aggregate_results:
+  - {function: count, argument: any, result: int64}
+  - {function: sum, argument: exact_numeric, result: "decimal(65,{s})", note: "approximation: MySQL widens the precision by 22 digits for integer arguments; 65 is the cap"}
+  - {function: sum, argument: float, result: float64}
+  - {function: avg, argument: exact_numeric, result: "decimal(65,{min(s+4,30)})", note: "div_precision_increment adds 4 digits"}
+  - {function: avg, argument: float, result: float64}
+connection_properties:
+  - {name: host, description: "Server host", required: true}
+  - {name: port, description: "TCP port", example: "3306"}
+  - {name: database, description: "Default schema"}
+  - {name: user, description: "Login name"}
+  - {name: ssl_mode, description: "DISABLED, REQUIRED, VERIFY_IDENTITY"}

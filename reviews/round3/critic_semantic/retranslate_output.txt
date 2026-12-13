@@ -1,0 +1,37 @@
+hex internal measure                             OK
+hex private measure                              OK
+hex relation visibility                          OK
+hex/cube/lookml role-play via                    OK
+mf fill_nulls/join_to_timespine on simple metric OK
+mf offset_to_grain custom                        OK
+mf metric_time in saved query                    OK
+mf sum_boolean                                   REF: REF01 BaseMeasure.function: 'sum_boolean': 0 matches for role AggregateFunction from scope 'edge
+cube interval grain                              OK
+cube rolling leading/offset                      NO HOME: projects.0.measures.17.derived_measure.calculation.cumulativ / Extra inputs are not permitted [type=extra_forbidden, input_value={'gr
+cube time_shift next                             OK
+cube geo dimension                               OK
+cube order -> default_sort                       OK
+cube currency presentation                       NO HOME: projects.0.models.6.fields.2.dimension.presentation.currency / Extra inputs are not permitted [type=extra_forbidden, input_value='EUR
+cube pre-agg refresh_key + build_range           NO HOME: projects.0.pre_aggregations.0.refresh.strategy / Input should be 'manual', 'scheduled', 'on_upstream_change', 'incremen
+cube access condition + member mask              OK
+lookml access_grant (deny + condition)           OK
+lookml always_filter member                      NO HOME: projects.0.views.0.filters.2.member / Extra inputs are not permitted [type=extra_forbidden, input_value='edg
+lookml timeframes -> allowed_grains              OK
+lookml tier dimension bins                       NO HOME: projects.0.models.6.fields.2.dimension.tiers / Extra inputs are not permitted [type=extra_forbidden, input_value=[0, 
+lookml datagroup as named refresh                NO HOME: projects.0.refresh_policies / Extra inputs are not permitted [type=extra_forbidden, input_value=[{'n
+snowflake execute_as                             OK
+snowflake using_relationships -> via             OK
+snowflake PARTITION BY EXCLUDING                 OK
+snowflake view-level fact                        NO HOME: projects.0.views.0.fields / Extra inputs are not permitted [type=extra_forbidden, input_value=[{'e
+snowflake fact LOD                               NO HOME: projects.0.models.0.fields.9.fact.level_of_detail / Extra inputs are not permitted [type=extra_forbidden, input_value={'di
+osi default_aggregation none                     REF: REF01 Presentation.default_aggregation: 'none': 0 matches for role AggregateFunction from scope 
+osi default_time_granularity auto                REF: REF01 Grain.custom: 'auto': 0 matches for role CustomGrain from scope 'edge.budget.o_auto'
+osi group_labels (non-hierarchical)              NO HOME: projects.0.models.6.fields.2.dimension.presentation.group_la / Extra inputs are not permitted [type=extra_forbidden, input_value=['Re
+osi repeated vendor_name                         OK
+palantir prominent                               OK
+palantir link side names                         OK
+palantir m:n bridge                              OK
+palantir property marking (mask on field)        OK
+palantir title key                               NO HOME: projects.0.models.6.title_field / Extra inputs are not permitted [type=extra_forbidden, input_value='edg
+palantir ragged/parent-child hierarchy           NO HOME: projects.0.models.13.hierarchies.1.levels / Field required [type=missing, input_value={'name': 'mgr', 'parent_c...
+metric versioning effective dates                NO HOME: projects.0.measures.16.derived_measure.effective_from / Extra inputs are not permitted [type=extra_forbidden, input_value='202

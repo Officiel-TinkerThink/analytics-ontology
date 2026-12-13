@@ -1,0 +1,777 @@
+# Round-2 semantic critic's edge-case project (v2 shapes), kept as a migration
+# and rollup-matching fixture. Governance parts removed (their owner migrates them).
+model_version: 2.0.0
+projects:
+- name: edge
+  calendars:
+  - name: retail
+    calendar_kind: retail_445
+    week_start: sunday
+    timezone: America/New_York
+    spine: dw.d.s.dates
+    custom_grains:
+    - name: retail_week
+      base: week
+      column: retail_week_start
+    - name: retail_month
+      base: month
+      column: retail_month_start
+    - name: fiscal_year
+      base: year
+      column: fiscal_year_start
+  parameters:
+  - name: target_currency
+    data_type:
+      family: string
+    default:
+      kind: literal
+      value: USD
+  models:
+  - name: orders
+    source:
+      path:
+      - mart
+      - orders
+    primary_entity: order
+    fields:
+    - kind: entity
+      name: order
+      entity_type: primary
+      expression:
+        kind: column_ref
+        column: order_id
+    - kind: entity
+      name: customer
+      entity_type: foreign
+      expression:
+        kind: column_ref
+        column: customer_id
+    - kind: entity
+      name: ship_to
+      entity_type: foreign
+      expression:
+        kind: column_ref
+        column: ship_to_address_id
+    - kind: entity
+      name: bill_to
+      entity_type: foreign
+      expression:
+        kind: column_ref
+        column: bill_to_address_id
+    - kind: time_dimension
+      name: ordered_at
+      timezone: UTC
+      calendar: edge.retail
+      data_type:
+        family: timestamp_tz
+      expression:
+        kind: column_ref
+        column: ordered_at
+    - kind: dimension
+      name: status
+      expression:
+        kind: column_ref
+        column: status
+    - kind: dimension
+      name: currency_code
+      expression:
+        kind: column_ref
+        column: currency_code
+    - kind: fact
+      name: amount
+      expression:
+        kind: column_ref
+        column: amount
+    - kind: fact
+      name: discount
+      expression:
+        kind: column_ref
+        column: discount
+    measures:
+    - kind: base_measure
+      name: revenue_local
+      function: sum
+      value:
+        kind: semantic_ref
+        target: amount
+      agg_time_dimension: ordered_at
+    - kind: base_measure
+      name: revenue_usd
+      unit: USD
+      function: sum
+      value:
+        kind: arithmetic
+        op: mul
+        operands:
+        - kind: semantic_ref
+          target: amount
+        - kind: semantic_ref
+          target: edge.fx.rate
+          entity_path:
+          - order
+    - kind: base_measure
+      name: order_count
+      function: count
+    - kind: base_measure
+      name: discounted_orders
+      function: count
+      value:
+        kind: semantic_ref
+        target: discount
+      description: 'COUNT(discount): rows where discount is not NULL'
+    - kind: base_measure
+      name: avg_discount
+      function: avg
+      value:
+        kind: semantic_ref
+        target: discount
+    - kind: base_measure
+      name: buyers
+      function: count
+      distinct: true
+      value:
+        kind: semantic_ref
+        target: customer
+    - kind: base_measure
+      name: buyers_sketch
+      function: approx_count_distinct
+      value:
+        kind: semantic_ref
+        target: customer
+    - kind: base_measure
+      name: margin_pct_avg
+      description: 'Sum-of-ratios style, on purpose: average of per-order margin'
+      function: avg
+      value:
+        kind: arithmetic
+        op: div
+        operands:
+        - kind: semantic_ref
+          target: discount
+        - kind: semantic_ref
+          target: amount
+  - name: line_items
+    source:
+      path:
+      - mart
+      - line_items
+    primary_entity: line
+    fields:
+    - kind: entity
+      name: line
+      entity_type: primary
+      expression:
+        kind: column_ref
+        column: line_id
+    - kind: entity
+      name: order
+      entity_type: foreign
+      expression:
+        kind: column_ref
+        column: order_id
+    - kind: dimension
+      name: product_category
+      expression:
+        kind: column_ref
+        column: category
+    - kind: fact
+      name: line_amount
+      expression:
+        kind: column_ref
+        column: line_amount
+    measures:
+    - kind: base_measure
+      name: line_revenue
+      function: sum
+      value:
+        kind: semantic_ref
+        target: line_amount
+  - name: returns
+    source:
+      path:
+      - mart
+      - returns
+    fields:
+    - kind: entity
+      name: return_id
+      entity_type: primary
+      expression:
+        kind: column_ref
+        column: return_id
+    - kind: entity
+      name: customer
+      entity_type: foreign
+      expression:
+        kind: column_ref
+        column: customer_id
+    measures:
+    - kind: base_measure
+      name: refunds
+      function: sum
+      value:
+        kind: column_ref
+        column: refund_amount
+  - name: balances
+    source:
+      path:
+      - mart
+      - daily_balances
+    fields:
+    - kind: entity
+      name: account
+      entity_type: foreign
+      expression:
+        kind: column_ref
+        column: account_id
+    - kind: time_dimension
+      name: snapshot_date
+      data_type:
+        family: date
+      calendar: edge.retail
+      expression:
+        kind: column_ref
+        column: snapshot_date
+    - kind: dimension
+      name: currency_code
+      expression:
+        kind: column_ref
+        column: currency_code
+    measures:
+    - kind: base_measure
+      name: ending_balance
+      function: sum
+      value:
+        kind: column_ref
+        column: balance
+      non_additive:
+      - dimension: snapshot_date
+        choose: last
+        within:
+        - account
+    - kind: base_measure
+      name: avg_daily_balance_parts
+      function: sum
+      value:
+        kind: column_ref
+        column: balance
+  - name: events
+    source:
+      path:
+      - mart
+      - events
+    fields:
+    - kind: entity
+      name: user
+      entity_type: foreign
+      expression:
+        kind: column_ref
+        column: user_id
+    - kind: time_dimension
+      name: event_at
+      timezone: UTC
+      expression:
+        kind: column_ref
+        column: event_at
+    - kind: dimension
+      name: event_type
+      expression:
+        kind: column_ref
+        column: event_type
+    measures:
+    - kind: base_measure
+      name: visits
+      function: count
+      filters:
+      - predicate:
+          kind: comparison
+          op: eq
+          left:
+            kind: semantic_ref
+            target: event_type
+          right:
+            kind: literal
+            value: visit
+    - kind: base_measure
+      name: carts
+      function: count
+      filters:
+      - predicate:
+          kind: comparison
+          op: eq
+          left:
+            kind: semantic_ref
+            target: event_type
+          right:
+            kind: literal
+            value: cart
+    - kind: base_measure
+      name: purchases
+      function: count
+      filters:
+      - predicate:
+          kind: comparison
+          op: eq
+          left:
+            kind: semantic_ref
+            target: event_type
+          right:
+            kind: literal
+            value: purchase
+  - name: customers_scd
+    source:
+      path:
+      - mart
+      - customers_history
+    fields:
+    - kind: entity
+      name: customer
+      entity_type: natural
+      expression:
+        kind: column_ref
+        column: customer_id
+    - kind: dimension
+      name: region
+      expression:
+        kind: column_ref
+        column: region
+    - kind: time_dimension
+      name: valid_from
+      validity_role: valid_from
+      expression:
+        kind: column_ref
+        column: valid_from
+    - kind: time_dimension
+      name: valid_to
+      validity_role: valid_to
+      expression:
+        kind: column_ref
+        column: valid_to
+    - kind: dimension
+      name: ltv
+      dimension_type: numeric
+      from_measure: edge.orders.revenue_usd
+      per_entity: customer
+    - kind: dimension
+      name: ltv_bucket
+      expression:
+        kind: case
+        branches:
+        - when:
+            kind: comparison
+            op: lt
+            left:
+              kind: semantic_ref
+              target: ltv
+            right:
+              kind: literal
+              value: 100
+          then:
+            kind: literal
+            value: low
+        - when:
+            kind: comparison
+            op: lt
+            left:
+              kind: semantic_ref
+              target: ltv
+            right:
+              kind: literal
+              value: 1000
+          then:
+            kind: literal
+            value: mid
+        else:
+          kind: literal
+          value: high
+    measures:
+    - kind: base_measure
+      name: customer_count
+      function: count
+      distinct: true
+      value:
+        kind: semantic_ref
+        target: customer
+  - name: addresses
+    source:
+      path:
+      - mart
+      - addresses
+    fields:
+    - kind: entity
+      name: address
+      entity_type: primary
+      expression:
+        kind: column_ref
+        column: address_id
+    - kind: dimension
+      name: country
+      expression:
+        kind: column_ref
+        column: country
+  - name: accounts
+    source:
+      path:
+      - mart
+      - accounts
+    fields:
+    - kind: entity
+      name: account
+      entity_type: primary
+      expression:
+        kind: column_ref
+        column: account_id
+  - name: account_holders
+    source:
+      path:
+      - mart
+      - account_holders
+    fields:
+    - kind: entity
+      name: account
+      entity_type: foreign
+      expression:
+        kind: column_ref
+        column: account_id
+    - kind: entity
+      name: customer
+      entity_type: foreign
+      expression:
+        kind: column_ref
+        column: customer_id
+    - kind: fact
+      name: ownership_share
+      expression:
+        kind: column_ref
+        column: share
+  - name: fx
+    source:
+      path:
+      - ref
+      - fx_rates
+    fields:
+    - kind: dimension
+      name: from_ccy
+      expression:
+        kind: column_ref
+        column: from_ccy
+    - kind: dimension
+      name: to_ccy
+      expression:
+        kind: column_ref
+        column: to_ccy
+    - kind: time_dimension
+      name: rate_date
+      expression:
+        kind: column_ref
+        column: rate_date
+    - kind: fact
+      name: rate
+      expression:
+        kind: column_ref
+        column: rate
+  relationships:
+  - name: orders_lines
+    from_model: orders
+    to_model: line_items
+    cardinality: one_to_many
+    keys:
+    - from_key:
+        kind: semantic_ref
+        target: edge.orders.order
+      to_key:
+        kind: semantic_ref
+        target: edge.line_items.order
+  - name: orders_customer_asof
+    description: SCD2 as of the order time
+    from_model: orders
+    to_model: customers_scd
+    cardinality: many_to_one
+    match: range
+    keys:
+    - from_key:
+        kind: semantic_ref
+        target: edge.orders.customer
+      to_key:
+        kind: semantic_ref
+        target: edge.customers_scd.customer
+    - from_key:
+        kind: semantic_ref
+        target: edge.orders.ordered_at
+      to_key:
+        kind: semantic_ref
+        target: edge.customers_scd.valid_from
+    range_end:
+      kind: semantic_ref
+      target: edge.customers_scd.valid_to
+  - name: returns_customer
+    from_model: returns
+    to_model: customers_scd
+    cardinality: many_to_one
+    keys:
+    - from_key:
+        kind: semantic_ref
+        target: edge.returns.customer
+      to_key:
+        kind: semantic_ref
+        target: edge.customers_scd.customer
+  - name: ship_to
+    from_model: orders
+    to_model: addresses
+    cardinality: many_to_one
+    role: ship_to
+    keys:
+    - from_key:
+        kind: semantic_ref
+        target: edge.orders.ship_to
+      to_key:
+        kind: semantic_ref
+        target: edge.addresses.address
+  - name: bill_to
+    from_model: orders
+    to_model: addresses
+    cardinality: many_to_one
+    role: bill_to
+    is_default: false
+    keys:
+    - from_key:
+        kind: semantic_ref
+        target: edge.orders.bill_to
+      to_key:
+        kind: semantic_ref
+        target: edge.addresses.address
+  - name: accounts_customers
+    from_model: accounts
+    to_model: customers_scd
+    cardinality: many_to_many
+    bridge: edge.account_holders
+    keys:
+    - from_key:
+        kind: semantic_ref
+        target: edge.accounts.account
+      to_key:
+        kind: semantic_ref
+        target: edge.account_holders.account
+  - name: balances_accounts
+    from_model: balances
+    to_model: accounts
+    cardinality: many_to_one
+    keys:
+    - from_key:
+        kind: semantic_ref
+        target: edge.balances.account
+      to_key:
+        kind: semantic_ref
+        target: edge.accounts.account
+  - name: orders_fx
+    from_model: orders
+    to_model: fx
+    cardinality: many_to_one
+    match: asof
+    keys:
+    - from_key:
+        kind: semantic_ref
+        target: edge.orders.currency_code
+      to_key:
+        kind: semantic_ref
+        target: edge.fx.from_ccy
+    - from_key:
+        kind: semantic_ref
+        target: edge.orders.ordered_at
+      to_key:
+        kind: semantic_ref
+        target: edge.fx.rate_date
+    condition:
+      kind: comparison
+      op: eq
+      left:
+        kind: semantic_ref
+        target: edge.fx.to_ccy
+      right:
+        kind: parameter
+        style: named
+        name: target_currency
+        binds: edge.target_currency
+  measures:
+  - kind: derived_measure
+    name: aov
+    inputs:
+    - measure: edge.orders.revenue_usd
+      alias: r
+    - measure: edge.orders.order_count
+      alias: n
+    calculation:
+      kind: ratio
+      numerator: r
+      denominator: n
+  - kind: derived_measure
+    name: net_revenue
+    description: Chasm trap across orders and returns through customers
+    inputs:
+    - measure: edge.orders.revenue_usd
+      alias: r
+    - measure: edge.returns.refunds
+      alias: f
+    calculation:
+      kind: formula
+      expression:
+        kind: arithmetic
+        op: sub
+        operands:
+        - kind: alias_ref
+          alias: r
+        - kind: alias_ref
+          alias: f
+  - kind: derived_measure
+    name: revenue_yoy_retail
+    inputs:
+    - measure: edge.orders.revenue_usd
+      alias: r
+      join_to_timespine: true
+      fill_nulls_with:
+        kind: literal
+        value: 0
+    calculation:
+      kind: period_comparison
+      input: r
+      offset:
+        quantity: 52
+        unit: week
+      comparison: percent_change
+  - kind: derived_measure
+    name: revenue_t28d
+    inputs:
+    - measure: edge.orders.revenue_usd
+      alias: r
+    calculation:
+      kind: cumulative
+      input: r
+      window:
+        quantity: 28
+        unit: day
+  - kind: derived_measure
+    name: visit_to_purchase
+    inputs:
+    - measure: edge.events.visits
+      alias: v
+    - measure: edge.events.purchases
+      alias: p
+    calculation:
+      kind: conversion
+      base: v
+      conversion: p
+      entity: edge.events.user
+      window:
+        quantity: 7
+        unit: day
+  - kind: derived_measure
+    name: category_revenue_all
+    inputs:
+    - measure: edge.line_items.line_revenue
+      alias: r
+    calculation:
+      kind: level_of_detail
+      input: r
+      mode: exclude
+      dimensions:
+      - edge.line_items.product_category
+      reaggregate: sum
+  - kind: derived_measure
+    name: category_share
+    inputs:
+    - measure: edge.line_items.line_revenue
+      alias: r
+    - measure: category_revenue_all
+      alias: t
+    calculation:
+      kind: ratio
+      numerator: r
+      denominator: t
+  - kind: derived_measure
+    name: avg_daily_balance
+    inputs:
+    - measure: edge.balances.avg_daily_balance_parts
+      alias: s
+    calculation:
+      kind: formula
+      expression:
+        kind: arithmetic
+        op: div
+        operands:
+        - kind: alias_ref
+          alias: s
+        - kind: aggregate_call
+          name: count
+          distinct: true
+          args:
+          - kind: semantic_ref
+            target: edge.balances.snapshot_date
+  views:
+  - name: orders_view
+    base_model: orders
+    members:
+    - target: edge.orders.revenue_usd
+    - target: edge.addresses.country
+      alias: ship_country
+    - target: edge.addresses.country
+      alias: bill_country
+    filters:
+    - mode: required
+      filter:
+        predicate:
+          kind: comparison
+          op: gte
+          left:
+            kind: semantic_ref
+            target: edge.orders.ordered_at
+            grain: retail_wek
+          right:
+            kind: literal
+            value: '2026-01-01'
+    - mode: default
+      filter:
+        predicate:
+          kind: comparison
+          op: neq
+          left:
+            kind: semantic_ref
+            target: edge.orders.status
+          right:
+            kind: literal
+            value: returned
+  pre_aggregations:
+  - name: daily_rollup
+    measures:
+    - edge.orders.revenue_usd
+    - edge.orders.order_count
+    - edge.orders.buyers
+    - edge.orders.avg_discount
+    - edge.orders.buyers_sketch
+    - edge.aov
+    dimensions:
+    - edge.orders.status
+    time_dimension: edge.orders.ordered_at
+    grain: day
+  - name: balance_rollup
+    measures:
+    - edge.balances.ending_balance
+    dimensions:
+    - edge.balances.currency_code
+    time_dimension: edge.balances.snapshot_date
+    grain: day
+data_sources:
+- name: dw
+  engine: duckdb
+  databases:
+  - name: d
+    schemas:
+    - name: s
+      relations:
+      - kind: table
+        name: dates
+        columns:
+        - name: date_day
+          data_type:
+            family: date
+        - name: retail_week_start
+          data_type:
+            family: date

@@ -1,0 +1,312 @@
+model_version: 3.0.0
+projects:
+- kind: semantic_project
+  version: 0.3.0.dev0
+  stewardship:
+    kind: stewardship
+    lifecycle:
+      kind: lifecycle
+      status: draft
+    authorship:
+      kind: authorship
+      definition_origin: human
+      documentation_origin: human
+    classification:
+      kind: classification
+    documentation:
+      kind: documentation
+      agent_instructions: Use for sales trends
+  extensions:
+  - vendor: SNOWFLAKE
+    content:
+      warehouse: ANALYTICS_WH
+  - vendor: osi
+    content:
+      ai_context_examples:
+      - Show total sales last month
+      duplicate_vendor_entries:
+      - vendor_name: SNOWFLAKE
+        data:
+          role: ANALYST
+  name: ecommerce_analytics
+  description: E-commerce analytics
+  synonyms:
+  - shop model
+  models:
+  - kind: semantic_model
+    extensions:
+    - vendor: DBT
+      content:
+        model: fct_orders
+        tags:
+        - a
+        - null
+    name: orders
+    source:
+      kind: path_source
+      path:
+      - sales
+      - public
+      - orders
+    primary_entity: order_id
+    fields:
+    - kind: entity
+      name: order_id
+      expression:
+        kind: column_ref
+        column: order_id
+        outer_join_marker: false
+      presentation:
+        kind: presentation
+        default_aggregation: none
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: dimension
+      name: order_number
+      expression:
+        kind: column_ref
+        column: order_number
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: dimension
+      name: store_id
+      expression:
+        kind: column_ref
+        column: store_id
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: entity
+      name: order_number_store
+      expression:
+        kind: row
+        items:
+        - kind: column_ref
+          column: order_number
+          outer_join_marker: false
+        - kind: column_ref
+          column: store_id
+          outer_join_marker: false
+      visibility: normal
+      entity_type: unique
+      groupable: false
+    - kind: entity
+      extensions:
+      - vendor: osi
+        content:
+          label: keys
+      name: customer_id
+      expression:
+        kind: column_ref
+        column: customer_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: time_dimension
+      name: order_date
+      label: Order Date
+      expression:
+        kind: column_ref
+        column: order_date
+        outer_join_marker: false
+      source_text:
+      - kind: expression_text
+        text: order_date
+        language: sql
+        dialect: OSSIE_SQL_2026
+      - kind: expression_text
+        text: TO_DATE(order_ts)
+        language: sql
+        dialect: SNOWFLAKE
+      data_type:
+        kind: simple_type
+        name: date
+      visibility: normal
+      min_grain: day
+      default_grain: auto
+    - kind: fact
+      name: amount
+      expression:
+        kind: column_ref
+        column: amount
+        outer_join_marker: false
+      data_type:
+        kind: decimal_type
+        floating: false
+      presentation:
+        kind: presentation
+        folder: Revenue/Financial Metrics
+        default_aggregation: sum
+      visibility: normal
+    - kind: fact
+      name: refund_amount
+      expression:
+        kind: column_ref
+        column: refund_amount
+        outer_join_marker: false
+      presentation:
+        kind: presentation
+        extensions:
+        - vendor: cam_v2
+          content:
+            hidden: true
+      visibility: normal
+    measures:
+    - kind: base_measure
+      name: total_amount
+      synonyms:
+      - sales
+      data_type:
+        kind: decimal_type
+        floating: false
+      visibility: normal
+      source_text:
+      - kind: expression_text
+        text: SUM(amount)
+        language: sql
+      function: sum
+      value:
+        kind: semantic_ref
+        target: amount
+      distinct: false
+      join_to_timespine: false
+    - kind: base_measure
+      name: total_refunds
+      presentation:
+        kind: presentation
+        folder: Revenue
+        desired_direction: lower_is_better
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: refund_amount
+      distinct: false
+      join_to_timespine: false
+    - kind: derived_measure
+      name: net_per_order
+      visibility: normal
+      source_text:
+      - kind: expression_text
+        text: SUM(source.net) / COUNT(DISTINCT order_id)
+        language: sql
+      calculation:
+        kind: formula
+        expression:
+          kind: operator
+          op: div
+          operands:
+          - kind: aggregate_call
+            name: sum
+            args:
+            - kind: column_ref
+              qualifier:
+              - source
+              column: net
+              outer_join_marker: false
+            distinct: false
+          - kind: aggregate_call
+            name: count
+            args:
+            - kind: semantic_ref
+              target: order_id
+            distinct: true
+        inline_aggregate_scope: per_model
+    visibility: normal
+  - kind: semantic_model
+    name: customers
+    source:
+      kind: sql_source
+      sql:
+        kind: expression_text
+        text: SELECT id, email, region FROM sales.public.customers WHERE NOT is_test
+        language: sql
+    fields:
+    - kind: entity
+      name: id
+      expression:
+        kind: column_ref
+        column: id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: dimension
+      name: region
+      synonyms:
+      - sales region
+      - territory
+      expression:
+        kind: column_ref
+        column: region
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    measures:
+    - kind: base_measure
+      name: customer_count
+      data_type:
+        kind: integer_type
+        bits: 32
+        signed: true
+      visibility: normal
+      function: count
+      value:
+        kind: semantic_ref
+        target: id
+      distinct: true
+      join_to_timespine: false
+    visibility: normal
+  relationships:
+  - kind: semantic_relationship
+    name: orders_to_customers
+    description: Each order has one buyer
+    from_model: orders
+    to_model: customers
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: semantic_ref
+        target: ecommerce_analytics.orders.customer_id
+      to_key:
+        kind: semantic_ref
+        target: ecommerce_analytics.customers.id
+      match: equality
+      null_safe: false
+    join_type: left
+    is_default: true
+    visibility: normal
+  measures:
+  - kind: derived_measure
+    name: revenue_per_customer
+    data_type:
+      kind: decimal_type
+      floating: false
+    visibility: normal
+    source_text:
+    - kind: expression_text
+      text: AGG(orders.total_amount) / COUNT(DISTINCT customers.id)
+      language: sql
+    calculation:
+      kind: formula
+      inputs:
+      - kind: measure_input
+        measure: ecommerce_analytics.orders.total_amount
+        alias: total_amount
+      expression:
+        kind: operator
+        op: div
+        operands:
+        - kind: alias_ref
+          alias: total_amount
+        - kind: aggregate_call
+          name: count
+          args:
+          - kind: semantic_ref
+            target: ecommerce_analytics.customers.id
+          distinct: true
+      inline_aggregate_scope: per_model

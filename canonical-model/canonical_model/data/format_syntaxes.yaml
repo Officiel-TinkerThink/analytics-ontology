@@ -1,0 +1,520 @@
+# Engine date/time pattern languages (CAM v3), validated by formats.FormatSyntaxRegistry.
+# spellings: canonical token key -> spelling (or list: first is rendered, the rest are accepted when parsing).
+# Keys: token ids from format_tokens.yaml; fractions as fraction1..fraction9; a letter case variant as key@upper / key@lower.
+# compounds: canonical token text -> one spelling, used both ways. composites: parse-only shorthands.
+# A token without a spelling is reported as a loss by translate(); nothing is silently dropped.
+version: 4.0.0
+# approximations: spellings that only roughly match canonical tokens; always reported as approximate losses.
+# locale_mode: how month and day names get a language (none = English only; prefix, argument, session).
+syntaxes:
+  snowflake:
+    title: Snowflake date and time format elements (TO_CHAR, TO_DATE, TO_TIMESTAMP, *_INPUT_FORMAT)
+    style: picture
+    doc: https://docs.snowflake.com/en/sql-reference/functions-conversion
+    engines:
+      - {engine: snowflake, format_call: "TO_CHAR({value}, {pattern})", parse_timestamp_call: "TO_TIMESTAMP({value}, {pattern})", parse_date_call: "TO_DATE({value}, {pattern})"}
+    case_insensitive: true
+    literal_quote: '"'
+    passthrough: "-/,.;: "
+    unknown_letters: error
+    spellings:
+      year4: YYYY
+      year2: YY
+      month2: MM
+      month: MO
+      month_name_short: MON
+      month_name_full: MMMM
+      day2: DD
+      day: D
+      weekday_name_short: DY
+      hour24_2: [HH24, HH]
+      hour24: [H24, H]
+      hour12_2: HH12
+      hour12: H12
+      ampm: [AM, PM]
+      minute2: MI
+      minute: ME
+      second2: SS
+      second: S
+      fraction1: FF1
+      fraction2: FF2
+      fraction3: FF3
+      fraction4: FF4
+      fraction5: FF5
+      fraction6: FF6
+      fraction7: FF7
+      fraction8: FF8
+      fraction9: [FF9, FF]
+      tz_offset_colon: "TZH:TZM"
+      tz_offset_compact: TZHTZM
+      tz_offset_hours: TZH
+    notes:
+      - Format elements are case-insensitive; MON and DY print title case (Mar, Tue).
+      - No day-of-year, ISO week, quarter, full weekday name or zone name elements; compute with DAYOFYEAR, WEEKISO, QUARTER, DAYNAME.
+      - UUUU is a proleptic ISO year (negative for BCE), not the ISO week-numbering year.
+      - Y is a one- or two-digit year; not mapped.
+  oracle:
+    title: Oracle datetime format models
+    style: picture
+    doc: https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Format-Models.html
+    engines:
+      - {engine: oracle, format_call: "TO_CHAR({value}, {pattern}{locale_arg})", parse_timestamp_call: "TO_TIMESTAMP_TZ({value}, {pattern}{locale_arg})", parse_date_call: "TO_DATE({value}, {pattern}{locale_arg})"}
+    case_insensitive: true
+    case_carries_letter_case: true
+    literal_quote: '"'
+    passthrough: "-/,.;: "
+    unknown_letters: error
+    fill_mode: toggle
+    locale_mode: argument
+    locale_argument: "'NLS_DATE_LANGUAGE = {language}'"
+    compounds:
+      "{day_ordinal}": FMDDthFM
+      "{tz_offset_compact}": TZHTZM
+    approximations:
+      - {canonical: "{year2}", spelling: RR, direction: parse, reason: "two-digit year whose century Oracle picks with a window around the current year (00-49 and 50-99 rule); other engines pivot differently"}
+      - {canonical: "{year4}", spelling: RRRR, direction: parse, reason: "four-digit year that also accepts two digits with the RR century rule"}
+      - {canonical: ".", spelling: X, direction: parse, reason: "X prints the session's decimal (radix) character from NLS_NUMERIC_CHARACTERS; '.' assumed"}
+    spellings:
+      year4: YYYY
+      year2: YY
+      iso_year4: IYYY
+      iso_year2: IY
+      century: CC
+      era: [AD, BC]
+      quarter: Q
+      month2: MM
+      month_name_short: Mon
+      month_name_full_padded: Month
+      month_roman: RM
+      iso_week2: IW
+      week_of_year_jan1: WW
+      week_of_month: W
+      day2: DD
+      day_of_year3: DDD
+      weekday_sun1: D
+      weekday_name_short: Dy
+      weekday_name_full_padded: Day
+      julian_day: J
+      ordinal_suffix: TH
+      hour24_2: HH24
+      hour12_2: [HH12, HH]
+      minute2: MI
+      second2: SS
+      seconds_of_day: SSSSS
+      fraction1: FF1
+      fraction2: FF2
+      fraction3: FF3
+      fraction4: FF4
+      fraction5: FF5
+      fraction6: [FF6, FF]
+      fraction7: FF7
+      fraction8: FF8
+      fraction9: FF9
+      ampm: [AM, PM, A.M., P.M.]
+      tz_offset_colon: "TZH:TZM"
+      tz_hours: TZH
+      tz_minutes: TZM
+      tz_name: TZR
+      tz_abbrev: TZD
+    notes:
+      - FM toggles fill mode for all following elements (not only the next one, unlike Postgres).
+      - Letter case of names follows the element (MON -> MAR, Mon -> Mar).
+      - D (weekday number) depends on NLS_TERRITORY; names depend on NLS_DATE_LANGUAGE.
+  postgres:
+    title: PostgreSQL template patterns for date/time formatting (to_char, to_timestamp, to_date)
+    style: picture
+    doc: https://www.postgresql.org/docs/current/functions-formatting.html
+    engines:
+      - {engine: postgres, format_call: "to_char({value}, {pattern})", parse_timestamp_call: "to_timestamp({value}, {pattern})", parse_date_call: "to_date({value}, {pattern})"}
+    case_insensitive: true
+    case_carries_letter_case: true
+    literal_quote: '"'
+    passthrough: "-/,.;: "
+    unknown_letters: literal
+    fill_mode: prefix
+    locale_mode: prefix
+    locale_prefix: TM
+    locale_setting: lc_time
+    compounds:
+      "{day_ordinal}": FMDDth
+      "{tz_offset_compact}": TZHTZM
+    spellings:
+      year4: YYYY
+      year2: YY
+      iso_year4: IYYY
+      iso_year2: IY
+      century: CC
+      era: [AD, BC]
+      quarter: Q
+      month2: MM
+      month_name_short: Mon
+      month_name_full_padded: Month
+      month_roman: RM
+      iso_week2: IW
+      week_of_year_jan1: WW
+      week_of_month: W
+      day2: DD
+      day_of_year3: DDD
+      weekday_sun1: D
+      weekday_iso: ID
+      weekday_name_short: Dy
+      weekday_name_full_padded: Day
+      julian_day: J
+      ordinal_suffix: TH
+      hour24_2: HH24
+      hour12_2: [HH12, HH]
+      minute2: MI
+      second2: SS
+      seconds_of_day: SSSS
+      fraction1: FF1
+      fraction2: FF2
+      fraction3: [MS, FF3]
+      fraction4: FF4
+      fraction5: FF5
+      fraction6: [US, FF6]
+      ampm: [AM, PM, A.M., P.M.]
+      tz_abbrev: TZ
+      tz_offset_minimal: OF
+      tz_offset_colon: "TZH:TZM"
+      tz_hours: TZH
+      tz_minutes: TZM
+    notes:
+      - FM applies to the next element only. Month and Day are blank-padded to 9 characters unless FM is used.
+      - Unknown letters are copied as literal text; double quotes force literal text.
+      - TM prefix (TMMonth) localizes names using lc_time; month and day names follow lc_time only through TM (the prefix locale mode).
+      - to_timestamp returns timestamptz (instant); FF7-FF9 are not supported (microsecond precision).
+  redshift:
+    title: Amazon Redshift datetime format strings
+    style: picture
+    based_on: postgres
+    remove: [tz_offset_colon, tz_hours, tz_minutes, fraction1, fraction2, fraction4, fraction5, weekday_iso]
+    locale_mode: none
+    compounds:
+      "{day_ordinal}": FMDDth
+    doc: https://docs.aws.amazon.com/redshift/latest/dg/r_FORMAT_strings.html
+    engines:
+      - {engine: redshift, format_call: "TO_CHAR({value}, {pattern})", parse_timestamp_call: "TO_TIMESTAMP({value}, {pattern})", parse_date_call: "TO_DATE({value}, {pattern})"}
+    notes:
+      - Postgres heritage; a subset of its template patterns (MS and US for fractions, TZ and OF for zones).
+  bigquery:
+    title: BigQuery format elements for date and time parts (FORMAT_/PARSE_ DATE, DATETIME, TIME, TIMESTAMP)
+    style: percent
+    doc: https://cloud.google.com/bigquery/docs/reference/standard-sql/format-elements
+    engines:
+      - {engine: bigquery, format_call: "FORMAT_TIMESTAMP({pattern}, {value})", parse_timestamp_call: "PARSE_TIMESTAMP({pattern}, {value})", parse_date_call: "PARSE_DATE({pattern}, {value})"}
+    spellings:
+      year4: ["%Y", "%E4Y"]
+      year2: "%y"
+      century: "%C"
+      iso_year4: "%G"
+      iso_year2: "%g"
+      quarter: "%Q"
+      month2: "%m"
+      month_name_short: ["%b", "%h"]
+      month_name_full: "%B"
+      day2: "%d"
+      day_space: "%e"
+      day_of_year3: "%j"
+      iso_week2: "%V"
+      week_sunday2: "%U"
+      week_monday2: "%W"
+      weekday_iso: "%u"
+      weekday_sun0: "%w"
+      weekday_name_short: "%a"
+      weekday_name_full: "%A"
+      hour24_2: "%H"
+      hour24_space: "%k"
+      hour12_2: "%I"
+      hour12_space: "%l"
+      minute2: "%M"
+      second2: "%S"
+      ampm: "%p"
+      tz_offset_compact: "%z"
+      tz_offset_colon: "%Ez"
+      tz_name: "%Z"
+      epoch_seconds: "%s"
+    compounds:
+      "{second2}.{fraction:1}": "%E1S"
+      "{second2}.{fraction:2}": "%E2S"
+      "{second2}.{fraction:3}": "%E3S"
+      "{second2}.{fraction:4}": "%E4S"
+      "{second2}.{fraction:5}": "%E5S"
+      "{second2}.{fraction:6}": "%E6S"
+    composites:
+      "{year4}-{month2}-{day2}": "%F"
+      "{hour24_2}:{minute2}:{second2}": "%T"
+      "{month2}/{day2}/{year2}": "%D"
+      "{hour24_2}:{minute2}": "%R"
+    approximations:
+      - {canonical: "{second2}.{fraction:9}", spelling: "%E*S", reason: "seconds with as many fraction digits as the value needs (BigQuery keeps microseconds), not always 9 digits"}
+      - {canonical: "{second2}.{fraction:8}", spelling: "%E*S", direction: render, reason: "BigQuery has no 8-digit fraction; %E*S writes as many digits as needed (at most 6)"}
+      - {canonical: "{second2}.{fraction:7}", spelling: "%E*S", direction: render, reason: "BigQuery has no 7-digit fraction; %E*S writes as many digits as needed (at most 6)"}
+    notes:
+      - Fractional seconds exist only joined to seconds (%E#S, %E*S); a fraction after another separator is not expressible.
+      - Names are English only. Precision is microseconds.
+  duckdb:
+    title: DuckDB strftime / strptime format specifiers
+    style: percent
+    doc: https://duckdb.org/docs/stable/sql/functions/dateformat
+    engines:
+      - {engine: duckdb, format_call: "strftime({value}, {pattern})", parse_timestamp_call: "strptime({value}, {pattern})", parse_date_call: "CAST(strptime({value}, {pattern}) AS DATE)"}
+    spellings:
+      year4: "%Y"
+      year2: "%y"
+      iso_year4: "%G"
+      month2: "%m"
+      month: "%-m"
+      month_name_short: "%b"
+      month_name_full: "%B"
+      day2: "%d"
+      day: "%-d"
+      day_of_year3: "%j"
+      day_of_year: "%-j"
+      iso_week2: "%V"
+      week_sunday2: "%U"
+      week_monday2: "%W"
+      weekday_iso: "%u"
+      weekday_sun0: "%w"
+      weekday_name_short: "%a"
+      weekday_name_full: "%A"
+      hour24_2: "%H"
+      hour24: "%-H"
+      hour12_2: "%I"
+      hour12: "%-I"
+      minute2: "%M"
+      minute: "%-M"
+      second2: "%S"
+      second: "%-S"
+      fraction3: "%g"
+      fraction6: "%f"
+      fraction9: "%n"
+      ampm: "%p"
+      tz_offset_colon: "%z"
+      tz_name: "%Z"
+    composites:
+      "{year4}-{month2}-{day2}": "%x"
+      "{hour24_2}:{minute2}:{second2}": "%X"
+    notes:
+      - "%z parses +HH:MM, +HHMM or +HH."
+      - "%V must pair with %G (not %Y). No quarter specifier."
+  clickhouse:
+    title: ClickHouse formatDateTime / parseDateTime replacement fields (MySQL style)
+    style: percent
+    doc: https://clickhouse.com/docs/en/sql-reference/functions/date-time-functions
+    engines:
+      - {engine: clickhouse, format_call: "formatDateTime({value}, {pattern})", parse_timestamp_call: "parseDateTime64({value}, {pattern})", parse_date_call: "toDate(parseDateTime({value}, {pattern}))"}
+    spellings:
+      year4: "%Y"
+      year2: "%y"
+      century: "%C"
+      iso_year4: "%G"
+      iso_year2: "%g"
+      quarter: "%Q"
+      month2: ["%m", "%c"]
+      month_name_short: "%b"
+      month_name_full: "%M"
+      day2: "%d"
+      day_space: "%e"
+      day_of_year3: "%j"
+      iso_week2: "%V"
+      weekday_iso: "%u"
+      weekday_sun0: "%w"
+      weekday_name_short: "%a"
+      weekday_name_full: "%W"
+      hour24_2: ["%H", "%k"]
+      hour12_2: ["%I", "%h"]
+      hour12: "%l"
+      minute2: "%i"
+      second2: ["%S", "%s"]
+      fraction6: "%f"
+      ampm: "%p"
+      tz_offset_compact: "%z"
+    composites:
+      "{month2}/{day2}/{year2}": "%D"
+      "{year4}-{month2}-{day2}": "%F"
+      "{hour24_2}:{minute2}": "%R"
+      "{hour24_2}:{minute2}:{second2}": "%T"
+    notes:
+      - Trap for translators - %M is the full month name (minute is %i) since 23.4; before 23.4 %M was minutes.
+      - "%f prints 6 digits since 25.1 (earlier: the DateTime64 scale)."
+      - parseDateTimeInJodaSyntax accepts Joda patterns; not modelled separately.
+  mysql:
+    title: MySQL DATE_FORMAT / STR_TO_DATE specifiers
+    style: percent
+    doc: https://dev.mysql.com/doc/refman/8.4/en/date-and-time-functions.html#function_date-format
+    engines:
+      - {engine: mysql, format_call: "DATE_FORMAT({value}, {pattern})", parse_timestamp_call: "STR_TO_DATE({value}, {pattern})", parse_date_call: "STR_TO_DATE({value}, {pattern})"}
+    locale_mode: session
+    locale_setting: lc_time_names
+    spellings:
+      year4: "%Y"
+      year2: "%y"
+      iso_year4: "%x"
+      month2: "%m"
+      month: "%c"
+      month_name_short: "%b"
+      month_name_full: "%M"
+      day2: "%d"
+      day: "%e"
+      day_ordinal: "%D"
+      day_of_year3: "%j"
+      iso_week2: "%v"
+      week_sunday2: "%U"
+      week_monday2: "%u"
+      weekday_sun0: "%w"
+      weekday_name_short: "%a"
+      weekday_name_full: "%W"
+      hour24_2: "%H"
+      hour24: "%k"
+      hour12_2: ["%h", "%I"]
+      hour12: "%l"
+      minute2: "%i"
+      second2: ["%s", "%S"]
+      fraction6: "%f"
+      ampm: "%p"
+    composites:
+      "{hour12_2}:{minute2}:{second2} {ampm}": "%r"
+      "{hour24_2}:{minute2}:{second2}": "%T"
+    notes:
+      - "No time zone specifiers. Names follow lc_time_names. %u is a Monday-first week 00-53, not the ISO weekday."
+  spark:
+    title: Spark SQL datetime patterns (DateTimeFormatter subset), Spark 3+ and Databricks
+    style: picture
+    doc: https://spark.apache.org/docs/latest/sql-ref-datetime-pattern.html
+    engines:
+      - {engine: spark, format_call: "date_format({value}, {pattern})", parse_timestamp_call: "to_timestamp({value}, {pattern})", parse_date_call: "to_date({value}, {pattern})"}
+      - {engine: databricks, format_call: "date_format({value}, {pattern})", parse_timestamp_call: "to_timestamp({value}, {pattern})", parse_date_call: "to_date({value}, {pattern})"}
+    literal_quote: "'"
+    passthrough_non_letters: true
+    unknown_letters: error
+    spellings:
+      year4: [yyyy, uuuu]
+      year2: [yy, uu]
+      era: G
+      quarter: Q
+      month2: MM
+      month: M
+      month_name_short: MMM
+      month_name_full: MMMM
+      day2: dd
+      day: d
+      day_of_year3: DDD
+      day_of_year: D
+      weekday_name_short: [EEE, E]
+      weekday_name_full: EEEE
+      hour24_2: HH
+      hour24: H
+      hour12_2: hh
+      hour12: h
+      minute2: mm
+      minute: m
+      second2: ss
+      second: s
+      fraction1: S
+      fraction2: SS
+      fraction3: SSS
+      fraction4: SSSS
+      fraction5: SSSSS
+      fraction6: SSSSSS
+      fraction7: SSSSSSS
+      fraction8: SSSSSSSS
+      fraction9: SSSSSSSSS
+      ampm: a
+      tz_name: VV
+      tz_abbrev: z
+      tz_offset_z_colon: XXX
+      tz_offset_z_compact: XX
+      tz_offset_colon: xxx
+      tz_offset_compact: [xx, Z]
+      tz_offset_hours: x
+    notes:
+      - Week-based fields (Y, w, W, u, e, c) are rejected by Spark 3+ unless spark.sql.legacy.timeParserPolicy=LEGACY.
+      - Parsing truncates beyond microseconds.
+  dotnet:
+    title: .NET custom date and time format strings (SQL Server FORMAT)
+    style: picture
+    doc: https://learn.microsoft.com/en-us/dotnet/standard/base-types/custom-date-and-time-format-strings
+    engines:
+      - {engine: sqlserver, roles: [format], format_call: "FORMAT({value}, {pattern}, {culture})"}
+    literal_quote: "'\""
+    escape_char: "\\"
+    passthrough_non_letters: true
+    unknown_letters: literal
+    single_char_prefix: "%"
+    locale_mode: argument
+    locale_argument: "'{culture}'"
+    spellings:
+      year4: yyyy
+      year2: yy
+      era: [gg, g]
+      month2: MM
+      month: M
+      month_name_short: MMM
+      month_name_full: MMMM
+      day2: dd
+      day: d
+      weekday_name_short: ddd
+      weekday_name_full: dddd
+      hour24_2: HH
+      hour24: H
+      hour12_2: hh
+      hour12: h
+      minute2: mm
+      minute: m
+      second2: ss
+      second: s
+      fraction1: f
+      fraction2: ff
+      fraction3: fff
+      fraction4: ffff
+      fraction5: fffff
+      fraction6: ffffff
+      fraction7: fffffff
+      ampm: tt
+      tz_offset_colon: zzz
+      tz_offset_hours: zz
+      tz_offset_z_colon: K
+    notes:
+      - "'/' and ':' print the culture's date and time separators; pass a culture (FORMAT's third argument) to fix them."
+      - A one-letter pattern is a standard format (d = short date); prefix it with % for the custom meaning.
+      - FORMAT only renders. Parsing with a pattern uses CONVERT style codes (tsql_convert).
+  tsql_convert:
+    title: SQL Server CONVERT date and time style codes
+    style: style_codes
+    doc: https://learn.microsoft.com/en-us/sql/t-sql/functions/cast-and-convert-transact-sql
+    engines:
+      - {engine: sqlserver, roles: [parse, format], format_call: "CONVERT(varchar(30), {value}, {pattern})", parse_timestamp_call: "CONVERT(datetime2, {value}, {pattern})", parse_date_call: "CONVERT(date, {value}, {pattern})"}
+    styles:
+      "101": "{month2}/{day2}/{year4}"
+      "1": "{month2}/{day2}/{year2}"
+      "102": "{year4}.{month2}.{day2}"
+      "2": "{year2}.{month2}.{day2}"
+      "103": "{day2}/{month2}/{year4}"
+      "3": "{day2}/{month2}/{year2}"
+      "104": "{day2}.{month2}.{year4}"
+      "4": "{day2}.{month2}.{year2}"
+      "105": "{day2}-{month2}-{year4}"
+      "5": "{day2}-{month2}-{year2}"
+      "106": "{day2} {month_name_short} {year4}"
+      "6": "{day2} {month_name_short} {year2}"
+      "107": "{month_name_short} {day2}, {year4}"
+      "7": "{month_name_short} {day2}, {year2}"
+      "108": "{hour24_2}:{minute2}:{second2}"
+      "110": "{month2}-{day2}-{year4}"
+      "10": "{month2}-{day2}-{year2}"
+      "111": "{year4}/{month2}/{day2}"
+      "11": "{year2}/{month2}/{day2}"
+      "112": "{year4}{month2}{day2}"
+      "12": "{year2}{month2}{day2}"
+      "100": {pattern: "{month_name_short} {day_space} {year4} {hour12_space}:{minute2}{ampm}", note: "also style 0"}
+      "109": {pattern: "{month_name_short} {day_space} {year4} {hour12_space}:{minute2}:{second2}:{fraction:3}{ampm}", note: "also style 9"}
+      "113": {pattern: "{day2} {month_name_short} {year4} {hour24_2}:{minute2}:{second2}:{fraction:3}", note: "also style 13"}
+      "114": {pattern: "{hour24_2}:{minute2}:{second2}:{fraction:3}", note: "also style 14"}
+      "120": {pattern: "{year4}-{month2}-{day2} {hour24_2}:{minute2}:{second2}", note: "ODBC canonical; also style 20"}
+      "121": {pattern: "{year4}-{month2}-{day2} {hour24_2}:{minute2}:{second2}.{fraction:3}", note: "ODBC canonical with milliseconds; datetime2 prints 7 digits; also 21 and 25"}
+      "22": "{month2}/{day2}/{year2} {hour12_2}:{minute2}:{second2} {ampm}"
+      "23": "{year4}-{month2}-{day2}"
+      "126": {pattern: "{year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}.{fraction:3}", note: "ISO 8601; fraction omitted when zero"}
+      "127": {pattern: "{year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}.{fraction:3}Z", note: "ISO 8601 with Z for datetimeoffset in UTC"}
+    notes:
+      - Styles are fixed patterns, so only patterns equal to one of them translate; anything else needs FORMAT (render) or string parsing.

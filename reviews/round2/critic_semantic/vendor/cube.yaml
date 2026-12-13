@@ -1,0 +1,94 @@
+# Cube data model (docs.cube.dev reference: cubes, dimensions, measures, joins, views, pre-aggregations, access policies)
+cubes:
+  - name: orders
+    sql_table: mart.orders
+    sql_alias: ord
+    data_source: default
+    title: Orders
+    description: All orders
+    public: true
+    refresh_key: {every: 1 hour}
+    meta: {ai_context: "Use for revenue questions", team: sales}
+    joins:
+      - {name: customers, relationship: many_to_one, sql: "{CUBE}.customer_id = {customers.id}"}
+      - {name: line_items, relationship: one_to_many, sql: "{CUBE}.id = {line_items.order_id}"}
+    dimensions:
+      - {name: id, sql: id, type: number, primary_key: true}
+      - {name: status, sql: status, type: string, order: asc}
+      - name: status_label
+        type: string
+        case:
+          when:
+            - {sql: "{CUBE}.status = 'p'", label: Paid}
+            - {sql: "{CUBE}.status = 'r'", label: Refunded}
+          else: {label: Other}
+      - name: created_at
+        sql: created_at
+        type: time
+        granularities:
+          - {name: fiscal_year, interval: 1 year, offset: 3 months}
+          - {name: sunday_week, interval: 1 week, origin: "2024-01-07"}
+      - {name: amount, sql: amount, type: number, format: currency, currency: USD}
+      - {name: store_location, type: geo, latitude: {sql: lat}, longitude: {sql: lng}}
+      - {name: customer_ltv, sql: "{customers.lifetime_revenue}", type: number, sub_query: true, propagate_filters_to_sub_query: true}
+      - {name: detail_link, sql: id, type: number, links: [{label: Open, url: "https://example.invalid/o/{id}"}]}
+    measures:
+      - {name: count, type: count, drill_members: [id, status, created_at]}
+      - {name: revenue, sql: amount, type: sum, format: currency, currency: USD}
+      - {name: paid_revenue, sql: amount, type: sum, filters: [{sql: "{CUBE}.status = 'p'"}]}
+      - {name: buyers, sql: customer_id, type: count_distinct}
+      - {name: buyers_approx, sql: customer_id, type: count_distinct_approx}
+      - {name: avg_amount, sql: amount, type: avg}
+      - {name: aov, sql: "{revenue} / NULLIF({count}, 0)", type: number, format: currency}
+      - {name: last_order_at, sql: "MAX(created_at)", type: time}
+      - {name: p90_amount, sql: "PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY amount)", type: number_agg}
+      - {name: revenue_t7d, sql: amount, type: sum, rolling_window: {trailing: 7 day, leading: 1 day, offset: start}}
+      - {name: revenue_mtd, sql: amount, type: sum, rolling_window: {type: to_date, granularity: month}}
+      - {name: revenue_prior_year, multi_stage: true, sql: "{revenue}", type: number, time_shift: [{time_dimension: created_at, interval: 1 year, type: prior}]}
+      - {name: revenue_all_status, multi_stage: true, sql: "{revenue}", type: sum, grain: {exclude: [status]}}
+      - {name: status_share, multi_stage: true, sql: "{revenue} / NULLIF({revenue_all_status}, 0)", type: number, format: percent}
+      - {name: revenue_rank, multi_stage: true, order_by: [{sql: "{revenue}", dir: desc}], type: rank}
+    segments:
+      - {name: big_orders, sql: "{CUBE}.amount > 1000"}
+    hierarchies:
+      - {name: geo, levels: [customers.country, customers.city]}
+    pre_aggregations:
+      - name: daily_by_status
+        type: rollup
+        measures: [count, revenue, buyers_approx, avg_amount]
+        dimensions: [status]
+        time_dimension: created_at
+        granularity: day
+        partition_granularity: month
+        refresh_key: {every: 1 hour, incremental: true, update_window: 7 day}
+        build_range_start: {sql: "SELECT '2024-01-01'"}
+        indexes: [{name: by_status, columns: [status]}]
+  - name: customers
+    sql_table: mart.customers
+    joins: []
+    dimensions:
+      - {name: id, sql: id, type: number, primary_key: true}
+      - {name: country, sql: country, type: string}
+      - {name: city, sql: city, type: string}
+      - {name: tier, type: switch, values: [gold, silver, bronze]}
+    measures:
+      - {name: lifetime_revenue, sql: "{orders.revenue}", type: number}
+views:
+  - name: sales
+    title: Sales
+    folders: [{name: Orders, includes: [revenue, count, status]}]
+    cubes:
+      - join_path: orders
+        includes: [revenue, count, status, {name: created_at, alias: order_date}]
+        prefix: false
+      - join_path: orders.customers
+        includes: "*"
+        excludes: [id]
+        prefix: true
+access_policy:
+  - group: sales_rep
+    conditions: [{if: "{ securityContext.is_employee }"}]
+    member_level: {includes: "*", excludes: [amount]}
+    row_level:
+      filters: [{member: customers.country, operator: equals, values: ["{ securityContext.country }"]}]
+    member_masking: {includes: [status]}

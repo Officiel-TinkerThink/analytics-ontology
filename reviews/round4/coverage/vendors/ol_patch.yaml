@@ -1,0 +1,24 @@
+extra:
+  lineage:
+    - source: warehouse.analytics.dbt_demo.invoice_hdr
+      target: warehouse.analytics.dbt_demo.fact_invoices
+      via: pharma.fct_invoices
+      origin: observed
+      transformation: aggregation
+      job: {namespace: "dbt://pharma", name: pharma.fct_invoices}
+      source_dataset: {namespace: "snowflake://example-account", name: analytics.dbt_demo.invoice_hdr}
+      target_dataset: {namespace: "snowflake://example-account", name: analytics.dbt_demo.fact_invoices}
+      facets:
+        - {facet: jobType, facet_on: job, content: {processingType: BATCH, integration: DBT, jobType: MODEL}}
+        - {facet: dataQualityMetrics, facet_on: input_dataset, content: {rowCount: 10234}}
+    - source: warehouse.analytics.dbt_demo.invoice_hdr.amount
+      target: warehouse.analytics.dbt_demo.fact_invoices.amount
+      via: pharma.fct_invoices
+      origin: observed
+      transformation: aggregation
+      expression: sum
+    - source: warehouse.analytics.dbt_demo.invoice_hdr.status
+      target: warehouse.analytics.dbt_demo.fact_invoices.amount
+      via: pharma.fct_invoices
+      origin: observed
+      transformation: filter

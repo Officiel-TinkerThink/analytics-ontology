@@ -1,0 +1,129 @@
+# Google BigQuery engine profile (CAM v3).
+id: bigquery
+title: Google BigQuery
+version_tested: "GoogleSQL 2025"
+verified_against:
+  - {url: "https://cloud.google.com/bigquery/docs/reference/standard-sql/data-types", checked_on: 2026-12-12, method: recalled,
+     covers: ["BIGNUMERIC range about 5.79e38 with 38 fraction digits", "BIGNUMERIC(P,S) needs P <= S + 38", "JSON normalises keys"]}
+unverified:
+  - "the data-types and format-elements pages could not be read in full on the check date; facts are from knowledge of them"
+  - "string literals take their type from context only for date and time types, so the profile keeps them typed"
+docs:
+  types: https://cloud.google.com/bigquery/docs/reference/standard-sql/data-types
+  parameterized: https://cloud.google.com/bigquery/docs/reference/standard-sql/data-types#parameterized_data_types
+  conversion: https://cloud.google.com/bigquery/docs/reference/standard-sql/conversion_rules
+  aggregates: https://cloud.google.com/bigquery/docs/reference/standard-sql/aggregate_functions
+  formats: https://cloud.google.com/bigquery/docs/reference/standard-sql/format-elements
+  identifiers: https://cloud.google.com/bigquery/docs/reference/standard-sql/lexical#identifiers
+dialect: {sqlglot: bigquery, format_syntax: bigquery, number_syntax: printf, limit_style: limit, struct_field: "{name} {type}"}
+storage_model: columnar
+identifiers: {quote_start: "`", quote_end: "`", unquoted_folding: insensitive, quoted_case_sensitive: false, max_length: 300,
+  folding_by_class: {schema: sensitive, table: sensitive, column: insensitive},
+  note: "column names are case-insensitive; dataset and table names are case-sensitive"}
+null_ordering: nulls_low
+strings: {case_sensitive: true, default_collation: "binary; collation 'und:ci' for case-insensitive"}
+time_zone: {session_default: UTC, session_setting: "SET @@time_zone", plain_timestamp_means: timestamp with local time zone, current_timestamp_type: timestamp with local time zone,
+  note: "TIMESTAMP is an instant; DATETIME is wall clock"}
+max_decimal_precision: 76
+types:
+  boolean: {native: BOOL, reads: [BOOLEAN]}
+  int8: {native: INT64, quality: widened, reason: "INT64 is the only integer type"}
+  int16: {native: INT64, quality: widened, reason: "INT64 is the only integer type"}
+  int32: {native: INT64, quality: widened, reason: "INT64 is the only integer type"}
+  int64: INT64
+  int128: {native: BIGNUMERIC, quality: widened, reason: "BIGNUMERIC holds about 5.79e38, more than int128's 1.7e38; BIGNUMERIC(39,0) is invalid because P <= S + 38"}
+  uint128: {native: BIGNUMERIC, quality: widened, reason: "BIGNUMERIC holds about 5.79e38, more than uint128's 3.4e38"}
+  uint8: {native: INT64, quality: widened, reason: "no unsigned integers"}
+  uint16: {native: INT64, quality: widened, reason: "no unsigned integers"}
+  uint32: {native: INT64, quality: widened, reason: "no unsigned integers"}
+  decimal:
+    - {when: precision is null, native: BIGNUMERIC, quality: lossy, reason: "no unbounded decimal; BIGNUMERIC holds 76.76 digits with scale 38"}
+    - {when: scale <= 9 and integer_digits <= 29, native: "NUMERIC({precision},{scale})", reads: ["DECIMAL({precision}[,{scale}])", "NUMERIC({precision})"]}
+    - {when: scale <= 38 and integer_digits <= 38, native: "BIGNUMERIC({precision},{scale})", reads: ["BIGDECIMAL({precision}[,{scale}])"]}
+    - {quality: none, fallback: string, reason: "more than 38 integer or fractional digits"}
+  float32: {native: FLOAT64, quality: widened, reason: "FLOAT64 is the only floating type"}
+  float64: FLOAT64
+  char: {native: "STRING({length})", quality: emulated, reason: "no blank padding"}
+  varchar: "STRING({length})"
+  string: STRING
+  binary: {native: "BYTES({length})", quality: emulated, reason: "no zero padding"}
+  varbinary: "BYTES({length})"
+  bytes: BYTES
+  date: DATE
+  time:
+    - {when: precision is null or precision == 6, native: TIME, canonical_reading: "time(6)"}
+    - {when: precision < 6, native: TIME, quality: widened, reason: "TIME always has microsecond precision"}
+    - {native: TIME, quality: lossy, reason: "sub-microsecond digits truncated"}
+  timestamp:
+    - {when: precision is null or precision == 6, native: DATETIME, canonical_reading: "timestamp(6)"}
+    - {when: precision < 6, native: DATETIME, quality: widened, reason: "DATETIME always has microsecond precision"}
+    - {native: DATETIME, quality: lossy, reason: "sub-microsecond digits truncated"}
+  timestamp_ltz:
+    - {when: precision is null or precision == 6, native: TIMESTAMP, canonical_reading: "timestamp(6) with local time zone"}
+    - {when: precision < 6, native: TIMESTAMP, quality: widened, reason: "TIMESTAMP always has microsecond precision"}
+    - {native: TIMESTAMP, quality: lossy, reason: "sub-microsecond digits truncated"}
+  interval_ym: {native: INTERVAL, quality: widened, reason: "one INTERVAL type holds months, days and time"}
+  interval_dt: {native: INTERVAL, quality: widened, reason: "one INTERVAL type holds months, days and time"}
+  interval: INTERVAL
+  json: JSON
+  array:
+    - {when: element_id == array, native: "ARRAY<STRUCT<v {element}>>", quality: emulated, reason: "no array of arrays; the inner array is wrapped in a STRUCT"}
+    - {when: element_nullable == false, native: "ARRAY<{element}>", canonical_reading: "array<{element} not null>"}
+    - {native: "ARRAY<{element}>", quality: lossy, reason: "arrays cannot hold NULL elements (writing one fails)"}
+  struct: "STRUCT<{fields}>"
+  map: {quality: none, fallback: "array<struct<key: {key}, value: {value}> not null>", reason: "no MAP type; array of key/value structs"}
+  geometry: {native: GEOGRAPHY, quality: lossy, reason: "only GEOGRAPHY (WGS 84 sphere); planar coordinates are read as lon/lat"}
+  geography: {native: GEOGRAPHY, when: srid is null or srid == 4326, reason: "always WGS 84", canonical_reading: "geography(4326)"}
+  range:
+    - {when: element_id == date, native: "RANGE<DATE>", canonical_reading: "range<date>"}
+    - {when: element_id == timestamp, native: "RANGE<DATETIME>", quality: widened, reason: "microsecond precision", canonical_reading: "range<timestamp>"}
+    - {when: element_id == timestamp_ltz, native: "RANGE<TIMESTAMP>", quality: widened, reason: "microsecond precision", canonical_reading: "range<timestamp with local time zone>"}
+aliases:
+  INT: int64
+  INTEGER: int64
+  BIGINT: int64
+  SMALLINT: int64
+  TINYINT: int64
+  BYTEINT: int64
+  NUMERIC: "decimal(38,9)"
+  DECIMAL: "decimal(38,9)"
+  BIGNUMERIC: "decimal(76,38)"
+  BIGDECIMAL: "decimal(76,38)"
+  FLOAT64: float64
+capabilities:
+  qualify: yes
+  pivot: yes
+  unpivot: yes
+  lateral_join: {support: partial, note: "correlated CROSS JOIN UNNEST; no LATERAL keyword"}
+  asof_join: no
+  match_recognize: no
+  semi_structured_access: {support: yes, note: "JSON field access json.a.b and JSON_VALUE"}
+  unnest: yes
+  grouping_sets: yes
+  rollup: yes
+  cube: yes
+  filter_clause: no
+  groups_frame: no
+  range_frame_interval: {support: partial, note: "numeric RANGE offsets only"}
+  window_functions: yes
+  recursive_cte: yes
+  merge: yes
+  time_travel: {support: yes, note: "FOR SYSTEM_TIME AS OF (7 days)"}
+  distinct_on: no
+  ilike: no
+  nulls_first_last: yes
+  returning: no
+  materialized_view: yes
+aggregate_results:
+  - {function: count, argument: any, result: int64}
+  - {function: sum, argument: integer, result: int64}
+  - {function: sum, argument: decimal, result: same}
+  - {function: sum, argument: float, result: float64}
+  - {function: avg, argument: integer, result: float64}
+  - {function: avg, argument: decimal, result: same}
+  - {function: avg, argument: float, result: float64}
+connection_properties:
+  - {name: project, description: "Billing and default project id", required: true}
+  - {name: location, description: "Dataset location, e.g. EU, US, asia-southeast2"}
+  - {name: default_dataset, description: "Default dataset"}
+  - {name: maximum_bytes_billed, description: "Per-query byte cap"}

@@ -1,0 +1,411 @@
+{
+ "corpus": {
+  "items": 5598,
+  "status": {
+   "clean": 5565,
+   "sqlglot_failed": 33
+  },
+  "codes": {},
+  "examples": {},
+  "check_query": {
+   "Finding(rule='Q03', ": 3
+  },
+  "rtfail": [],
+  "n_rtfail": 0
+ },
+ "stress": {
+  "items": 1005,
+  "status": {
+   "clean": 797,
+   "misfit": 46,
+   "out_of_scope": 162
+  },
+  "codes": {
+   "create.column_constraint": 10,
+   "bare.alias": 6,
+   "create.body": 5,
+   "expr.unhandled": 4,
+   "query.parenthesized_alias": 3,
+   "insert.if_exists": 3,
+   "stmt.target_not_table": 3,
+   "datatype.struct_unnamed": 3,
+   "window.function_kind": 2,
+   "datatype.parameters": 2,
+   "from.nested_comma": 2,
+   "create.indexes": 2,
+   "create.view_without_query": 2,
+   "interval.unit": 1,
+   "datatype.family": 1,
+   "pivot.aggregate": 1,
+   "from.paren_alias": 1,
+   "update.multi_table": 1,
+   "is.test": 1,
+   "join.outer_without_condition": 1,
+   "join.straight": 1,
+   "call.ignorenulls_on_scalar": 1,
+   "insert.where": 1
+  },
+  "examples": {
+   "bare.alias": [
+    [
+     "identity_110",
+     null,
+     "dropped",
+     "top-level alias outside a select list",
+     "f1 AT TIME ZONE INTERVAL '-10:00' AS f1"
+    ],
+    [
+     "identity_123",
+     null,
+     "dropped",
+     "top-level alias outside a select list",
+     "POSEXPLODE(\"x\") AS (\"a\", \"b\")"
+    ],
+    [
+     "identity_124",
+     null,
+     "dropped",
+     "top-level alias outside a select list",
+     "POSEXPLODE(\"x\") AS (\"a\", \"b\", \"c\")"
+    ]
+   ],
+   "interval.unit": [
+    [
+     "identity_146",
+     null,
+     "opaque",
+     "interval unit CAST(GETDATE() AS DATE) not in TimeUnit",
+     "INTERVAL '-31' CAST(GETDATE() AS DATE)"
+    ]
+   ],
+   "datatype.family": [
+    [
+     "identity_158",
+     null,
+     "approximated",
+     "type  has no canonical shape; held as opaque",
+     "INTERVAL DAYS"
+    ]
+   ],
+   "window.function_kind": [
+    [
+     "identity_184",
+     null,
+     "opaque",
+     "OVER applied to case; WindowCall wraps only function and aggregate calls",
+     "CASE WHEN SUM(x) > 3 THEN 1 END OVER (PARTITION BY x)"
+    ],
+    [
+     "identity_185",
+     null,
+     "opaque",
+     "OVER applied to opaque; WindowCall wraps only function and aggregate calls",
+     "ANY(x) OVER (PARTITION BY x)"
+    ]
+   ],
+   "expr.unhandled": [
+    [
+     "identity_185",
+     null,
+     "opaque",
+     "sqlglot Any has no CAM node",
+     "ANY(x)"
+    ],
+    [
+     "identity_515",
+     null,
+     "opaque",
+     "sqlglot PartitionByExcluding has no CAM node",
+     "EXCLUDING a"
+    ],
+    [
+     "identity_516",
+     null,
+     "opaque",
+     "sqlglot PartitionByExcluding has no CAM node",
+     "EXCLUDING a, b"
+    ]
+   ],
+   "pivot.aggregate": [
+    [
+     "identity_354",
+     null,
+     "statement",
+     "PIVOT value is not an aggregate call",
+     "SOMEAGG(x, y, z)"
+    ]
+   ],
+   "datatype.parameters": [
+    [
+     "identity_398",
+     null,
+     "approximated",
+     "DECIMAL: 1 validation error for DecimalType",
+     "DECIMAL(1, 2)"
+    ],
+    [
+     "identity_867",
+     null,
+     "approximated",
+     "BPCHAR: 1 validation error for StringType",
+     "BPCHAR"
+    ]
+   ],
+   "query.parenthesized_alias": [
+    [
+     "identity_447",
+     null,
+     "dropped",
+     "alias on a parenthesized query that is not in FROM",
+     "(SELECT 1) AS a"
+    ],
+    [
+     "identity_447",
+     null,
+     "dropped",
+     "alias on a parenthesized query that is not in FROM",
+     "(SELECT 2) AS b"
+    ],
+    [
+     "identity_448",
+     null,
+     "dropped",
+     "alias on a parenthesized query that is not in FROM",
+     "(SELECT 1) AS a(b)"
+    ]
+   ],
+   "from.nested_comma": [
+    [
+     "identity_452",
+     null,
+     "statement",
+     "comma inside parenthesized FROM",
+     ", tbl2"
+    ],
+    [
+     "identity_457",
+     null,
+     "statement",
+     "comma inside parenthesized FROM",
+     ", LATERAL (SELECT * FROM bla) AS tbl"
+    ]
+   ],
+   "from.paren_alias": [
+    [
+     "identity_455",
+     null,
+     "dropped",
+     "alias on a parenthesized FROM item that has one",
+     "(tbl AS tbl) AS t"
+    ]
+   ],
+   "create.indexes": [
+    [
+     "identity_550",
+     null,
+     "dropped",
+     "CREATE indexes has no slot",
+     "CREATE TABLE a.b AS (SELECT 1) UNIQUE PRIMARY INDEX index1 (a) UNIQUE INDEX index2 (b)"
+    ],
+    [
+     "identity_551",
+     null,
+     "dropped",
+     "CREATE indexes has no slot",
+     "CREATE TABLE a.b AS (SELECT 1) PRIMARY AMP INDEX index1 (a) UNIQUE INDEX index2 (b)"
+    ]
+   ],
+   "create.column_constraint": [
+    [
+     "identity_601",
+     null,
+     "dropped",
+     "column constraint CharacterSetColumnConstraint has no slot",
+     "CHARACTER SET LATIN"
+    ],
+    [
+     "identity_601",
+     null,
+     "dropped",
+     "column constraint UppercaseColumnConstraint has no slot",
+     "UPPERCASE"
+    ],
+    [
+     "identity_601",
+     null,
+     "dropped",
+     "column constraint CaseSpecificColumnConstraint has no slot",
+     "NOT CASESPECIFIC"
+    ]
+   ],
+   "create.view_without_query": [
+    [
+     "identity_620",
+     null,
+     "statement",
+     "CREATE VIEW without AS query",
+     "CREATE VIEW z (a, b)"
+    ],
+    [
+     "identity_621",
+     null,
+     "statement",
+     "CREATE VIEW without AS query",
+     "CREATE VIEW z (a, b COMMENT 'b', c COMMENT 'c')"
+    ]
+   ],
+   "insert.if_exists": [
+    [
+     "identity_697",
+     null,
+     "dropped",
+     "INSERT ... IF [NOT] EXISTS has no slot",
+     "INSERT INTO x.z IF EXISTS SELECT * FROM y"
+    ],
+    [
+     "identity_706",
+     null,
+     "dropped",
+     "INSERT ... IF [NOT] EXISTS has no slot",
+     "INSERT OVERWRITE TABLE x IF EXISTS SELECT * FROM y"
+    ],
+    [
+     "identity_707",
+     null,
+     "dropped",
+     "INSERT ... IF [NOT] EXISTS has no slot",
+     "INSERT OVERWRITE TABLE a.b IF EXISTS SELECT * FROM y"
+    ]
+   ],
+   "stmt.target_not_table": [
+    [
+     "identity_708",
+     null,
+     "statement",
+     "statement target is not a plain table",
+     "DIRECTORY 'x'"
+    ],
+    [
+     "identity_709",
+     null,
+     "statement",
+     "statement target is not a plain table",
+     "LOCAL DIRECTORY 'x'"
+    ],
+    [
+     "identity_710",
+     null,
+     "statement",
+     "statement target is not a plain table",
+     "LOCAL DIRECTORY 'x' ROW FORMAT DELIMITED FIELDS TERMINATED BY '1' COLLECTION ITEMS TERMINATED BY '2'"
+    ]
+   ],
+   "update.multi_table": [
+    [
+     "identity_725",
+     null,
+     "statement",
+     "UPDATE t1 JOIN t2 target has no slot",
+     "t1 AS a, t2 AS b, t3 AS c LEFT JOIN t4 AS d ON c.id = d.id"
+    ]
+   ],
+   "is.test": [
+    [
+     "identity_737",
+     null,
+     "opaque",
+     "IS ? has no IsTest",
+     "c IS ?"
+    ]
+   ],
+   "datatype.struct_unnamed": [
+    [
+     "identity_792",
+     null,
+     "dropped",
+     "unnamed struct member",
+     "INT"
+    ],
+    [
+     "identity_792",
+     null,
+     "dropped",
+     "unnamed struct member",
+     "DOUBLE"
+    ],
+    [
+     "identity_792",
+     null,
+     "dropped",
+     "unnamed struct member",
+     "ARRAY<INT>"
+    ]
+   ],
+   "join.outer_without_condition": [
+    [
+     "identity_813",
+     null,
+     "statement",
+     "left join with no condition",
+     "LEFT JOIN RIGHT"
+    ]
+   ],
+   "join.straight": [
+    [
+     "identity_881",
+     null,
+     "dropped",
+     "STRAIGHT_JOIN order hint has no slot",
+     "STRAIGHT_JOIN b"
+    ]
+   ],
+   "call.ignorenulls_on_scalar": [
+    [
+     "identity_943",
+     null,
+     "opaque",
+     "IgnoreNulls on a function_call: only AggregateCall carries it",
+     "LAST_VALUE(CASE WHEN interval <> 'foo' THEN interval END) IGNORE NULLS"
+    ]
+   ],
+   "create.body": [
+    [
+     "identity_962",
+     null,
+     "statement",
+     "CREATE ... Table body has no slot",
+     "\"minvalue\""
+    ],
+    [
+     "identity_963",
+     null,
+     "statement",
+     "CREATE ... Table body has no slot",
+     "\"increment\""
+    ],
+    [
+     "identity_964",
+     null,
+     "statement",
+     "CREATE ... Table body has no slot",
+     "\"start\""
+    ]
+   ],
+   "insert.where": [
+    [
+     "pretty_9",
+     null,
+     "dropped",
+     "Insert.where has no slot",
+     "cond"
+    ]
+   ]
+  },
+  "check_query": {
+   "Finding(rule='Q07', ": 5,
+   "Finding(rule='Q05', ": 1
+  },
+  "rtfail": [],
+  "n_rtfail": 0
+ }
+}

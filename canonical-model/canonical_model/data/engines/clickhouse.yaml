@@ -1,0 +1,134 @@
+# ClickHouse engine profile (CAM v3).
+id: clickhouse
+title: ClickHouse
+version_tested: "25.x"
+verified_against:
+  - {url: "https://clickhouse.com/docs/en/sql-reference/data-types", checked_on: 2026-12-12, method: recalled, covers: ['type list', 'Decimal sum widths']}
+unverified:
+  - "SUM of Decimal32/64/128 -> Decimal128 and of Decimal256 -> Decimal256 (the sum page does not state widths)"
+docs:
+  types: https://clickhouse.com/docs/en/sql-reference/data-types
+  decimal: https://clickhouse.com/docs/en/sql-reference/data-types/decimal
+  datetime64: https://clickhouse.com/docs/en/sql-reference/data-types/datetime64
+  nullable: https://clickhouse.com/docs/en/sql-reference/data-types/nullable
+  json: https://clickhouse.com/docs/en/sql-reference/data-types/newjson
+  identifiers: https://clickhouse.com/docs/en/sql-reference/syntax#identifiers
+  null_ordering: https://clickhouse.com/docs/en/sql-reference/statements/select/order-by
+  formats: https://clickhouse.com/docs/en/sql-reference/functions/date-time-functions#formatdatetime
+dialect: {sqlglot: clickhouse, format_syntax: clickhouse, limit_style: limit, struct_field: "{name} {type}",
+  nullable_wrapper: "Nullable({type})", transparent_wrappers: ["LowCardinality({type})"]}
+storage_model: columnar
+identifiers: {quote_start: "`", quote_end: "`", unquoted_folding: sensitive, quoted_case_sensitive: true,
+  note: "identifiers and type names are case-sensitive; double quotes also quote"}
+null_ordering: nulls_last
+strings: {case_sensitive: true, default_collation: "binary bytes; String is not required to be UTF-8"}
+time_zone: {session_default: server timezone setting, session_setting: session_timezone, plain_timestamp_means: timestamp(0) with local time zone, current_timestamp_type: timestamp(0) with local time zone,
+  note: "DateTime/DateTime64 store a Unix instant; the column or server zone only affects display and parsing"}
+max_decimal_precision: 76
+types:
+  boolean: {native: Bool, reads: [Boolean]}
+  int8: Int8
+  int16: Int16
+  int32: Int32
+  int64: Int64
+  int128: Int128
+  int256: Int256
+  uint8: UInt8
+  uint16: UInt16
+  uint32: UInt32
+  uint64: UInt64
+  uint128: UInt128
+  uint256: UInt256
+  decimal:
+    - {when: precision is null, native: "Decimal(76,20)", quality: lossy, reason: "no unbounded decimal"}
+    - {when: precision <= 76, native: "Decimal({precision}, {scale})", reads: ["Decimal({precision})", "Decimal32({scale})", "Decimal64({scale})"]}
+    - {quality: none, fallback: string, reason: "precision above 76"}
+  bfloat16: BFloat16
+  float32: Float32
+  float64: Float64
+  char: {native: "FixedString({length})", quality: emulated, reason: "bytes padded with zero bytes, not characters"}
+  varchar: {native: String, quality: widened, reason: "no length limit"}
+  string: {native: String, reason: "bytes; UTF-8 by convention"}
+  binary: {native: "FixedString({length})", reason: "zero-padded bytes"}
+  varbinary: {native: String, quality: widened, reason: "String holds any bytes"}
+  bytes: {native: String, quality: emulated, reason: "String holds any bytes but reads back as text"}
+  date: {native: Date32, reason: "range 1900-01-01 to 2299-12-31", reads: [Date]}
+  timestamp: {native: "DateTime64({precision|6}, 'UTC')", quality: emulated, reason: "wall-clock values stored as if UTC instants"}
+  timestamp_ltz:
+    - {when: precision == 0, native: DateTime, canonical_reading: timestamp(0) with local time zone}
+    - {native: "DateTime64({precision|6})", reason: "range 1900-01-01 to 2299-12-31"}
+  uuid: {native: UUID, quality: emulated, reason: "sorts by its two 64-bit halves, not in text order"}
+  json: {native: JSON, requires: "24.8+ (GA 25.3)"}
+  variant: {native: Dynamic, reason: "values keep their own type"}
+  array:
+    - {when: element_nullable == true and element_id != array and element_id != map and element_id != struct, native: "Array(Nullable({element}))"}
+    - {when: element_nullable == false, native: "Array({element})", canonical_reading: "array<{element} not null>"}
+    - {native: "Array({element})", quality: lossy, reason: "nested containers cannot be Nullable; NULL elements not allowed"}
+  struct: {native: "Tuple({fields})", reason: "field nullability is written as Nullable(T) on scalar fields"}
+  map:
+    - {when: value_nullable == true and value != json and value != variant, native: "Map({key}, Nullable({value}))"}
+    - {when: value_nullable == false, native: "Map({key}, {value})", canonical_reading: "map<{key}, {value} not null>"}
+    - {native: "Map({key}, {value})", quality: lossy, reason: "this value type cannot be Nullable"}
+  geometry:
+    - {when: shape == point and srid is null, native: Point, canonical_reading: geometry(point)}
+    - {when: shape == linestring and srid is null, native: LineString, canonical_reading: geometry(linestring)}
+    - {when: shape == polygon and srid is null, native: Polygon, canonical_reading: geometry(polygon)}
+    - {when: shape == multipolygon and srid is null, native: MultiPolygon, canonical_reading: geometry(multipolygon)}
+    - {when: shape == point, native: Point, quality: lossy, reason: "geo types are planar with no SRID; the SRID is dropped"}
+    - {when: shape == linestring, native: LineString, quality: lossy, reason: "geo types are planar with no SRID; the SRID is dropped"}
+    - {when: shape == polygon, native: Polygon, quality: lossy, reason: "geo types are planar with no SRID; the SRID is dropped"}
+    - {when: shape == multipolygon, native: MultiPolygon, quality: lossy, reason: "geo types are planar with no SRID; the SRID is dropped"}
+    - {quality: none, fallback: bytes, reason: "only shape-specific geo types; generic geometry as WKB"}
+  enum:
+    - {when: value_count <= 127, native: "Enum8({values_numbered})"}
+    - {native: "Enum16({values_numbered})", reads: ["Enum16({values})"]}
+  vector: {native: "Array({element})", quality: emulated, reason: "Array(Float32) with vector similarity indexes"}
+  ipv4: IPv4
+  ipv6: IPv6
+aliases:
+  DateTime: timestamp(0) with local time zone
+  Decimal: "decimal(10,0)"
+capabilities:
+  qualify: yes
+  pivot: no
+  unpivot: no
+  lateral_join: {support: partial, note: "ARRAY JOIN instead of LATERAL"}
+  asof_join: yes
+  match_recognize: no
+  semi_structured_access: {support: yes, note: "JSON type subcolumns json.a.b"}
+  unnest: {support: yes, note: "ARRAY JOIN"}
+  grouping_sets: yes
+  rollup: yes
+  cube: yes
+  filter_clause: {support: yes, note: "rewritten to -If combinators"}
+  groups_frame: no
+  range_frame_interval: {support: partial, note: "numeric offsets"}
+  window_functions: yes
+  recursive_cte: {support: partial, note: "recent releases"}
+  merge: no
+  time_travel: no
+  distinct_on: yes
+  ilike: yes
+  nulls_first_last: yes
+  returning: no
+  materialized_view: {support: yes, note: "a classic materialized view is an insert trigger that writes new rows into a target table (it never re-reads old rows); a refreshable materialized view re-runs the query on a schedule and is the one that holds a stored query result"}
+aggregate_results:
+  - {function: count, argument: any, result: uint64}
+  - {function: sum, argument: int8, result: int64}
+  - {function: sum, argument: int16, result: int64}
+  - {function: sum, argument: int32, result: int64}
+  - {function: sum, argument: int64, result: int64}
+  - {function: sum, argument: uint8, result: uint64}
+  - {function: sum, argument: uint16, result: uint64}
+  - {function: sum, argument: uint32, result: uint64}
+  - {function: sum, argument: uint64, result: uint64}
+  - {function: sum, argument: decimal, when: precision <= 38, result: "decimal(38,{s})", note: "Decimal32/64/128 sum into Decimal128"}
+  - {function: sum, argument: decimal, result: "decimal(76,{s})", note: "Decimal256 sums stay Decimal256"}
+  - {function: sum, argument: float, result: float64}
+  - {function: avg, argument: numeric, result: float64}
+connection_properties:
+  - {name: host, description: "Server host", required: true}
+  - {name: port, description: "Native 9000/9440 or HTTP 8123/8443"}
+  - {name: database, description: "Default database"}
+  - {name: user, description: "Login name"}
+  - {name: secure, description: "Use TLS"}

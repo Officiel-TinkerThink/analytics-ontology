@@ -1,0 +1,443 @@
+{
+ "corpus": {
+  "by_source": {
+   "bird_mysql": {
+    "items": 500,
+    "clean": 490,
+    "sqlglot_parsed": 491,
+    "misfit": 1,
+    "sqlglot_failed": 9
+   },
+   "bird_postgresql": {
+    "items": 500,
+    "clean": 482,
+    "sqlglot_parsed": 483,
+    "misfit": 1,
+    "sqlglot_failed": 17
+   },
+   "bird_sqlite": {
+    "items": 500,
+    "clean": 492,
+    "sqlglot_parsed": 493,
+    "misfit": 1,
+    "sqlglot_failed": 7
+   },
+   "classical": {
+    "items": 3509,
+    "clean": 3509,
+    "sqlglot_parsed": 3509
+   },
+   "metricflow": {
+    "items": 146,
+    "clean": 146,
+    "sqlglot_parsed": 146
+   },
+   "spider": {
+    "items": 322,
+    "clean": 322,
+    "sqlglot_parsed": 322
+   },
+   "tpcds": {
+    "items": 99,
+    "clean": 96,
+    "sqlglot_parsed": 99,
+    "misfit": 3
+   },
+   "tpch": {
+    "items": 22,
+    "clean": 20,
+    "sqlglot_parsed": 22,
+    "misfit": 2
+   }
+  },
+  "misfit_items": {
+   "literal.exact_decimal": 8
+  },
+  "misfit_occurrences": {
+   "literal.exact_decimal": 23
+  },
+  "misfit_examples": {
+   "literal.exact_decimal": [
+    "TPC-H_14",
+    "TPC-H_22",
+    "TPC-DS_13",
+    "TPC-DS_48"
+   ]
+  },
+  "check_query_items": {
+   "Q03": 12,
+   "Q01": 4
+  },
+  "seconds": 23.5
+ },
+ "stress": {
+  "by_source": {
+   "stress_identity": {
+    "items": 980,
+    "clean": 713,
+    "sqlglot_parsed": 980,
+    "misfit": 108,
+    "out_of_scope": 159
+   },
+   "stress_pretty": {
+    "items": 25,
+    "out_of_scope": 3,
+    "sqlglot_parsed": 25,
+    "clean": 20,
+    "misfit": 2
+   }
+  },
+  "misfit_items": {
+   "create.column_constraint": 32,
+   "literal.exact_decimal": 8,
+   "bare.alias": 6,
+   "stmt.target_partition": 6,
+   "path.slice": 5,
+   "create.body": 5,
+   "expr.unhandled": 4,
+   "sample.bucket": 4,
+   "create.temporary_view": 4,
+   "create.table_constraint": 3,
+   "insert.if_exists": 3,
+   "stmt.target_not_table": 3,
+   "window.function_kind": 2,
+   "datatype.map_value": 2,
+   "query.parenthesized_alias": 2,
+   "from.nested_comma": 2,
+   "from.joined_table_alias": 2,
+   "create.indexes": 2,
+   "select.hint": 2,
+   "interval.unit": 1,
+   "datatype.family": 1,
+   "sample.unit_unknown": 1,
+   "pivot.aggregate": 1,
+   "window.null_treatment": 1,
+   "from.paren_alias": 1,
+   "alias.columns_without_name": 1,
+   "update.multi_table": 1,
+   "is.test": 1,
+   "datatype.struct_unnamed": 1,
+   "select.sort_by": 1,
+   "join.straight": 1,
+   "call.ignorenulls_on_scalar": 1,
+   "insert.where": 1
+  },
+  "misfit_occurrences": {
+   "literal.exact_decimal": 8,
+   "path.slice": 5,
+   "bare.alias": 6,
+   "interval.unit": 1,
+   "datatype.family": 1,
+   "window.function_kind": 2,
+   "expr.unhandled": 4,
+   "sample.bucket": 4,
+   "sample.unit_unknown": 1,
+   "pivot.aggregate": 1,
+   "window.null_treatment": 1,
+   "datatype.map_value": 2,
+   "query.parenthesized_alias": 3,
+   "from.nested_comma": 2,
+   "from.joined_table_alias": 2,
+   "from.paren_alias": 1,
+   "alias.columns_without_name": 1,
+   "create.column_constraint": 46,
+   "create.indexes": 2,
+   "create.table_constraint": 3,
+   "create.temporary_view": 4,
+   "stmt.target_partition": 6,
+   "insert.if_exists": 3,
+   "stmt.target_not_table": 3,
+   "update.multi_table": 1,
+   "is.test": 1,
+   "datatype.struct_unnamed": 3,
+   "select.sort_by": 1,
+   "select.hint": 2,
+   "join.straight": 1,
+   "call.ignorenulls_on_scalar": 1,
+   "create.body": 5,
+   "insert.where": 1
+  },
+  "misfit_examples": {
+   "literal.exact_decimal": [
+    "identity_4",
+    "identity_5",
+    "identity_8",
+    "identity_9"
+   ],
+   "path.slice": [
+    "identity_53",
+    "identity_54",
+    "identity_55",
+    "identity_56"
+   ],
+   "bare.alias": [
+    "identity_110",
+    "identity_123",
+    "identity_124",
+    "identity_140"
+   ],
+   "interval.unit": [
+    "identity_146"
+   ],
+   "datatype.family": [
+    "identity_158"
+   ],
+   "window.function_kind": [
+    "identity_184",
+    "identity_185"
+   ],
+   "expr.unhandled": [
+    "identity_185",
+    "identity_515",
+    "identity_516",
+    "identity_837"
+   ],
+   "sample.bucket": [
+    "identity_346",
+    "identity_347",
+    "identity_348",
+    "identity_349"
+   ],
+   "sample.unit_unknown": [
+    "identity_351"
+   ],
+   "pivot.aggregate": [
+    "identity_354"
+   ],
+   "window.null_treatment": [
+    "identity_374"
+   ],
+   "datatype.map_value": [
+    "identity_399",
+    "identity_558"
+   ],
+   "query.parenthesized_alias": [
+    "identity_447",
+    "identity_448"
+   ],
+   "from.nested_comma": [
+    "identity_452",
+    "identity_457"
+   ],
+   "from.joined_table_alias": [
+    "identity_454",
+    "identity_484"
+   ],
+   "from.paren_alias": [
+    "identity_455"
+   ],
+   "alias.columns_without_name": [
+    "identity_533"
+   ],
+   "create.column_constraint": [
+    "identity_545",
+    "identity_559",
+    "identity_562",
+    "identity_565"
+   ],
+   "create.indexes": [
+    "identity_550",
+    "identity_551"
+   ],
+   "create.table_constraint": [
+    "identity_566",
+    "identity_580",
+    "identity_977"
+   ],
+   "create.temporary_view": [
+    "identity_615",
+    "identity_616",
+    "identity_617",
+    "identity_618"
+   ],
+   "stmt.target_partition": [
+    "identity_666",
+    "identity_667",
+    "identity_668",
+    "identity_669"
+   ],
+   "insert.if_exists": [
+    "identity_697",
+    "identity_706",
+    "identity_707"
+   ],
+   "stmt.target_not_table": [
+    "identity_708",
+    "identity_709",
+    "identity_710"
+   ],
+   "update.multi_table": [
+    "identity_725"
+   ],
+   "is.test": [
+    "identity_737"
+   ],
+   "datatype.struct_unnamed": [
+    "identity_792"
+   ],
+   "select.sort_by": [
+    "identity_810"
+   ],
+   "select.hint": [
+    "identity_847",
+    "identity_848"
+   ],
+   "join.straight": [
+    "identity_881"
+   ],
+   "call.ignorenulls_on_scalar": [
+    "identity_943"
+   ],
+   "create.body": [
+    "identity_962",
+    "identity_963",
+    "identity_964",
+    "identity_965"
+   ],
+   "insert.where": [
+    "pretty_9"
+   ]
+  },
+  "check_query_items": {
+   "Q04": 1,
+   "Q05": 1
+  },
+  "seconds": 0.6
+ },
+ "probes": {
+  "by_source": {
+   "probe": {
+    "items": 124,
+    "misfit": 24,
+    "sqlglot_parsed": 123,
+    "clean": 95,
+    "out_of_scope": 3,
+    "sqlglot_failed": 1,
+    "sqlglot_unsupported": 1
+   }
+  },
+  "misfit_items": {
+   "window.null_treatment": 3,
+   "alias.columns_without_name": 2,
+   "window.keep": 1,
+   "group.with_totals": 1,
+   "join.asof_two_conditions": 1,
+   "expr.unhandled": 1,
+   "column.outer_join_mark": 1,
+   "from.rows_from": 1,
+   "interval.unit": 1,
+   "path.index_base": 1,
+   "pattern.regex_ilike": 1,
+   "literal.exact_decimal": 1,
+   "path.slice": 1,
+   "select.settings": 1,
+   "select.into": 1,
+   "select.distribute_by": 1,
+   "select.sort_by": 1,
+   "select.for_xml_json": 1,
+   "query.nested_modifiers": 1,
+   "merge.update_star": 1,
+   "create.temporary_view": 1,
+   "create.table_constraint": 1
+  },
+  "misfit_occurrences": {
+   "window.null_treatment": 3,
+   "window.keep": 1,
+   "group.with_totals": 1,
+   "join.asof_two_conditions": 1,
+   "alias.columns_without_name": 2,
+   "expr.unhandled": 1,
+   "column.outer_join_mark": 1,
+   "from.rows_from": 1,
+   "interval.unit": 1,
+   "path.index_base": 1,
+   "pattern.regex_ilike": 1,
+   "literal.exact_decimal": 2,
+   "path.slice": 1,
+   "select.settings": 1,
+   "select.into": 1,
+   "select.distribute_by": 1,
+   "select.sort_by": 1,
+   "select.for_xml_json": 1,
+   "query.nested_modifiers": 1,
+   "merge.update_star": 1,
+   "create.temporary_view": 1,
+   "create.table_constraint": 1
+  },
+  "misfit_examples": {
+   "window.null_treatment": [
+    "probe_win_ignore_nulls",
+    "probe_win_lag_ignore_nulls",
+    "probe_win_first_value_respect"
+   ],
+   "window.keep": [
+    "probe_keep_dense_rank"
+   ],
+   "group.with_totals": [
+    "probe_grp_with_totals"
+   ],
+   "join.asof_two_conditions": [
+    "probe_from_asof_match"
+   ],
+   "alias.columns_without_name": [
+    "probe_from_unnest_offset",
+    "probe_from_array_join"
+   ],
+   "expr.unhandled": [
+    "probe_from_pivot_any"
+   ],
+   "column.outer_join_mark": [
+    "probe_from_outer_marker"
+   ],
+   "from.rows_from": [
+    "probe_from_rows_from"
+   ],
+   "interval.unit": [
+    "probe_expr_interval_ns"
+   ],
+   "path.index_base": [
+    "probe_expr_bracket_offset"
+   ],
+   "pattern.regex_ilike": [
+    "probe_expr_regex_ops"
+   ],
+   "literal.exact_decimal": [
+    "probe_expr_numeric_literals"
+   ],
+   "path.slice": [
+    "probe_expr_array_slice"
+   ],
+   "select.settings": [
+    "probe_q_prewhere_final"
+   ],
+   "select.into": [
+    "probe_q_select_into"
+   ],
+   "select.distribute_by": [
+    "probe_q_distribute_sort"
+   ],
+   "select.sort_by": [
+    "probe_q_distribute_sort"
+   ],
+   "select.for_xml_json": [
+    "probe_q_for_json"
+   ],
+   "query.nested_modifiers": [
+    "probe_q_nested_limit"
+   ],
+   "merge.update_star": [
+    "probe_st_merge_star"
+   ],
+   "create.temporary_view": [
+    "probe_st_create_temp_view"
+   ],
+   "create.table_constraint": [
+    "probe_st_create_transient"
+   ]
+  },
+  "check_query_items": {
+   "Q04": 1
+  },
+  "seconds": 0.2
+ }
+}

@@ -1,0 +1,168 @@
+# PostgreSQL engine profile (CAM v3). Validated by canonical_model.engines.EngineProfile.
+id: postgres
+title: PostgreSQL
+version_tested: "17"
+verified_against:
+  - {url: "https://www.postgresql.org/docs/current/functions-formatting.html", checked_on: 2026-12-12, method: fetched, covers: ["TH/th ordinal suffix", "TM prefix uses lc_time", "FM", "9 after the decimal point prints trailing zeros unless FM", "TZH and TZM in to_char"]}
+  - {url: "https://www.postgresql.org/docs/current/datatype.html", checked_on: 2026-12-12, method: recalled, covers: ['type list']}
+unverified:
+  - "type cells: the formatting page was read, the type pages were not"
+docs:
+  types: https://www.postgresql.org/docs/current/datatype.html
+  identifiers: https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-IDENTIFIERS
+  null_ordering: https://www.postgresql.org/docs/current/queries-order.html
+  aggregates: https://www.postgresql.org/docs/current/functions-aggregate.html
+  time_zones: https://www.postgresql.org/docs/current/datatype-datetime.html#DATATYPE-TIMEZONES
+  formats: https://www.postgresql.org/docs/current/functions-formatting.html
+  connection: https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-PARAMKEYWORDS
+dialect: {sqlglot: postgres, format_syntax: postgres, number_syntax: oracle_number, limit_style: limit}
+storage_model: row
+identifiers: {quote_start: '"', quote_end: '"', unquoted_folding: lower, max_length: 63}
+null_ordering: nulls_high
+strings: {case_sensitive: true, default_collation: database default (deterministic)}
+time_zone: {session_default: server TimeZone setting, session_setting: TimeZone, plain_timestamp_means: timestamp, current_timestamp_type: timestamp with local time zone,
+  note: "timestamptz stores an instant and shows it in the session zone; it does not keep the offset"}
+max_decimal_precision: 1000
+string_literals: contextual
+types:
+  boolean: BOOLEAN
+  int8: {native: SMALLINT, quality: widened, reason: "no 1-byte integer"}
+  int16: SMALLINT
+  int32: INTEGER
+  int64: BIGINT
+  int128: {native: "NUMERIC(39,0)", quality: widened, reason: "no 128-bit integer; exact NUMERIC"}
+  int256: {native: "NUMERIC(77,0)", quality: widened, reason: "no 256-bit integer; exact NUMERIC"}
+  uint8: {native: SMALLINT, quality: widened, reason: "no unsigned integers"}
+  uint16: {native: INTEGER, quality: widened, reason: "no unsigned integers"}
+  uint32: {native: BIGINT, quality: widened, reason: "no unsigned integers"}
+  uint64: {native: "NUMERIC(20,0)", quality: widened, reason: "no unsigned integers"}
+  uint128: {native: "NUMERIC(39,0)", quality: widened, reason: "no unsigned integers"}
+  uint256: {native: "NUMERIC(78,0)", quality: widened, reason: "no unsigned integers"}
+  decimal:
+    - {when: precision is null, native: NUMERIC}
+    - {native: "NUMERIC({precision},{scale})", reads: ["DECIMAL({precision}[,{scale}])", "NUMERIC({precision})"]}
+  decfloat: {native: NUMERIC, quality: emulated, reason: "unconstrained NUMERIC holds any decimal exactly; division and rounding rules differ"}
+  float32: REAL
+  float64: DOUBLE PRECISION
+  char: {native: "CHAR({length})", reads: ["CHARACTER({length})", "BPCHAR({length})"]}
+  varchar: {native: "VARCHAR({length})", reads: ["CHARACTER VARYING({length})"]}
+  string: TEXT
+  binary: {native: BYTEA, quality: emulated, reason: "no fixed-length binary; length not enforced"}
+  varbinary: {native: BYTEA, quality: widened, reason: "maximum length not enforced"}
+  bytes: BYTEA
+  bit: "BIT({length})"
+  varbit: {native: "VARBIT[({length})]", reads: ["BIT VARYING[({length})]"]}
+  date: DATE
+  time:
+    - {when: precision is null or precision <= 6, native: "TIME[({precision})]", reads: ["TIME[({precision})] WITHOUT TIME ZONE"]}
+    - {native: TIME(6), quality: lossy, reason: "microsecond precision; finer digits are rounded"}
+  time_tz:
+    - {when: precision is null or precision <= 6, native: "TIMETZ[({precision})]", reads: ["TIME[({precision})] WITH TIME ZONE"]}
+    - {native: TIMETZ(6), quality: lossy, reason: "microsecond precision; finer digits are rounded"}
+  timestamp:
+    - {when: precision is null or precision <= 6, native: "TIMESTAMP[({precision})]", reads: ["TIMESTAMP[({precision})] WITHOUT TIME ZONE"]}
+    - {native: TIMESTAMP(6), quality: lossy, reason: "microsecond precision; finer digits are rounded"}
+  timestamp_ltz:
+    - {when: precision is null or precision <= 6, native: "TIMESTAMPTZ[({precision})]", reads: ["TIMESTAMP[({precision})] WITH TIME ZONE"]}
+    - {native: TIMESTAMPTZ(6), quality: lossy, reason: "microsecond precision; finer digits are rounded"}
+  timestamp_tz: {quality: none, fallback: "timestamp[({precision})] with local time zone", fallback_quality: lossy, reason: "timestamptz keeps the instant, not the offset; store the offset in a second column"}
+  interval_ym: INTERVAL YEAR TO MONTH
+  interval_dt:
+    - {when: precision is null or precision <= 6, native: "INTERVAL DAY TO SECOND[({precision})]"}
+    - {native: INTERVAL DAY TO SECOND(6), quality: lossy, reason: "microsecond precision"}
+  interval: INTERVAL
+  uuid: UUID
+  json: {native: JSONB, reads: [JSON]}
+  xml: XML
+  variant: {native: JSONB, quality: lossy, reason: "JSONB has no date, binary or decimal-precision tags"}
+  array:
+    - {when: element_nullable == false, native: "{element}[]", quality: emulated, reason: "element NOT NULL cannot be declared; needs a CHECK constraint"}
+    - "{element}[]"
+  struct: {quality: none, fallback: json, reason: "anonymous row types cannot be column types; create a composite TYPE or store JSONB"}
+  map: {quality: none, fallback: json, reason: "no map type (hstore holds text only); JSONB object"}
+  geometry: {native: "GEOMETRY[({shape}, {srid})]", requires: PostGIS}
+  geography: {native: "GEOGRAPHY[({shape}, {srid})]", requires: PostGIS}
+  enum: {quality: none, fallback: "varchar({label_length})", reason: "enums need CREATE TYPE ... AS ENUM; use a named type or a CHECK constraint"}
+  range:
+    - {when: element_id == int32, native: INT4RANGE, canonical_reading: "range<int32>"}
+    - {when: element_id == int64, native: INT8RANGE, canonical_reading: "range<int64>"}
+    - {when: element_id == decimal, native: NUMRANGE, quality: widened, reason: "bounds are unconstrained NUMERIC", canonical_reading: "range<decimal>"}
+    - {when: element_id == date, native: DATERANGE, canonical_reading: "range<date>"}
+    - {when: element_id == timestamp, native: TSRANGE, canonical_reading: "range<timestamp>"}
+    - {when: element_id == timestamp_ltz, native: TSTZRANGE, canonical_reading: "range<timestamp with local time zone>"}
+  multirange:
+    - {when: element_id == int32, native: INT4MULTIRANGE, canonical_reading: "multirange<int32>"}
+    - {when: element_id == int64, native: INT8MULTIRANGE, canonical_reading: "multirange<int64>"}
+    - {when: element_id == date, native: DATEMULTIRANGE, canonical_reading: "multirange<date>"}
+    - {when: element_id == timestamp, native: TSMULTIRANGE, canonical_reading: "multirange<timestamp>"}
+    - {when: element_id == timestamp_ltz, native: TSTZMULTIRANGE, canonical_reading: "multirange<timestamp with local time zone>"}
+  vector:
+    - {when: element == float32, native: "VECTOR({dimension})", requires: pgvector}
+    - {when: element == float16, native: "HALFVEC({dimension})", requires: pgvector, canonical_reading: "vector<float16, {dimension}>"}
+  inet: INET
+  cidr: CIDR
+  macaddr: MACADDR
+  macaddr8: MACADDR8
+  ipv4: {native: INET, quality: widened, reason: "INET also holds IPv6 and a netmask"}
+  ipv6: {native: INET, quality: widened, reason: "INET also holds IPv4 and a netmask"}
+aliases:
+  INT2: int16
+  INT4: int32
+  INT: int32
+  INT8: int64
+  SMALLSERIAL: int16
+  SERIAL: int32
+  BIGSERIAL: int64
+  FLOAT4: float32
+  FLOAT8: float64
+  FLOAT: float64
+  BOOL: boolean
+  DECIMAL: decimal
+  VARCHAR: string
+  CHARACTER VARYING: string
+  BPCHAR: string
+  TIMESTAMP WITHOUT TIME ZONE: timestamp
+  TIMESTAMP WITH TIME ZONE: timestamp with local time zone
+  TIME WITH TIME ZONE: time with time zone
+capabilities:
+  qualify: no
+  pivot: {support: no, note: "crosstab() from the tablefunc extension"}
+  unpivot: {support: no, note: "use LATERAL (VALUES ...)"}
+  lateral_join: yes
+  asof_join: no
+  match_recognize: no
+  semi_structured_access: {support: yes, note: "jsonb -> ->> #> and SQL/JSON path"}
+  unnest: yes
+  grouping_sets: yes
+  rollup: yes
+  cube: yes
+  filter_clause: yes
+  groups_frame: yes
+  range_frame_interval: yes
+  window_functions: yes
+  recursive_cte: yes
+  merge: {support: yes, note: "since 15"}
+  time_travel: no
+  distinct_on: yes
+  ilike: yes
+  nulls_first_last: yes
+  returning: yes
+  materialized_view: {support: yes, note: "refreshed manually"}
+aggregate_results:
+  - {function: count, argument: any, result: int64}
+  - {function: sum, argument: int16, result: int64}
+  - {function: sum, argument: int32, result: int64}
+  - {function: sum, argument: int64, result: decimal}
+  - {function: sum, argument: decimal, result: decimal}
+  - {function: sum, argument: float32, result: float32}
+  - {function: sum, argument: float64, result: float64}
+  - {function: avg, argument: integer, result: decimal}
+  - {function: avg, argument: decimal, result: decimal}
+  - {function: avg, argument: float, result: float64}
+connection_properties:
+  - {name: host, description: "Server host name", required: true}
+  - {name: port, description: "TCP port", example: "5432"}
+  - {name: dbname, description: "Database name", required: true}
+  - {name: user, description: "Login role (not a secret)"}
+  - {name: sslmode, description: "disable, require, verify-full ...", example: verify-full}
+  - {name: options, description: "Session settings, e.g. -c TimeZone=UTC"}

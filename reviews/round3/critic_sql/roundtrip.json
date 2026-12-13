@@ -1,0 +1,81 @@
+{
+ "corpus": {
+  "stats": {
+   "identical_tree": 300,
+   "tested": 300
+  },
+  "unsupported": {},
+  "diffs": []
+ },
+ "stress": {
+  "stats": {
+   "identical_tree": 68,
+   "tested": 73,
+   "unsupported": 25,
+   "renderer_bug": 2,
+   "differs": 5
+  },
+  "unsupported": {
+   "stmt create": 14,
+   "stmt insert": 5,
+   "BUG AttributeError 'tuple' object has no attribute 'kind'": 2,
+   "stmt update": 2,
+   "gel grouping_set": 1,
+   "from pivot": 1,
+   "from unpivot": 1,
+   "tableref extras": 1
+  },
+  "diffs": [
+   [
+    "identity_849",
+    null,
+    [
+     "root.Select.from_.From.this",
+     "Subquery != Table"
+    ],
+    "SELECT * FROM (tbl1 CROSS JOIN (SELECT * FROM tbl2) AS t1)",
+    "SELECT * FROM tbl1 CROSS JOIN (SELECT * FROM tbl2) AS t1"
+   ],
+   [
+    "identity_442",
+    null,
+    [
+     "root.Select.from_.From.this",
+     "Subquery != Table"
+    ],
+    "SELECT * FROM (x CROSS JOIN foo LATERAL VIEW EXPLODE(y))",
+    "SELECT * FROM x CROSS JOIN foo CROSS JOIN LATERAL EXPLODE(y)"
+   ],
+   [
+    "identity_738",
+    null,
+    [
+     "root.Select.limit",
+     "Fetch != Limit"
+    ],
+    "SELECT * FROM x OFFSET @skip FETCH NEXT @take ROWS ONLY",
+    "SELECT * FROM x LIMIT @take OFFSET @skip"
+   ],
+   [
+    "identity_539",
+    null,
+    [
+     "root.Select.joins[0].Join.this.Unnest.offset",
+     "False != True"
+    ],
+    "SELECT student, score FROM tests CROSS JOIN UNNEST(scores) AS t(score)",
+    "SELECT student, score FROM tests CROSS JOIN UNNEST(scores) WITH ORDINALITY AS t(score)"
+   ],
+   [
+    "identity_531",
+    null,
+    [
+     "root.Select.expressions[0].Bracket.this.Bracket.expressions",
+     "len 2 != 1"
+    ],
+    "SELECT map[ARRAY('x'), ARRAY(0)]['x'] FROM x",
+    "SELECT map[ARRAY('x')][ARRAY(0)]['x'] FROM x"
+   ]
+  ]
+ }
+}

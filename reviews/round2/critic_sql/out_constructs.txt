@@ -1,0 +1,103 @@
+[parse=ok ] C01    exact  valid=True  opaque=False correlated scalar subquery in SELECT
+[parse=ok ] C02    exact  valid=True  opaque=False WHERE EXISTS + scalar
+[parse=ok ] C03    exact  valid=True  opaque=False HAVING correlated
+[parse=ok ] C04    exact  valid=True  opaque=False ON correlated
+[parse=ok ] L01    exact  valid=True  opaque=False 
+[parse=ok ] L02    exact  valid=True  opaque=False 
+[parse=ok ] L03    exact  valid=True  opaque=False 
+[parse=ok ] L04    loss   valid=True  opaque=False fits; but OUTER APPLY may be encoded with condition=None OR lit(True): two encodings
+[parse=ok ] R01    exact  valid=True  opaque=False 
+[parse=ok ] R02    exact  valid=True  opaque=False mutual recursion: structure fits (engines vary)
+[parse=ok ] R03    nofit  valid=False opaque=False data-modifying CTE: CTE.query must be a QueryExpression (S16 part still open) ERR: 2 validation errors for tagged-union[QueryBlock,SetOperation,ValuesQuery] | validation errors for tagged-union[QueryBlock,SetOperation,ValuesQuery] select.with.ctes.0.query Input tag 'delete' found using 'kind'
+[parse=ok ] R04    nofit  valid=False opaque=False ClickHouse scalar WITH expr AS name ERR: 2 validation errors for tagged-union[QueryBlock,SetOperation,ValuesQuery] | validation errors for tagged-union[QueryBlock,SetOperation,ValuesQuery] select.with.ctes.0.query Input tag 'literal' found using 'kind'
+[parse=ok ] J01    exact  valid=True  opaque=False 
+[parse=ok ] J02    nofit  valid=False opaque=False alias on a parenthesized join: JoinedTable has no alias ERR: 1 validation error for tagged-union[QueryBlock,SetOperation,ValuesQuery] | validation error for tagged-union[QueryBlock,SetOperation,ValuesQuery] select.from_items.0.joined_table.alias Extra inputs are not permitted [type=extra_forbidden,
+[parse=ok ] J03    loss   valid=True  opaque=False merged COALESCE column has no node; ColumnRef id can't resolve to it
+[parse=ok ] J04    exact  valid=True  opaque=False 
+[parse=ERR] J05    invalid-accepted valid=True  opaque=False accepts natural+using+on together
+[parse=ok ] J06    exact  valid=True  opaque=False 
+[parse=ok ] J07    exact  valid=True  opaque=False 
+[parse=ok ] J08    loss   valid=True  opaque=False MATCH_CONDITION and ON share one slot; must AND them
+[parse=ok ] J09    exact  valid=True  opaque=False 
+[parse=ok ] J10    noncanon valid=True  opaque=False match=range vs match=equality both valid for identical SQL (stored derived fact)
+[parse=ok ] J11    exact  valid=True  opaque=False 
+[parse=ok ] J12    nofit  valid=True  opaque=False Oracle (+) lives on a column in WHERE; outer_marker is on JoinedTable, which a comma join does not have
+[parse=ok ] J13    exact  valid=True  opaque=False 
+[parse=ok ] J14    exact  valid=True  opaque=False 
+[parse=ok ] G01    exact  valid=True  opaque=False 
+[parse=ERR] G02    noncanon valid=True  opaque=False single-column set: GroupingExpr or ExpressionSet
+[parse=ok ] G03    loss   valid=True  opaque=False with_totals conflates MySQL WITH ROLLUP (all subtotals) and ClickHouse WITH TOTALS (one totals row); ClickHouse WITH CUBE has no slot
+[parse=ok ] A01    exact  valid=True  opaque=False 
+[parse=ok ] A02    exact  valid=True  opaque=False 
+[parse=ok ] A03    nofit  valid=True  opaque=False inner LIMIT has no slot
+[parse=ok ] A04    nofit  valid=True  opaque=False parametric aggregate: parameter list (0.5, 0.9) has no slot distinct from args
+[parse=ERR] A05    nofit  valid=True  opaque=False ON OVERFLOW lost
+[parse=ok ] A06    nofit  valid=True  opaque=False HAVING MAX/MIN modifier lost
+[parse=ok ] W01    exact  valid=True  opaque=False 
+[parse=ok ] W02    loss   valid=True  opaque=False IGNORE NULLS has no slot on FunctionCall/WindowCall (only on AggregateCall)
+[parse=ok ] W03    exact  valid=True  opaque=False 
+[parse=ok ] W04    loss   valid=True  opaque=False OVER w and OVER (w) collapse; ISO forbids OVER (w) when w has a frame
+[parse=ok ] W05    exact  valid=True  opaque=False 
+[parse=ok ] W06    exact  valid=True  opaque=False 
+[parse=ok ] W07    exact  valid=True  opaque=False 
+[parse=ok ] V01    exact  valid=True  opaque=False 
+[parse=ERR] V02    loss   valid=True  opaque=False ANY ORDER BY lost; ANY and IN (SELECT ...) have no explicit form (empty values = ANY)
+[parse=ok ] V03    loss   valid=True  opaque=False name_column is one string: multi-column FOR (n1, n2) lost
+[parse=ok ] V04    nofit  valid=True  opaque=False column pattern can't be a source; hack '*' string
+[parse=ok ] M01    loss   valid=True  opaque=False FINAL/RUNNING semantics lost
+[parse=ok ] T01    exact  valid=True  opaque=False 
+[parse=ok ] T02    loss   valid=True  opaque=False INFORMATION mode lost; one point_kind for both AT and END
+[parse=ok ] T03    exact  valid=True  opaque=False 
+[parse=ok ] T04    nofit  valid=True  opaque=False sample OFFSET lost
+[parse=ok ] T05    nofit  valid=True  opaque=False query-level USING SAMPLE (after joins) has no slot
+[parse=ok ] T06    noncanon valid=True  opaque=False ValuesRef ... also DerivedTable(ValuesQuery) validates for the same SQL
+[parse=ok ] T07    exact  valid=True  opaque=False 
+[parse=ok ] O01    exact  valid=True  opaque=False 
+[parse=ok ] O02    loss   valid=True  opaque=False outer:bool can't tell LEFT from FULL; BY NAME ON (cols) and STRICT CORRESPONDING lost
+[parse=ok ] O03    exact  valid=True  opaque=False 
+[parse=ok ] Lm1    exact  valid=True  opaque=False 
+[parse=ok ] Lm2    exact  valid=True  opaque=False 
+[parse=ERR] Lm3    nofit  valid=True  opaque=False LIMIT n BY plus overall LIMIT need two counts; RowLimit has one
+[parse=ERR] N01    noncanon valid=True  opaque=False also NOT(IsPredicate distinct_from): two encodings of the same predicate
+[parse=ok ] N02    exact  valid=True  opaque=False 
+N03    loss   valid=True  opaque=False decimal literal 0.10 stored as float
+       N03 json: b'{"kind":"literal","id":null,"value":0.1,"data_type":null}'  123456789012345678.123 -> b'{"kind":"literal","id":null,"value":1.2345678901234568e+17,"data_type":null}'
+[parse=ERR] N04    exact  valid=True  opaque=False 
+[parse=ok ] N05    exact  valid=True  opaque=False 
+[parse=ok ] N06    nofit  valid=False opaque=False TimeUnit lacks nanosecond, epoch, isoweek, decade... ERR: 1 validation error for tagged-union[ColumnRef,AliasRef,OrdinalRef,Star,Literal_,IntervalLiteral,Keyword,Parameter,SemanticRef,NamedArgument,Arithmetic,FunctionCall,AggregateCall,WindowCall,Comparison,InList,Between,PatternMatch,IsPredicate,Exists,Logical,Not,Case,Cast,SubqueryExpression,RowConstructor,ArrayConstructor,StructConstructor,MapConstructor,PathAccess,Lambda,OpaqueExpression] | validation error for tagged-union[ColumnRef,AliasRef,OrdinalRef,Star,Literal_,IntervalLiteral,Keyword,Parameter,SemanticRef,NamedArgument,Arithmetic,FunctionCall,AggregateCall,WindowCall,Comparison,InList,Between,PatternMatch,IsPredicate,Exists,Logical,Not,Case,Cast,SubqueryExpression,RowConstructor,ArrayConstructor,StructConstructor,MapConstructor,PathAccess,Lambda,OpaqueExpression] interval.unit Input should be 'microsecond', 'millisecond', 'second',
+[parse=ERR] N07    exact  valid=True  opaque=False 
+[parse=ok ] N08    exact  valid=True  opaque=False 
+[parse=ok ] S01    noncanon valid=True  opaque=False one syntax tag for colon+dot+bracket steps; nested PathAccess also valid
+[parse=ok ] S02    loss   valid=True  opaque=False PathAccess (the docstring's own example) cannot mark last step as ->> (text); Arithmetic json_get/json_get_text is a 2nd encoding
+[parse=ERR] S03    loss   valid=True  opaque=False FOR ORDINALITY, ON ERROR/EMPTY, NESTED PATH lost
+[parse=ok ] S04    exact  valid=True  opaque=False 
+[parse=ok ] S05    nofit  valid=True  opaque=False array slice has no slot; list comprehension none
+[parse=ok ] S06    loss   valid=True  opaque=False typed constructors: declared type lost
+[parse=ERR] P01    loss   valid=True  opaque=False :a @b $c all 'named' (prefix lost); %(d)s and ${e} have no style
+[parse=ok ] P02    nofit  valid=True  opaque=False TableRef.path is strings only: a parameterised table name has no slot
+[parse=ok ] P03    nofit  valid=True  opaque=False stage location and its options; $1 is a positional column, not a parameter
+[parse=ok ] D01    exact  valid=True  opaque=False 
+[parse=ok ] D02    nofit  valid=True  opaque=False UPDATE SET * / INSERT * have no slot (empty lists look like 'nothing')
+[parse=ERR] D03    invalid-accepted valid=True  opaque=False matched+by_source and matched+insert accepted
+[parse=ok ] D04    loss   valid=True  opaque=False constraint name vs column list indistinguishable; conflict target index expression/WHERE lost
+[parse=ok ] D05    loss   valid=True  opaque=False static partition spec lost
+[parse=ok ] D06    exact  valid=True  opaque=False 
+[parse=ok ] D07    loss   valid=True  opaque=False keys, checks, generated expressions lost (physical.Column has 'generated', CreateStatement doesn't)
+[parse=ok ] D08    nofit  valid=True  opaque=False CreateKind mixes 'temporary' with object kind: temp view impossible
+[parse=ok ] D09    exact  valid=True  opaque=False 
+[parse=ok ] D10    nofit  valid=True  opaque=False Assignment.column is ambiguous: a path (t.a / s.f) or a column list?
+[parse=ok ] D11    nofit  valid=True  opaque=False multi-table UPDATE: target must be a TableRef
+[parse=ok ] D12    exact  valid=True  opaque=False 
+[parse=ok ] D13    nofit  valid=True  opaque=False multi-table conditional INSERT
+[parse=ok ] K01    loss   valid=True  opaque=False LEVEL / CONNECT_BY_ISLEAF / ROWNUM become ColumnRefs a binder will try to resolve to a Field
+[parse=ok ] X01    noncanon valid=True  opaque=False also JoinedTable(left, t, UnnestRef) or comma+UnnestRef(outer): several encodings
+[parse=ok ] X02    exact  valid=True  opaque=False 
+[parse=ok ] X03    exact  valid=True  opaque=False 
+[parse=ok ] X04    loss   valid=True  opaque=False WITH OFFSET without AS needs an invented alias; 0-based OFFSET vs 1-based ORDINALITY only implied
+[parse=ok ] X05    nofit  valid=True  opaque=False TableFunctionRef has no outer; UnnestRef has outer but no generator name: one of the two is lost
+[parse=ERR] X06    exact  valid=True  opaque=False 
+[parse=ok ] X07    noncanon valid=True  opaque=False ExpressionItem(Star) validates as well as StarItem
+[parse=ok ] X08    nofit  valid=True  opaque=False UDTF OVER (PARTITION BY/ORDER BY) lost
+[parse=ok ] X09    loss   valid=True  opaque=False regex vs ILIKE kind lost
+[parse=ERR] X10    noncanon valid=True  opaque=False both map to select=()
+[parse=ok ] X11    exact  valid=True  opaque=False 

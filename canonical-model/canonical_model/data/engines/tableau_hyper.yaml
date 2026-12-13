@@ -1,0 +1,48 @@
+# Tableau Hyper (extract engine) profile (CAM v3). Used by derived extracts.
+id: tableau_hyper
+title: Tableau Hyper
+version_tested: "Hyper API 0.0.2x"
+verified_against:
+  - {url: "https://tableau.github.io/hyper-db/docs/sql/datatype/", checked_on: 2026-12-12, method: recalled, covers: ['type list']}
+unverified:
+  - "all cells: no page read on the check date"
+docs:
+  types: https://tableau.github.io/hyper-db/docs/sql/datatype/
+  identifiers: https://tableau.github.io/hyper-db/docs/sql/syntax
+dialect: {sqlglot: postgres, format_syntax: postgres, number_syntax: oracle_number}
+storage_model: columnar
+identifiers: {quote_start: '"', quote_end: '"', unquoted_folding: lower}
+null_ordering: nulls_high
+time_zone: {session_default: UTC, plain_timestamp_means: timestamp, current_timestamp_type: timestamp with local time zone}
+max_decimal_precision: 38
+types:
+  boolean: BOOLEAN
+  int16: SMALLINT
+  int32: INTEGER
+  int64: BIGINT
+  decimal:
+    - {when: precision <= 38, native: "NUMERIC({precision},{scale})"}
+    - {quality: none, fallback: float64, fallback_quality: lossy, reason: "precision above 38 or unbounded"}
+  float32: {native: DOUBLE PRECISION, quality: widened, reason: "REAL is stored as double"}
+  float64: DOUBLE PRECISION
+  char: "CHAR({length})"
+  varchar: "VARCHAR({length})"
+  string: TEXT
+  bytes: BYTEA
+  date: DATE
+  time: {native: TIME, quality: widened, reason: "microsecond precision", canonical_reading: "time(6)"}
+  timestamp: {native: TIMESTAMP, quality: widened, reason: "microsecond precision", canonical_reading: "timestamp(6)"}
+  timestamp_ltz: {native: TIMESTAMPTZ, quality: widened, reason: "microsecond precision", canonical_reading: "timestamp(6) with local time zone"}
+  interval: INTERVAL
+  json: {native: JSON, quality: emulated, reason: "stored as text"}
+  geography: {native: GEOGRAPHY, quality: widened, reason: "WGS 84 only", canonical_reading: "geography(4326)"}
+capabilities:
+  window_functions: yes
+  grouping_sets: yes
+  rollup: yes
+  cube: yes
+  recursive_cte: yes
+  lateral_join: yes
+  unnest: yes
+connection_properties:
+  - {name: database, description: "Path of the .hyper file", required: true}

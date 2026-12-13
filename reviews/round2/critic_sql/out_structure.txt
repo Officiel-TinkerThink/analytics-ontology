@@ -1,0 +1,31 @@
+F01   ACCEPTED  IN with both a list and a subquery
+F02   ACCEPTED  IN () with nothing
+F03   ACCEPTED  unary minus with two operands
+F04   ACCEPTED  WHERE 2 as an ordinal reference
+F05   ACCEPTED  WINDOW clause entry with no name
+F06   ACCEPTED  CURRENT ROW with an offset
+F07   ACCEPTED  IS DISTINCT FROM without the other operand
+F08   ACCEPTED  DISTINCT ON with distinct=False
+F09   ACCEPTED  LEFT JOIN with no ON/USING
+F10   ACCEPTED  VALUES rows of different width
+F11   ACCEPTED  Star as a free-standing expression (e.g. a + t.*)
+F12   ACCEPTED  SEARCH clause on a non-recursive WITH
+F13   ACCEPTED  @> (a boolean predicate) filed under Arithmetic; PREDICATE_KINDS excludes it
+PREDICATE_KINDS has 'arithmetic'? False
+
+Double encodings (both validate):
+   E1 a <=> b
+   E2 FROM (VALUES ..) v
+   E3 UNNEST(arr)
+   E4 j->'a'
+   E5 TRUE
+   E6 CURRENT_DATE
+   E7 count(x) as scalar
+
+kind values used by more than one class: {'table_function': {'sql.TableFunctionRef', 'functions.TableFunction'}}
+TimeTravel.kind is a field of enum type: <enum 'TimeTravelKind'>
+
+by_alias round trip ok: True
+FunctionCall.function x-link: {'x-link': {'kind': 'association', 'target': 'ScalarFunction', 'inverse': 'called_by'}}
+aggregate_function('rank') -> None ; registry key for hypothetical rank: rank_hypothetical
+OpaqueExpression only in Expression union; FromItem/QueryExpression/Statement have no opaque member: True

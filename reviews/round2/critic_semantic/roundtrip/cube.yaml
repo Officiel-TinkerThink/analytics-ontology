@@ -1,0 +1,54 @@
+# Cube written back from cube.cam.yaml, canonical fields only.
+cubes:
+  - name: orders
+    sql_table: mart.orders              # LOST: sql_alias, data_source, refresh_key, meta.team
+    title: Orders
+    meta: {ai_context: Use for revenue questions}
+    joins:
+      - {name: customers, relationship: many_to_one, sql: "{orders}.customer_id = {customers}.id"}   # LOST: verbatim template text ({CUBE})
+      - {name: line_items, relationship: one_to_many, sql: "{CUBE}.id = {line_items.order_id}"}
+    dimensions:
+      - {name: id, sql: id, type: number, primary_key: true}
+      - {name: customer_id, sql: customer_id, type: number, public: false}   # added: Entity forced; Cube had no such dimension
+      - {name: status, sql: status, type: string}                             # LOST: order asc
+      - {name: status_label, type: string, case: {when: [{sql: "status = 'p'", label: Paid}, {sql: "status = 'r'", label: Refunded}], else: {label: Other}}}
+      - {name: created_at, sql: created_at, type: time}                      # LOST: granularities fiscal_year (interval+offset), sunday_week (origin)
+      - {name: amount, sql: amount, type: number, format: currency}          # LOST: currency USD
+      - {name: store_location, type: geo, latitude: {sql: lat}, longitude: {sql: lng}}  # recovered only by pattern-matching a struct
+      - {name: customer_ltv, sql: "{customers.lifetime_revenue}", type: number, sub_query: true}  # LOST: propagate_filters_to_sub_query
+      - {name: detail_link, sql: id, type: number}                           # LOST: links
+    measures:
+      - {name: count, type: count, drill_members: [id, status, created_at]}
+      - {name: revenue, sql: amount, type: sum, format: currency}
+      - {name: paid_revenue, sql: amount, type: sum, filters: [{sql: "status = 'p'"}]}
+      - {name: buyers, sql: customer_id, type: count_distinct}
+      - {name: buyers_approx, sql: customer_id, type: count_distinct_approx}
+      - {name: avg_amount, sql: amount, type: avg}
+      - {name: aov, sql: "{revenue} / {count}", type: number}                # LOST: NULLIF spelled as Ratio.on_zero=null; fine
+      - {name: last_order_at, sql: "MAX(created_at)", type: time}
+      - {name: p90_amount, sql: "PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY amount)", type: number_agg}
+      - {name: revenue_t7d, sql: amount, type: sum, rolling_window: {trailing: 7 day}}   # LOST: leading 1 day, offset start
+      - {name: revenue_mtd, sql: amount, type: sum, rolling_window: {type: to_date, granularity: month}}
+      - {name: revenue_prior_year, multi_stage: true, sql: "{revenue}", type: number, time_shift: [{time_dimension: created_at, interval: 1 year, type: prior}]}
+      - {name: revenue_all_status, multi_stage: true, sql: "{revenue}", type: sum, grain: {exclude: [status]}}
+      - {name: status_share, multi_stage: true, sql: "{revenue} / {revenue_all_status}", type: number, format: percent}
+      - {name: revenue_rank, multi_stage: true, order_by: [{sql: "{revenue}", dir: desc}], type: rank}
+    segments: [{name: big_orders, sql: "amount > 1000"}]
+    hierarchies: [{name: geo, levels: [customers.country, customers.city]}]
+    pre_aggregations:
+      - {name: daily_by_status, type: rollup, measures: [count, revenue, buyers_approx, avg_amount], dimensions: [status], time_dimension: created_at, granularity: day, partition_granularity: month, refresh_key: {every: 1 hour, incremental: true}}
+        # LOST: update_window, build_range_start, indexes
+  - name: customers
+    dimensions:
+      - {name: tier, type: string}        # LOST: switch type (values kept only as a value domain)
+views:
+  - name: sales
+    cubes:
+      - {join_path: orders, includes: [revenue, count, status, {name: created_at, alias: order_date}]}
+      - {join_path: customers, includes: "*", excludes: [id]}   # LOST: join_path orders.customers, prefix true
+    folders: [{name: Orders, includes: [revenue, count, status]}]
+access_policy:
+  - group: sales_rep
+    row_level: {filters: [{member: customers.country, operator: equals, values: ["{ securityContext.country }"]}]}
+    member_level: {includes: [orders.revenue, orders.count, orders.status, customers.country]}   # LOST: "* minus amount" form; conditions
+    # LOST: member_masking (Securable has no semantic fields)

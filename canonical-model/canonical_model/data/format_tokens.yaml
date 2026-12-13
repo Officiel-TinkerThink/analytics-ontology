@@ -1,0 +1,109 @@
+# Canonical temporal format tokens (CAM v3), validated by formats.FormatSyntaxRegistry.
+# Examples show the output for 2024-03-05 14:07:09.123456789 +05:30 (Asia/Kolkata), a Tuesday.
+# fallbacks: close substitutes tried in order when a syntax lacks the token (reported as approximate losses).
+# unpadded: the token produced by Oracle/Postgres fill mode (FM) on this token.
+version: 3.0.0
+tokens:
+  year4: {category: year, description: "Four-digit calendar year", example: "2024"}
+  year2: {category: year, description: "Last two digits of the year (parsing needs a century pivot)", example: "24"}
+  iso_year4: {category: year, description: "ISO 8601 week-numbering year (differs from year4 around 1 January)", example: "2024"}
+  iso_year2: {category: year, description: "Last two digits of the ISO week-numbering year", example: "24"}
+  century: {category: year, description: "Century number", example: "21"}
+  era: {category: year, description: "Era designator AD or BC", example: "AD"}
+  quarter: {category: quarter, description: "Calendar quarter 1-4", example: "1"}
+  month2: {category: month, description: "Month 01-12", example: "03", unpadded: month}
+  month: {category: month, description: "Month 1-12 without padding", example: "3", fallbacks: [month2]}
+  month_name_short: {category: month, description: "Abbreviated month name", example: "Mar"}
+  month_name_full: {category: month, description: "Full month name", example: "March"}
+  month_name_full_padded: {category: month, description: "Full month name blank-padded to 9 characters (Oracle/Postgres 'Month')", example: "March    ", unpadded: month_name_full, fallbacks: [month_name_full]}
+  month_roman: {category: month, description: "Month in Roman numerals", example: "III"}
+  iso_week2: {category: week, description: "ISO 8601 week of year 01-53 (weeks start Monday; week 1 holds the first Thursday)", example: "10", unpadded: iso_week}
+  iso_week: {category: week, description: "ISO week without padding", example: "10", fallbacks: [iso_week2]}
+  week_sunday2: {category: week, description: "Week of year 00-53 with Sunday as first day; days before the first Sunday are week 00 (strftime %U)", example: "09"}
+  week_monday2: {category: week, description: "Week of year 00-53 with Monday as first day; days before the first Monday are week 00 (strftime %W)", example: "10"}
+  week_of_year_jan1: {category: week, description: "Week of year 1-53 where week 1 starts on 1 January (Oracle/Postgres WW)", example: "10"}
+  week_of_month: {category: week, description: "Week of month 1-5 where week 1 starts on day 1 (Oracle/Postgres W)", example: "1"}
+  day2: {category: day, description: "Day of month 01-31", example: "05", unpadded: day}
+  day: {category: day, description: "Day of month 1-31 without padding", example: "5", fallbacks: [day2]}
+  day_space: {category: day, description: "Day of month space-padded to 2 characters", example: " 5", fallbacks: [day2]}
+  day_ordinal: {category: day, description: "Day of month without padding plus its English ordinal suffix", example: "5th"}
+  ordinal_suffix: {category: day, description: "English ordinal suffix (st, nd, rd, th) of the number just before it (Oracle and Postgres TH / th)", example: "TH"}
+  day_of_year3: {category: day, description: "Day of year 001-366", example: "065", unpadded: day_of_year}
+  day_of_year: {category: day, description: "Day of year 1-366 without padding", example: "65", fallbacks: [day_of_year3]}
+  weekday_iso: {category: day, description: "ISO weekday 1-7 with Monday=1", example: "2"}
+  weekday_sun0: {category: day, description: "Weekday 0-6 with Sunday=0", example: "2"}
+  weekday_sun1: {category: day, description: "Weekday 1-7 with Sunday=1 (Oracle D depends on NLS_TERRITORY)", example: "3"}
+  weekday_name_short: {category: day, description: "Abbreviated weekday name", example: "Tue"}
+  weekday_name_full: {category: day, description: "Full weekday name", example: "Tuesday"}
+  weekday_name_full_padded: {category: day, description: "Full weekday name blank-padded to 9 characters (Oracle/Postgres 'Day')", example: "Tuesday  ", unpadded: weekday_name_full, fallbacks: [weekday_name_full]}
+  julian_day: {category: day, description: "Julian day number (days since 24 November 4714 BC, proleptic Gregorian)", example: "2460375"}
+  hour24_2: {category: time, description: "Hour 00-23", example: "14", unpadded: hour24}
+  hour24: {category: time, description: "Hour 0-23 without padding", example: "14", fallbacks: [hour24_2]}
+  hour24_space: {category: time, description: "Hour 0-23 space-padded", example: "14", fallbacks: [hour24_2]}
+  hour12_2: {category: time, description: "Hour 01-12", example: "02", unpadded: hour12}
+  hour12: {category: time, description: "Hour 1-12 without padding", example: "2", fallbacks: [hour12_2]}
+  hour12_space: {category: time, description: "Hour 1-12 space-padded", example: " 2", fallbacks: [hour12_2]}
+  minute2: {category: time, description: "Minute 00-59", example: "07", unpadded: minute}
+  minute: {category: time, description: "Minute 0-59 without padding", example: "7", fallbacks: [minute2]}
+  second2: {category: time, description: "Second 00-59 (60 for leap seconds where allowed)", example: "09", unpadded: second}
+  second: {category: time, description: "Second 0-59 without padding", example: "9", fallbacks: [second2]}
+  ampm: {category: time, description: "Meridiem indicator AM/PM", example: "PM"}
+  seconds_of_day: {category: time, description: "Seconds past midnight", example: "50829"}
+  fraction1: {category: fraction, description: "Tenths of a second", example: "1", fallbacks: [fraction3, fraction6]}
+  fraction2: {category: fraction, description: "Hundredths of a second", example: "12", fallbacks: [fraction3, fraction6]}
+  fraction3: {category: fraction, description: "Milliseconds", example: "123", fallbacks: [fraction6]}
+  fraction4: {category: fraction, description: "Four fractional digits", example: "1234", fallbacks: [fraction6]}
+  fraction5: {category: fraction, description: "Five fractional digits", example: "12345", fallbacks: [fraction6]}
+  fraction6: {category: fraction, description: "Microseconds", example: "123456", fallbacks: [fraction7, fraction9, fraction3]}
+  fraction7: {category: fraction, description: "Seven digits (SQL Server datetime2 / .NET ticks)", example: "1234567", fallbacks: [fraction9, fraction6]}
+  fraction8: {category: fraction, description: "Eight fractional digits", example: "12345678", fallbacks: [fraction9, fraction6]}
+  fraction9: {category: fraction, description: "Nanoseconds", example: "123456789", fallbacks: [fraction7, fraction6]}
+  tz_offset_colon: {category: zone, description: "UTC offset +HH:MM", example: "+05:30", fallbacks: [tz_offset_z_colon]}
+  tz_offset_compact: {category: zone, description: "UTC offset +HHMM", example: "+0530", fallbacks: [tz_offset_z_compact]}
+  tz_offset_hours: {category: zone, description: "UTC offset hours only +HH (loses minutes for India/Nepal/Newfoundland)", example: "+05"}
+  tz_offset_z_colon: {category: zone, description: "Z for UTC otherwise +HH:MM (ISO 8601 / RFC 3339)", example: "+05:30", fallbacks: [tz_offset_colon]}
+  tz_offset_z_compact: {category: zone, description: "Z for UTC otherwise +HHMM", example: "+0530", fallbacks: [tz_offset_compact]}
+  tz_offset_minimal: {category: zone, description: "+HH when minutes are zero otherwise +HH:MM (Postgres OF)", example: "+05:30", fallbacks: [tz_offset_colon]}
+  tz_hours: {category: zone, description: "Offset hours with sign (TZH)", example: "+05", fallbacks: [tz_offset_hours]}
+  tz_minutes: {category: zone, description: "Offset minutes (TZM)", example: "30"}
+  tz_name: {category: zone, description: "IANA time zone name", example: "Asia/Kolkata"}
+  tz_abbrev: {category: zone, description: "Time zone abbreviation (ambiguous; IST is India and Israel)", example: "IST"}
+  epoch_seconds: {category: epoch, description: "Seconds since 1970-01-01T00:00:00Z", example: "1709627829"}
+  fiscal_year4: {category: fiscal, description: "Fiscal year named by the calendar year in which it ends (needs fiscal_year_start_month)", example: "2024 (FY starting April)"}
+  fiscal_quarter: {category: fiscal, description: "Fiscal quarter 1-4", example: "4 (FY starting April)"}
+  fiscal_period2: {category: fiscal, description: "Fiscal month 01-12", example: "12 (FY starting April)"}
+  literal: {category: literal, description: "Literal text copied as is"}
+# Well-known patterns, written in the canonical token text.
+presets:
+  iso8601_date: "{year4}-{month2}-{day2}"
+  iso8601_basic_date: "{year4}{month2}{day2}"
+  iso8601_ordinal_date: "{year4}-{day_of_year3}"
+  iso8601_week_date: "{iso_year4}-W{iso_week2}-{weekday_iso}"
+  iso8601_basic_week_date: "{iso_year4}W{iso_week2}{weekday_iso}"
+  iso8601_year_month: "{year4}-{month2}"
+  iso8601_time: "{hour24_2}:{minute2}:{second2}"
+  iso8601_datetime: "{year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}"
+  iso8601_datetime_ms: "{year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}.{fraction:3}"
+  iso8601_datetime_us_offset: "{year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}.{fraction:6}{tz_offset_z_colon}"
+  iso8601_basic_datetime: "{year4}{month2}{day2}T{hour24_2}{minute2}{second2}{tz_offset_z_compact}"
+  rfc3339: "{year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}{tz_offset_z_colon}"
+  rfc3339_nano: "{year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}.{fraction:9}{tz_offset_z_colon}"
+  sql_timestamp: "{year4}-{month2}-{day2} {hour24_2}:{minute2}:{second2}"
+  sql_timestamp_ms: "{year4}-{month2}-{day2} {hour24_2}:{minute2}:{second2}.{fraction:3}"
+  sql_timestamp_us: "{year4}-{month2}-{day2} {hour24_2}:{minute2}:{second2}.{fraction:6}"
+  rfc2822: "{weekday_name_short}, {day2} {month_name_short} {year4} {hour24_2}:{minute2}:{second2} {tz_offset_compact}"
+  http_date_rfc7231: "{weekday_name_short}, {day2} {month_name_short} {year4} {hour24_2}:{minute2}:{second2} GMT"
+  us_date: "{month2}/{day2}/{year4}"
+  us_date_short: "{month}/{day}/{year2}"
+  us_datetime_12h: "{month2}/{day2}/{year4} {hour12_2}:{minute2}:{second2} {ampm}"
+  eu_date_slash: "{day2}/{month2}/{year4}"
+  eu_date_dot: "{day2}.{month2}.{year4}"
+  eu_date_dash: "{day2}-{month2}-{year4}"
+  eu_datetime_24h: "{day2}/{month2}/{year4} {hour24_2}:{minute2}"
+  long_date_en: "{weekday_name_full}, {month_name_full} {day}, {year4}"
+  day_month_name_year: "{day2} {month_name_short} {year4}"
+  oracle_default_date: "{day2}-{month_name_short:upper}-{year2}"
+  compact_datetime: "{year4}{month2}{day2}{hour24_2}{minute2}{second2}"
+  year_quarter: "{year4}-Q{quarter}"
+  iso_year_week: "{iso_year4}-W{iso_week2}"
+  fiscal_year_quarter: {kind: temporal_pattern, tokens: [{token: literal, text: FY}, {token: fiscal_year4}, {token: literal, text: "-Q"}, {token: fiscal_quarter}], fiscal_year_start_month: 4}

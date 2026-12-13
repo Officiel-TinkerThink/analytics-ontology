@@ -1,0 +1,45 @@
+== cube.cam.yaml: loads ok, dump/load equal=True
+   facade dangling_refs: []
+   deep walk unresolved (1):
+      ('sales_rep_rows', 'Parameter.binds', 'country', "'country': 0 matches for role SemanticParameter")
+   calc alias problems: []
+   duplicate paths: []
+== edge.cam.yaml: loads ok, dump/load equal=True
+   facade dangling_refs: []
+   deep walk unresolved (1):
+      ('region_rls', 'Parameter.binds', 'allowed_regions', "'allowed_regions': 0 matches for role SemanticParameter")
+   calc alias problems: []
+   duplicate paths: []
+== hex.cam.yaml: loads ok, dump/load equal=True
+   facade dangling_refs: []
+   deep walk unresolved (0):
+   calc alias problems: []
+   duplicate paths: []
+== lookml.cam.yaml: loads ok, dump/load equal=True
+   facade dangling_refs: []
+   deep walk unresolved (0):
+   calc alias problems: []
+   duplicate paths: ['ecommerce.customers', 'ecommerce.line_items']
+== metricflow.cam.yaml: loads ok, dump/load equal=True
+   facade dangling_refs: []
+   deep walk unresolved (2):
+      ('jaffle.aov', 'MeasureInput.measure', 'orders', "'orders': 0 matches for role Measure")
+      ('jaffle.signup_to_paid', 'MeasureInput.measure', 'signups', "'signups': 0 matches for role Measure")
+   calc alias problems: []
+   duplicate paths: []
+== osi.cam.yaml: loads ok, dump/load equal=True
+   facade dangling_refs: []
+   deep walk unresolved (0):
+   calc alias problems: []
+   duplicate paths: []
+== palantir.cam.yaml: loads ok, dump/load equal=True
+   facade dangling_refs: [('pii_marking', 'applies_to', 'ontology.employee.salary')]
+   deep walk unresolved (1):
+      ('pii_marking', 'AccessPolicy.applies_to', 'ontology.employee.salary', "'ontology.employee.salary': 0 matches for role Securable")
+   calc alias problems: []
+   duplicate paths: ['ontology.staffing']
+== snowflake.cam.yaml: loads ok, dump/load equal=True
+   facade dangling_refs: []
+   deep walk unresolved (0):
+   calc alias problems: []
+   duplicate paths: []

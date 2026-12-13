@@ -1,0 +1,528 @@
+# Canonical type catalog (CAM v3). Data, validated by canonical_model.types.TypeCatalog.
+# One entry per canonical type id. A type expression's canonical_id selects its entry.
+# Engine spellings are NOT here: see data/engines/<engine>.yaml.
+version: 3.0.0
+families:
+  any: Root of the taxonomy; used only in signatures ("accepts anything").
+  boolean: Truth values TRUE and FALSE (and NULL as unknown).
+  numeric: Every number. Arithmetic and SUM/AVG accept this family.
+  exact_numeric: Numbers stored exactly in base 10 or as whole numbers; no rounding on store.
+  integer: Whole numbers of fixed binary width.
+  decimal: Base-10 numbers with a precision and scale, or decimal floating point.
+  approximate_numeric: Binary floating point; stores an approximation of most decimal fractions.
+  float: IEEE 754 (and bfloat16) binary floating point.
+  string: Character text in some character set, compared under a collation.
+  binary: Uninterpreted bytes or bit strings.
+  temporal: Calendar and clock values and spans of time.
+  date: A calendar day with no time of day.
+  time: A time of day with no date.
+  timestamp: A date with a time of day; time-zone meaning is a parameter.
+  interval: A span of time (year-month, day-time or mixed).
+  semi_structured: Self-describing values whose structure is not declared in the schema.
+  json: JSON documents.
+  variant: A value of any type that carries its own type tag (Snowflake VARIANT, Databricks VARIANT, Redshift SUPER).
+  xml: XML documents.
+  nested: Values composed of other typed values with a declared structure.
+  array: Ordered lists of one element type.
+  struct: Records of named, ordered, typed fields.
+  map: Key-to-value associations with declared key and value types.
+  spatial: Geometric shapes in a coordinate system.
+  identifier: Values whose only purpose is to identify (UUID).
+  enum: A closed, ordered set of labels.
+  range: Intervals over an orderable type, with bounds.
+  network: Network addresses (IP, CIDR, MAC).
+  vector: Fixed-dimension numeric vectors for similarity search.
+  "null": The type of the NULL literal; bottom of the coercion order.
+  unknown: Not yet inferred (an untyped parameter or an unresolved column).
+  opaque: Vendor-only types the canonical model does not interpret.
+types:
+  boolean:
+    title: Boolean
+    family: boolean
+    shape: simple_type
+    why_family: Two truth values plus NULL; not a number even where engines store 0/1.
+    description: TRUE/FALSE. SQL Server BIT and MySQL TINYINT(1) emulate it with numbers.
+    ansi: BOOLEAN
+    example: boolean
+  int8:
+    title: 8-bit signed integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width; -128..127.
+    description: TINYINT in Spark, DuckDB, MySQL; Int8 in ClickHouse. SQL Server TINYINT is UNSIGNED (uint8).
+    example: int8
+  int16:
+    title: 16-bit signed integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width.
+    description: SMALLINT.
+    ansi: SMALLINT
+    example: int16
+  int32:
+    title: 32-bit signed integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width.
+    description: INTEGER / INT.
+    ansi: INTEGER
+    example: int32
+  int64:
+    title: 64-bit signed integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width.
+    description: BIGINT; BigQuery INT64 (every BigQuery integer alias).
+    ansi: BIGINT
+    example: int64
+  int128:
+    title: 128-bit signed integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width.
+    description: DuckDB HUGEINT, ClickHouse Int128. Elsewhere use DECIMAL(38,0) (lossy above 38 digits).
+    example: int128
+  int256:
+    title: 256-bit signed integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width.
+    description: ClickHouse Int256 (blockchain amounts). Elsewhere BigQuery BIGNUMERIC or Postgres NUMERIC(77,0).
+    example: int256
+  uint8:
+    title: 8-bit unsigned integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width, no sign; 0..255.
+    description: SQL Server TINYINT, MySQL TINYINT UNSIGNED, DuckDB UTINYINT, ClickHouse UInt8.
+    example: uint8
+  uint16:
+    title: 16-bit unsigned integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width, no sign.
+    description: MySQL SMALLINT UNSIGNED, DuckDB USMALLINT, ClickHouse UInt16.
+    example: uint16
+  uint32:
+    title: 32-bit unsigned integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width, no sign.
+    description: MySQL INT UNSIGNED, DuckDB UINTEGER, ClickHouse UInt32.
+    example: uint32
+  uint64:
+    title: 64-bit unsigned integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width, no sign.
+    description: MySQL BIGINT UNSIGNED, DuckDB UBIGINT, ClickHouse UInt64 (the type of count()).
+    example: uint64
+  uint128:
+    title: 128-bit unsigned integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width, no sign.
+    description: DuckDB UHUGEINT, ClickHouse UInt128.
+    example: uint128
+  uint256:
+    title: 256-bit unsigned integer
+    family: integer
+    shape: integer_type
+    parameters: [bits, signed]
+    why_family: Whole numbers, exact, fixed width, no sign.
+    description: ClickHouse UInt256.
+    example: uint256
+  decimal:
+    title: Fixed-point decimal
+    family: decimal
+    shape: decimal_type
+    parameters: [precision, scale]
+    why_family: Exact base-10 numbers; money and quantities. Precision and scale are parameters, not subtypes.
+    description: DECIMAL(p,s)/NUMERIC(p,s)/NUMBER(p,s). precision=None means unbounded (Postgres NUMERIC). Engines cap precision at 38 (most), 65 (MySQL), 76 (BigQuery BIGNUMERIC, ClickHouse Decimal256), 1000 (Postgres).
+    ansi: DECIMAL
+    example: decimal(18,2)
+  decfloat:
+    title: Decimal floating point
+    family: decimal
+    shape: decimal_type
+    parameters: [precision]
+    why_family: Exact base-10 digits with a floating exponent (IEEE 754 decimal); belongs with decimals, not binary floats, because 0.1 is stored exactly.
+    description: Snowflake DECFLOAT, Oracle NUMBER without precision (38 digits), DB2 DECFLOAT(16|34).
+    ansi: DECFLOAT
+    example: decfloat(34)
+  float16:
+    title: 16-bit binary float (half)
+    family: float
+    shape: float_type
+    parameters: [bits]
+    why_family: IEEE 754 binary16; approximate.
+    description: Rare in SQL; used for ML features. Most engines widen to REAL.
+    example: float16
+  bfloat16:
+    title: 16-bit brain float
+    family: float
+    shape: float_type
+    parameters: [bits, layout]
+    why_family: Approximate binary float with float32's exponent range and 8-bit mantissa.
+    description: ClickHouse BFloat16; embeddings. Elsewhere widen to float32.
+    example: bfloat16
+  float32:
+    title: 32-bit binary float
+    family: float
+    shape: float_type
+    parameters: [bits]
+    why_family: IEEE 754 binary32; about 7 significant digits.
+    description: REAL / FLOAT4. Snowflake and BigQuery have no 32-bit float (widened to 64).
+    ansi: REAL
+    example: float32
+  float64:
+    title: 64-bit binary float
+    family: float
+    shape: float_type
+    parameters: [bits]
+    why_family: IEEE 754 binary64; about 15-17 significant digits.
+    description: DOUBLE PRECISION / FLOAT8 / FLOAT64.
+    ansi: DOUBLE PRECISION
+    example: float64
+  char:
+    title: Fixed-length character string
+    family: string
+    shape: string_type
+    parameters: [length, length_unit, charset, collation]
+    why_family: Text; fixed length is a parameter (fixed=true) because it changes padding, not the kind of value.
+    description: CHAR(n), blank-padded to n. Snowflake CHAR is VARCHAR without padding (lossy).
+    ansi: CHARACTER
+    example: char(10)
+  varchar:
+    title: Bounded varying-length string
+    family: string
+    shape: string_type
+    parameters: [length, length_unit, charset, collation]
+    why_family: Text with a maximum length.
+    description: VARCHAR(n). Length counts characters canonically; Redshift and MySQL row limits count bytes.
+    ansi: CHARACTER VARYING
+    example: varchar(255)
+  string:
+    title: Unbounded string
+    family: string
+    shape: string_type
+    parameters: [charset, collation]
+    why_family: Text with no declared maximum.
+    description: TEXT, STRING, VARCHAR without length, VARCHAR(MAX), CLOB.
+    ansi: CHARACTER LARGE OBJECT
+    example: string
+  binary:
+    title: Fixed-length binary
+    family: binary
+    shape: binary_type
+    parameters: [length]
+    why_family: Raw bytes; fixed length is a parameter.
+    description: BINARY(n), ClickHouse FixedString(n).
+    ansi: BINARY
+    example: binary(16)
+  varbinary:
+    title: Bounded binary
+    family: binary
+    shape: binary_type
+    parameters: [length]
+    why_family: Raw bytes with a maximum length.
+    description: VARBINARY(n), BYTES(L), RAW(n).
+    ansi: BINARY VARYING
+    example: varbinary(256)
+  bytes:
+    title: Unbounded binary
+    family: binary
+    shape: binary_type
+    why_family: Raw bytes with no declared maximum.
+    description: BYTEA, BLOB, BYTES, BINARY (Spark), VARBINARY(MAX).
+    ansi: BINARY LARGE OBJECT
+    example: bytes
+  bit:
+    title: Fixed-length bit string
+    family: binary
+    shape: binary_type
+    parameters: [length]
+    why_family: Bits are binary data counted in bits rather than bytes (unit=bits).
+    description: Postgres BIT(n), MySQL BIT(n), DuckDB BIT. Not SQL Server BIT (a boolean).
+    example: bit(8)
+  varbit:
+    title: Varying-length bit string
+    family: binary
+    shape: binary_type
+    parameters: [length]
+    why_family: Bits as binary data.
+    description: Postgres BIT VARYING(n).
+    example: varbit(64)
+  date:
+    title: Date
+    family: date
+    shape: simple_type
+    why_family: A calendar day; no time, no zone.
+    description: DATE. Oracle DATE also holds a time to the second (widened); ClickHouse Date covers 1970-2149 only (use Date32).
+    ansi: DATE
+    example: date
+  time:
+    title: Time of day
+    family: time
+    shape: time_type
+    parameters: [precision]
+    why_family: A clock reading with no date.
+    description: TIME(p). MySQL TIME is also a signed duration up to 838 hours.
+    ansi: TIME WITHOUT TIME ZONE
+    example: time(6)
+  time_tz:
+    title: Time of day with offset
+    family: time
+    shape: time_type
+    parameters: [precision, with_time_zone]
+    why_family: A clock reading plus a UTC offset; same family as time, the offset is a parameter.
+    description: Postgres TIMETZ, Redshift TIMETZ, DuckDB TIMETZ. Discouraged by Postgres itself; no DST meaning without a date.
+    ansi: TIME WITH TIME ZONE
+    example: time(6) with time zone
+  timestamp:
+    title: Timestamp, wall clock (no time zone)
+    family: timestamp
+    shape: timestamp_type
+    parameters: [precision, time_zone]
+    why_family: Date plus time; time_zone=wall_clock. Same family as instant and offset timestamps because they convert into each other given a zone.
+    description: TIMESTAMP WITHOUT TIME ZONE, Snowflake TIMESTAMP_NTZ, BigQuery DATETIME, Spark TIMESTAMP_NTZ, MySQL DATETIME, SQL Server DATETIME2.
+    ansi: TIMESTAMP WITHOUT TIME ZONE
+    example: timestamp(6)
+  timestamp_ltz:
+    title: Timestamp, instant (local time zone)
+    family: timestamp
+    shape: timestamp_type
+    parameters: [precision, time_zone]
+    why_family: Date plus time meaning a point on the global timeline; time_zone=instant.
+    description: Postgres TIMESTAMPTZ (stores UTC, keeps no offset), Snowflake TIMESTAMP_LTZ, BigQuery TIMESTAMP, Spark/Databricks TIMESTAMP, Oracle TIMESTAMP WITH LOCAL TIME ZONE, MySQL TIMESTAMP, ClickHouse DateTime64.
+    example: timestamp(6) with local time zone
+  timestamp_tz:
+    title: Timestamp with offset or zone
+    family: timestamp
+    shape: timestamp_type
+    parameters: [precision, time_zone]
+    why_family: Date plus time plus the offset it was written in; time_zone=offset.
+    description: Snowflake TIMESTAMP_TZ, SQL Server DATETIMEOFFSET, Oracle TIMESTAMP WITH TIME ZONE (may keep a region name).
+    ansi: TIMESTAMP WITH TIME ZONE
+    example: timestamp(6) with time zone
+  interval_ym:
+    title: Year-month interval
+    family: interval
+    shape: interval_type
+    parameters: [fields, start_unit, end_unit]
+    why_family: A span measured in months; months have no fixed length so ANSI keeps it apart from day-time.
+    description: INTERVAL YEAR TO MONTH (Oracle, Spark, Databricks, Redshift).
+    ansi: INTERVAL YEAR TO MONTH
+    example: interval year to month
+  interval_dt:
+    title: Day-time interval
+    family: interval
+    shape: interval_type
+    parameters: [fields, start_unit, end_unit, precision]
+    why_family: A span measured in days and seconds.
+    description: INTERVAL DAY TO SECOND (Oracle, Spark, Databricks, Redshift).
+    ansi: INTERVAL DAY TO SECOND
+    example: interval day to second(6)
+  interval:
+    title: Mixed interval
+    family: interval
+    shape: interval_type
+    parameters: [fields, precision]
+    why_family: A span holding months, days and sub-day parts separately.
+    description: Postgres INTERVAL, DuckDB INTERVAL, BigQuery INTERVAL.
+    example: interval
+  uuid:
+    title: UUID
+    family: identifier
+    shape: simple_type
+    why_family: A 128-bit identifier; has no arithmetic and compares bytewise, so it is not a string or a number.
+    description: UUID / UNIQUEIDENTIFIER. Engines without it store CHAR(36) or BINARY(16) (emulated). SQL Server sorts UNIQUEIDENTIFIER in a different byte order.
+    example: uuid
+  json:
+    title: JSON document
+    family: json
+    shape: simple_type
+    why_family: Semi-structured; structure lives in the value.
+    description: JSON/JSONB. Equality and ordering are engine-specific (Postgres json has no equality; jsonb does).
+    comparable: false
+    orderable: false
+    groupable: false
+    ansi: JSON
+    example: json
+  xml:
+    title: XML document
+    family: xml
+    shape: simple_type
+    why_family: Semi-structured markup.
+    description: SQL Server XML, Oracle XMLTYPE, Postgres XML.
+    comparable: false
+    orderable: false
+    groupable: false
+    ansi: XML
+    example: xml
+  variant:
+    title: Variant (self-describing value)
+    family: variant
+    shape: simple_type
+    why_family: Holds a value of any type with its type tag; the top of the coercion order for semi-structured data.
+    description: Snowflake VARIANT, Databricks VARIANT, Redshift SUPER, ClickHouse Variant/Dynamic.
+    orderable: false
+    example: variant
+  array:
+    title: Array
+    family: array
+    shape: array_type
+    parameters: [element, element_nullable, dimension]
+    why_family: Composition of one element type in order.
+    description: ARRAY<T>, T[], LIST, Array(T). Snowflake untyped ARRAY = array<variant>.
+    ansi: ARRAY
+    example: array<int64>
+  struct:
+    title: Struct / record
+    family: struct
+    shape: struct_type
+    parameters: [fields]
+    why_family: Composition of named typed fields.
+    description: STRUCT, ROW, Tuple(...), structured OBJECT(...), Postgres composite type.
+    ansi: ROW
+    example: "struct<id: int64, name: string>"
+  map:
+    title: Map
+    family: map
+    shape: map_type
+    parameters: [key, value, value_nullable]
+    why_family: Composition of key and value types.
+    description: MAP<K,V>, Map(K,V). Snowflake untyped OBJECT = map<string, variant>. BigQuery has none (array of key/value structs).
+    orderable: false
+    example: map<string, int64>
+  geometry:
+    title: Geometry (planar)
+    family: spatial
+    shape: spatial_type
+    parameters: [shape, srid]
+    why_family: Shapes in a planar coordinate system.
+    description: GEOMETRY (PostGIS, Snowflake, SQL Server, MySQL, Redshift, DuckDB spatial, Databricks).
+    orderable: false
+    example: geometry(4326)
+  geography:
+    title: Geography (spheroid)
+    family: spatial
+    shape: spatial_type
+    parameters: [shape, srid]
+    why_family: Shapes on the Earth's surface; distances in metres.
+    description: GEOGRAPHY (BigQuery, Snowflake, SQL Server, PostGIS, Redshift, Databricks).
+    orderable: false
+    example: geography(4326)
+  enum:
+    title: Enumeration
+    family: enum
+    shape: enum_type
+    parameters: [values]
+    why_family: A closed ordered set of labels; sorts by declaration order, so not just a string.
+    description: Postgres CREATE TYPE AS ENUM, MySQL ENUM, DuckDB ENUM, ClickHouse Enum8/16. Elsewhere a string plus a check constraint.
+    example: "enum('low', 'medium', 'high')"
+  range:
+    title: Range
+    family: range
+    shape: range_type
+    parameters: [element]
+    why_family: An interval between two bounds of an orderable type.
+    description: Postgres int4range/tsrange/daterange..., BigQuery RANGE<DATE|DATETIME|TIMESTAMP>.
+    example: range<date>
+  multirange:
+    title: Multirange
+    family: range
+    shape: range_type
+    parameters: [element, multi]
+    why_family: A set of non-overlapping ranges.
+    description: Postgres 14+ multirange types.
+    example: multirange<date>
+  vector:
+    title: Embedding vector
+    family: vector
+    shape: vector_type
+    parameters: [element, dimension]
+    why_family: Fixed-dimension numeric vector compared by distance, not by equality.
+    description: Snowflake VECTOR(FLOAT|INT, n), pgvector VECTOR(n), Oracle VECTOR, SQL Server VECTOR(n), MySQL 9 VECTOR.
+    orderable: false
+    groupable: false
+    example: vector<float32, 768>
+  inet:
+    title: IP address or network
+    family: network
+    shape: simple_type
+    why_family: An IPv4 or IPv6 host or network address.
+    description: Postgres INET.
+    example: inet
+  cidr:
+    title: IP network
+    family: network
+    shape: simple_type
+    why_family: A network (address plus prefix length).
+    description: Postgres CIDR.
+    example: cidr
+  macaddr:
+    title: MAC address (EUI-48)
+    family: network
+    shape: simple_type
+    why_family: A hardware address.
+    description: Postgres MACADDR.
+    example: macaddr
+  macaddr8:
+    title: MAC address (EUI-64)
+    family: network
+    shape: simple_type
+    why_family: A hardware address.
+    description: Postgres MACADDR8.
+    example: macaddr8
+  ipv4:
+    title: IPv4 address
+    family: network
+    shape: simple_type
+    why_family: A 32-bit host address.
+    description: ClickHouse IPv4. Elsewhere a uint32 or string (emulated).
+    example: ipv4
+  ipv6:
+    title: IPv6 address
+    family: network
+    shape: simple_type
+    why_family: A 128-bit host address.
+    description: ClickHouse IPv6. Elsewhere binary(16) or string (emulated).
+    example: ipv6
+  "null":
+    title: Null type
+    family: "null"
+    shape: simple_type
+    why_family: The type of an untyped NULL; converts to every type, so it is the bottom of the order.
+    description: DuckDB/ClickHouse "NULL" type; elsewhere only the literal.
+    example: "null"
+  unknown:
+    title: Unknown (not yet inferred)
+    family: unknown
+    shape: simple_type
+    why_family: A placeholder used while types are inferred.
+    description: An untyped bind parameter or a column whose source declares no type.
+    comparable: false
+    orderable: false
+    example: unknown
+  opaque:
+    title: Opaque vendor type
+    family: opaque
+    shape: opaque_type
+    parameters: [engine, native_name, closest]
+    why_family: Vendor-only types (tsvector, hierarchyid, ROWID, AggregateFunction states, HLLSKETCH); kept as text so nothing is lost.
+    description: Counts as a coverage gap. 'closest' gives the canonical type to convert to when the value leaves its engine.
+    comparable: false
+    orderable: false
+    example: opaque(postgres, 'tsvector')

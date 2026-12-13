@@ -1,0 +1,314 @@
+## iso_date {year4}-{month2}-{day2}
+   snowflake    YYYY-MM-DD                               
+   oracle       YYYY-MM-DD                               
+   postgres     YYYY-MM-DD                               
+   bigquery     %Y-%m-%d                                 
+   duckdb       %Y-%m-%d                                 
+   clickhouse   %Y-%m-%d                                 
+   mysql        %Y-%m-%d                                 
+   spark        yyyy-MM-dd                               
+   dotnet       yyyy-MM-dd                               
+   tsql_convert 23                                       
+## iso_dt_ms {year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}.{fraction:3}
+   snowflake    YYYY-MM-DD"T"HH24:MI:SS.FF3              
+   oracle       YYYY-MM-DD"T"HH24:MI:SS.FF3              
+   postgres     YYYY-MM-DD"T"HH24:MI:SS.MS               
+   bigquery     %Y-%m-%dT%H:%M:%E3S                      
+   duckdb       %Y-%m-%dT%H:%M:%S.%g                     
+   clickhouse   %Y-%m-%dT%H:%i:%S.%f                     fraction3
+   mysql        %Y-%m-%dT%H:%i:%s.%f                     fraction3
+   spark        yyyy-MM-dd'T'HH:mm:ss.SSS                
+   dotnet       yyyy-MM-dd'T'HH:mm:ss.fff                
+   tsql_convert 126                                      
+## us_dt_us {year4}-{month2}-{day2} {hour24_2}:{minute2}:{second2}.{fraction:6}
+   snowflake    YYYY-MM-DD HH24:MI:SS.FF6                
+   oracle       YYYY-MM-DD HH24:MI:SS.FF6                
+   postgres     YYYY-MM-DD HH24:MI:SS.US                 
+   bigquery     %Y-%m-%d %H:%M:%E6S                      
+   duckdb       %Y-%m-%d %H:%M:%S.%f                     
+   clickhouse   %Y-%m-%d %H:%i:%S.%f                     
+   mysql        %Y-%m-%d %H:%i:%s.%f                     
+   spark        yyyy-MM-dd HH:mm:ss.SSSSSS               
+   dotnet       yyyy-MM-dd HH:mm:ss.ffffff               
+   tsql_convert                                          {year4}-{month2}-{day2} {hour24_2}:{minute2}:{second2}.{fraction:6}
+## ns {hour24_2}:{minute2}:{second2}.{fraction:9}
+   snowflake    HH24:MI:SS.FF9                           
+   oracle       HH24:MI:SS.FF9                           
+   postgres     HH24:MI:SS.US                            fraction9
+   bigquery     %H:%M:%S.                                fraction9
+   duckdb       %H:%M:%S.%n                              
+   clickhouse   %H:%i:%S.%f                              fraction9
+   mysql        %H:%i:%s.%f                              fraction9
+   spark        HH:mm:ss.SSSSSSSSS                       
+   dotnet       HH:mm:ss.fffffff                         fraction9
+   tsql_convert                                          {hour24_2}:{minute2}:{second2}.{fraction:9}
+## us12 {month2}/{day2}/{year4} {hour12_2}:{minute2} {ampm}
+   snowflake    MM/DD/YYYY HH12:MI AM                    
+   oracle       MM/DD/YYYY HH12:MI AM                    
+   postgres     MM/DD/YYYY HH12:MI AM                    
+   bigquery     %m/%d/%Y %I:%M %p                        
+   duckdb       %m/%d/%Y %I:%M %p                        
+   clickhouse   %m/%d/%Y %I:%i %p                        
+   mysql        %m/%d/%Y %h:%i %p                        
+   spark        MM/dd/yyyy hh:mm a                       
+   dotnet       MM/dd/yyyy hh:mm tt                      
+   tsql_convert                                          {month2}/{day2}/{year4} {hour12_2}:{minute2} {ampm}
+## us12_nopad {month}/{day}/{year4} {hour12}:{minute2} {ampm}
+   snowflake    MO/D/YYYY H12:MI AM                      
+   oracle       FMMMFM/FMDDFM/YYYY FMHH12FM:MI AM        
+   postgres     FMMM/FMDD/YYYY FMHH12:MI AM              
+   bigquery     %m/%d/%Y %I:%M %p                        month; day; hour12
+   duckdb       %-m/%-d/%Y %-I:%M %p                     
+   clickhouse   %m/%d/%Y %l:%i %p                        month; day
+   mysql        %c/%e/%Y %l:%i %p                        
+   spark        M/d/yyyy h:mm a                          
+   dotnet       M/d/yyyy h:mm tt                         
+   tsql_convert                                          {month}/{day}/{year4} {hour12}:{minute2} {ampm}
+## isoweek {iso_year4}-W{iso_week2}-{weekday_iso}
+   snowflake    "-W"-                                    iso_year4; iso_week2; weekday_iso
+   oracle       IYYY"-W"IW-                              weekday_iso
+   postgres     IYYY"-W"IW-ID                            
+   bigquery     %G-W%V-%u                                
+   duckdb       %G-W%V-%u                                
+   clickhouse   %G-W%V-%u                                
+   mysql        %x-W%v-                                  weekday_iso
+   spark        '-W'-                                    iso_year4; iso_week2; weekday_iso
+   dotnet       '-W'-                                    iso_year4; iso_week2; weekday_iso
+   tsql_convert                                          {iso_year4}-W{iso_week2}-{weekday_iso}
+## doy {year4}{day_of_year3}
+   snowflake    YYYY                                     day_of_year3
+   oracle       YYYYDDD                                  
+   postgres     YYYYDDD                                  
+   bigquery     %Y%j                                     
+   duckdb       %Y%j                                     
+   clickhouse   %Y%j                                     
+   mysql        %Y%j                                     
+   spark        yyyyDDD                                  
+   dotnet       yyyy                                     day_of_year3
+   tsql_convert                                          {year4}{day_of_year3}
+## quarter {year4}-Q{quarter}
+   snowflake    YYYY"-Q"                                 quarter
+   oracle       YYYY"-Q"Q                                
+   postgres     YYYY"-Q"Q                                
+   bigquery     %Y-Q%Q                                   
+   duckdb       %Y-Q                                     quarter
+   clickhouse   %Y-Q%Q                                   
+   mysql        %Y-Q                                     quarter
+   spark        yyyy'-Q'Q                                
+   dotnet       yyyy'-Q'                                 quarter
+   tsql_convert                                          {year4}-Q{quarter}
+## offset_colon {year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}{tz_offset_colon}
+   snowflake    YYYY-MM-DD"T"HH24:MI:SSTZH:TZM           
+   oracle       YYYY-MM-DD"T"HH24:MI:SSTZH:TZM           
+   postgres     YYYY-MM-DD"T"HH24:MI:SSTZH:TZM           
+   bigquery     %Y-%m-%dT%H:%M:%S%Ez                     
+   duckdb       %Y-%m-%dT%H:%M:%S%z                      
+   clickhouse   %Y-%m-%dT%H:%i:%S                        tz_offset_colon
+   mysql        %Y-%m-%dT%H:%i:%s                        tz_offset_colon
+   spark        yyyy-MM-dd'T'HH:mm:ssxxx                 
+   dotnet       yyyy-MM-dd'T'HH:mm:sszzz                 
+   tsql_convert                                          {year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}{tz_offset_colon}
+## offset_z {year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}{tz_offset_z_colon}
+   snowflake    YYYY-MM-DD"T"HH24:MI:SSTZH:TZM           tz_offset_z_colon
+   oracle       YYYY-MM-DD"T"HH24:MI:SSTZH:TZM           tz_offset_z_colon
+   postgres     YYYY-MM-DD"T"HH24:MI:SSTZH:TZM           tz_offset_z_colon
+   bigquery     %Y-%m-%dT%H:%M:%S%Ez                     tz_offset_z_colon
+   duckdb       %Y-%m-%dT%H:%M:%S%z                      tz_offset_z_colon
+   clickhouse   %Y-%m-%dT%H:%i:%S                        tz_offset_z_colon
+   mysql        %Y-%m-%dT%H:%i:%s                        tz_offset_z_colon
+   spark        yyyy-MM-dd'T'HH:mm:ssXXX                 
+   dotnet       yyyy-MM-dd'T'HH:mm:ssK                   
+   tsql_convert                                          {year4}-{month2}-{day2}T{hour24_2}:{minute2}:{second2}{tz_offset_z_colon}
+## tzname {year4}-{month2}-{day2} {hour24_2}:{minute2} {tz_name}
+   snowflake    YYYY-MM-DD HH24:MI                       tz_name
+   oracle       YYYY-MM-DD HH24:MI TZR                   
+   postgres     YYYY-MM-DD HH24:MI                       tz_name
+   bigquery     %Y-%m-%d %H:%M %Z                        
+   duckdb       %Y-%m-%d %H:%M %Z                        
+   clickhouse   %Y-%m-%d %H:%i                           tz_name
+   mysql        %Y-%m-%d %H:%i                           tz_name
+   spark        yyyy-MM-dd HH:mm VV                      
+   dotnet       yyyy-MM-dd HH:mm                         tz_name
+   tsql_convert                                          {year4}-{month2}-{day2} {hour24_2}:{minute2} {tz_name}
+## tzabbr {year4}-{month2}-{day2} {hour24_2}:{minute2} {tz_abbrev}
+   snowflake    YYYY-MM-DD HH24:MI                       tz_abbrev
+   oracle       YYYY-MM-DD HH24:MI TZD                   
+   postgres     YYYY-MM-DD HH24:MI TZ                    
+   bigquery     %Y-%m-%d %H:%M                           tz_abbrev
+   duckdb       %Y-%m-%d %H:%M                           tz_abbrev
+   clickhouse   %Y-%m-%d %H:%i                           tz_abbrev
+   mysql        %Y-%m-%d %H:%i                           tz_abbrev
+   spark        yyyy-MM-dd HH:mm z                       
+   dotnet       yyyy-MM-dd HH:mm                         tz_abbrev
+   tsql_convert                                          {year4}-{month2}-{day2} {hour24_2}:{minute2} {tz_abbrev}
+## monname {day2} {month_name_short} {year4}
+   snowflake    DD MON YYYY                              
+   oracle       DD Mon YYYY                              
+   postgres     DD Mon YYYY                              
+   bigquery     %d %b %Y                                 
+   duckdb       %d %b %Y                                 
+   clickhouse   %d %b %Y                                 
+   mysql        %d %b %Y                                 
+   spark        dd MMM yyyy                              
+   dotnet       dd MMM yyyy                              
+   tsql_convert 106                                      
+## monfull {weekday_name_full}, {month_name_full} {day}, {year4}
+   snowflake    , MMMM D, YYYY                           weekday_name_full
+   oracle       FMDayFM, FMMonthFM FMDDFM, YYYY          
+   postgres     FMDay, FMMonth FMDD, YYYY                
+   bigquery     %A, %B %d, %Y                            day
+   duckdb       %A, %B %-d, %Y                           
+   clickhouse   %W, %M %d, %Y                            day
+   mysql        %W, %M %e, %Y                            
+   spark        EEEE, MMMM d, yyyy                       
+   dotnet       dddd, MMMM d, yyyy                       
+   tsql_convert                                          {weekday_name_full}, {month_name_full} {day}, {year4}
+## yy {day2}.{month2}.{year2}
+   snowflake    DD.MM.YY                                 
+   oracle       DD.MM.YY                                 
+   postgres     DD.MM.YY                                 
+   bigquery     %d.%m.%y                                 
+   duckdb       %d.%m.%y                                 
+   clickhouse   %d.%m.%y                                 
+   mysql        %d.%m.%y                                 
+   spark        dd.MM.yy                                 
+   dotnet       dd.MM.yy                                 
+   tsql_convert 4                                        
+## epoch {epoch_seconds}
+   snowflake                                             epoch_seconds
+   oracle                                                epoch_seconds
+   postgres                                              epoch_seconds
+   bigquery     %s                                       
+   duckdb                                                epoch_seconds
+   clickhouse                                            epoch_seconds
+   mysql                                                 epoch_seconds
+   spark                                                 epoch_seconds
+   dotnet                                                epoch_seconds
+   tsql_convert                                          {epoch_seconds}
+## week_sun {year4}-{week_sunday2}
+   snowflake    YYYY-                                    week_sunday2
+   oracle       YYYY-                                    week_sunday2
+   postgres     YYYY-                                    week_sunday2
+   bigquery     %Y-%U                                    
+   duckdb       %Y-%U                                    
+   clickhouse   %Y-                                      week_sunday2
+   mysql        %Y-%U                                    
+   spark        yyyy-                                    week_sunday2
+   dotnet       yyyy-                                    week_sunday2
+   tsql_convert                                          {year4}-{week_sunday2}
+## ordinal {month_name_full} {day_ordinal}, {year4}
+   snowflake    MMMM , YYYY                              day_ordinal
+   oracle       FMMonthFM , YYYY                         day_ordinal
+   postgres     FMMonth , YYYY                           day_ordinal
+   bigquery     %B , %Y                                  day_ordinal
+   duckdb       %B , %Y                                  day_ordinal
+   clickhouse   %M , %Y                                  day_ordinal
+   mysql        %M %D, %Y                                
+   spark        MMMM , yyyy                              day_ordinal
+   dotnet       MMMM , yyyy                              day_ordinal
+   tsql_convert                                          {month_name_full} {day_ordinal}, {year4}
+## roman {day2}-{month_roman}-{year4}
+   snowflake    DD--YYYY                                 month_roman
+   oracle       DD-RM-YYYY                               
+   postgres     DD-RM-YYYY                               
+   bigquery     %d--%Y                                   month_roman
+   duckdb       %d--%Y                                   month_roman
+   clickhouse   %d--%Y                                   month_roman
+   mysql        %d--%Y                                   month_roman
+   spark        dd--yyyy                                 month_roman
+   dotnet       dd--yyyy                                 month_roman
+   tsql_convert                                          {day2}-{month_roman}-{year4}
+## era {year4} {era}
+   snowflake    YYYY                                     era
+   oracle       YYYY AD                                  
+   postgres     YYYY AD                                  
+   bigquery     %Y                                       era
+   duckdb       %Y                                       era
+   clickhouse   %Y                                       era
+   mysql        %Y                                       era
+   spark        yyyy G                                   
+   dotnet       yyyy gg                                  
+   tsql_convert                                          {year4} {era}
+## compact {year4}{month2}{day2}{hour24_2}{minute2}{second2}
+   snowflake    YYYYMMDDHH24MISS                         
+   oracle       YYYYMMDDHH24MISS                         
+   postgres     YYYYMMDDHH24MISS                         
+   bigquery     %Y%m%d%H%M%S                             
+   duckdb       %Y%m%d%H%M%S                             
+   clickhouse   %Y%m%d%H%i%S                             
+   mysql        %Y%m%d%H%i%s                             
+   spark        yyyyMMddHHmmss                           
+   dotnet       yyyyMMddHHmmss                           
+   tsql_convert                                          {year4}{month2}{day2}{hour24_2}{minute2}{second2}
+## frac1 {hour24_2}:{minute2}:{second2}.{fraction:1}
+   snowflake    HH24:MI:SS.FF1                           
+   oracle       HH24:MI:SS.FF1                           
+   postgres     HH24:MI:SS.FF1                           
+   bigquery     %H:%M:%E1S                               
+   duckdb       %H:%M:%S.%g                              fraction1
+   clickhouse   %H:%i:%S.%f                              fraction1
+   mysql        %H:%i:%s.%f                              fraction1
+   spark        HH:mm:ss.S                               
+   dotnet       HH:mm:ss.f                               
+   tsql_convert                                          {hour24_2}:{minute2}:{second2}.{fraction:1}
+## tzcompact {hour24_2}{minute2}{tz_offset_compact}
+   snowflake    HH24MITZHTZM                             
+   oracle       HH24MI                                   tz_offset_compact
+   postgres     HH24MI                                   tz_offset_compact
+   bigquery     %H%M%z                                   
+   duckdb       %H%M                                     tz_offset_compact
+   clickhouse   %H%i%z                                   
+   mysql        %H%i                                     tz_offset_compact
+   spark        HHmmxx                                   
+   dotnet       HHmm                                     tz_offset_compact
+   tsql_convert                                          {hour24_2}{minute2}{tz_offset_compact}
+## julian {julian_day}
+   snowflake                                             julian_day
+   oracle       J                                        
+   postgres     J                                        
+   bigquery                                              julian_day
+   duckdb                                                julian_day
+   clickhouse                                            julian_day
+   mysql                                                 julian_day
+   spark                                                 julian_day
+   dotnet                                                julian_day
+   tsql_convert                                          {julian_day}
+## h24nopad {hour24}:{minute2}
+   snowflake    H24:MI                                   
+   oracle       FMHH24FM:MI                              
+   postgres     FMHH24:MI                                
+   bigquery     %H:%M                                    hour24
+   duckdb       %-H:%M                                   
+   clickhouse   %H:%i                                    hour24
+   mysql        %k:%i                                    
+   spark        H:mm                                     
+   dotnet       H:mm                                     
+   tsql_convert                                          {hour24}:{minute2}
+## literal_T {year4}{month2}{day2}"T"
+   snowflake    YYYYMMDD""T""                            
+   oracle       YYYYMMDD""T""                            
+   postgres     YYYYMMDD""T""                            
+   bigquery     %Y%m%d"T"                                
+   duckdb       %Y%m%d"T"                                
+   clickhouse   %Y%m%d"T"                                
+   mysql        %Y%m%d"T"                                
+   spark        yyyyMMdd'"T"'                            
+   dotnet       yyyyMMdd'"T"'                            
+   tsql_convert                                          {year4}{month2}{day2}"T"
+Traceback (most recent call last):
+  File "/root/rounds/r3/critic_layers/fmt.py", line 43, in <module>
+    p=TemporalPattern(tokens=TemporalPattern.model_validate('FY{fiscal_year4}').tokens, fiscal_year_start_month=7)
+                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/pydantic/main.py", line 732, in model_validate
+    return cls.__pydantic_validator__.validate_python(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        obj,
+        ^^^^
+    ...<5 lines>...
+        by_name=by_name,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+pydantic_core._pydantic_core.ValidationError: 1 validation error for TemporalPattern
+  Value error, fiscal tokens need fiscal_year_start_month [type=value_error, input_value='FY{fiscal_year4}', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.13/v/value_error

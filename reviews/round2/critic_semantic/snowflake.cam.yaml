@@ -1,0 +1,127 @@
+model_version: "2.0.0"
+access_policies:
+  - name: finance_sv_execute_as
+    policy_kind: execution
+    applies_to: [finance_sv.finance_sv]
+    extensions: {snowflake: {execute_as: CALLER}}
+projects:
+  - name: finance_sv
+    description: Finance semantic view
+    tags: [domain]
+    extensions:
+      snowflake:
+        tags: [{name: {database: gov, schema: tags, tag: domain}, value: finance}]
+        imports: [{database_name: shared, schema_name: sv, name: customer_sv, dimensions_selection: [{table: customers, calculation: '*'}], ai_verified_queries_selection: include}]
+        max_staleness: 2 hours
+        top_level_facts: [{name: account_total_balance, expr: "SUM(balances.balance)", lod_dimension_type: fixed, lod_dimensions: [{table: accounts, dimension: account_type}]}]
+    ai_context: {instructions: "Always round money to 2 decimals."}
+    parameters:
+      - {name: target_currency, data_type: {family: string}, default: {kind: literal, value: USD}, description: Reporting currency}
+    models:
+      - name: accounts
+        source: {path: [fin, core, accounts]}
+        primary_entity: account_id
+        fields:
+          - {kind: entity, name: account_id, entity_type: primary, expression: {kind: column_ref, column: account_id}}
+          - kind: dimension
+            name: account_type
+            expression: {kind: column_ref, column: acct_type}
+            data_type: {family: string, native_name: varchar}
+            value_domain: {domain_kind: enum, is_complete: true, values: [{value: CHK}, {value: SAV}]}
+            samples: [{value: CHK}, {value: SAV}]
+          - kind: dimension
+            name: owner_name
+            expression: {kind: column_ref, column: owner_name}
+            value_domain: {domain_kind: search_service, service: fin.search.owner_search}
+            extensions: {snowflake: {cortex_search_service: {literal_column: owner_name}}}
+          - kind: dimension
+            name: is_active
+            dimension_type: boolean
+            expression: {kind: comparison, op: eq, left: {kind: column_ref, column: status}, right: {kind: literal, value: A}}
+            extensions: {snowflake: {labels: [filter]}}
+      - name: balances
+        source: {path: [fin, core, daily_balance]}
+        fields:
+          - {kind: entity, name: account_id, entity_type: foreign, expression: {kind: column_ref, column: account_id}}
+          - {kind: entity, name: balance_row, entity_type: unique, expression: {kind: row, items: [{kind: column_ref, column: account_id}, {kind: column_ref, column: as_of_date}]}}
+          - {kind: time_dimension, name: as_of, synonyms: [snapshot date], data_type: {family: date}, expression: {kind: column_ref, column: as_of_date}}
+          - {kind: fact, name: balance, expression: {kind: column_ref, column: balance}}
+          - {kind: fact, name: balance_local, expression: {kind: column_ref, column: balance_local}, presentation: {hidden: true}, extensions: {snowflake: {access_modifier: private_access}}}
+          - {kind: dimension, name: currency_code, expression: {kind: column_ref, column: currency_code}}
+        segments:
+          - name: recent
+            description: Last 90 days
+            predicate: {kind: opaque, text: "as_of_date >= DATEADD(day, -90, CURRENT_DATE)", dialect: snowflake, reason: kept as text}
+        measures:
+          - kind: base_measure
+            name: closing_balance
+            function: sum
+            value: {kind: semantic_ref, target: balance}
+            non_additive: [{dimension: as_of, choose: last, nulls: last}]
+            tags: [certified]
+            extensions: {snowflake: {non_additive_dimensions: [{sort_direction: descending}], tags: [{name: {database: gov, schema: tags, tag: certified}, value: "yes"}]}}
+          - kind: derived_measure
+            name: avg_balance_7d
+            source_text: [{text: "AVG(SUM(balances.balance)) OVER (PARTITION BY EXCLUDING balances.as_of ORDER BY balances.as_of ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)", dialect: snowflake}]
+            inputs: [{measure: finance_sv.balances.total_balance_daily, alias: s}]
+            calculation: {kind: window_calculation, input: s, function: avg, order_by: [as_of], frame_rows: [6, 0]}
+          - {kind: base_measure, name: total_balance_daily, function: sum, value: {kind: semantic_ref, target: balance}, presentation: {hidden: true}, extensions: {critic: {invented_for: avg_balance_7d}}}
+          - kind: base_measure
+            name: closing_balance_via_owner
+            function: sum
+            value: {kind: semantic_ref, target: balance}
+            extensions: {snowflake: {using_relationships: [balances_to_accounts]}}
+      - name: fx_rates
+        source: {path: [fin, ref, fx_rates]}
+        fields:
+          - {kind: dimension, name: from_ccy, expression: {kind: column_ref, column: from_ccy}}
+          - {kind: time_dimension, name: valid_from, data_type: {family: date}, expression: {kind: column_ref, column: valid_from}}
+          - {kind: fact, name: rate, expression: {kind: column_ref, column: rate}}
+    relationships:
+      - name: balances_to_accounts
+        from_model: balances
+        to_model: accounts
+        cardinality: many_to_one
+        keys: [{from_key: {kind: column_ref, column: account_id}, to_key: {kind: column_ref, column: account_id}}]
+      - name: balances_to_fx
+        from_model: balances
+        to_model: fx_rates
+        cardinality: many_to_one
+        match: asof
+        keys:
+          - {from_key: {kind: column_ref, column: currency_code}, to_key: {kind: column_ref, column: from_ccy}}
+          - {from_key: {kind: column_ref, column: as_of_date}, to_key: {kind: column_ref, column: valid_from}}
+    join_paths:
+      - {name: balances_to_accounts_path, steps: [balances_to_accounts]}
+    measures:
+      - kind: derived_measure
+        name: closing_balance_usd
+        calculation:
+          kind: formula
+          expression:
+            kind: aggregate_call
+            name: sum
+            args: [{kind: arithmetic, op: mul, operands: [{kind: semantic_ref, target: finance_sv.balances.balance}, {kind: semantic_ref, target: finance_sv.fx_rates.rate}]}]
+      - kind: derived_measure
+        name: balance_per_account
+        inputs: [{measure: finance_sv.balances.closing_balance, alias: cb}]
+        calculation:
+          kind: formula
+          expression:
+            kind: arithmetic
+            op: div
+            operands:
+              - {kind: alias_ref, alias: cb}
+              - {kind: aggregate_call, name: count, distinct: true, args: [{kind: semantic_ref, target: finance_sv.accounts.account_id}]}
+    views:
+      - name: finance_sv
+        description: Finance semantic view
+        include_all_from: [accounts, balances, fx_rates]
+        ai_context: {instructions: "Always round money to 2 decimals."}
+        extensions: {snowflake: {module_custom_instructions: {question_categorization: "Reject questions about individual customers."}}}
+    pre_aggregations:
+      - name: finance_sv_materialization
+        refresh: {strategy: max_staleness, max_staleness: {quantity: 2, unit: hour}}
+        extensions: {critic: {note: "max_staleness has no target home; parked on an empty rollup"}}
+    examples:
+      - {name: q1, question: "What is the closing balance by account type?", sql: "SELECT ...", verified_by: Ana, verified_at: "2025-12-10T21:33:20Z", onboarding: true}

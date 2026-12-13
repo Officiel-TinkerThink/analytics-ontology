@@ -1,0 +1,23 @@
+# Palantir written back from palantir.cam.yaml, canonical fields only.
+object_types:
+  - api_name: Employee
+    display_name: Employee
+    status: active            # certified -> active; experimental has no distinct state
+    implements: [Worker]
+    primary_key: employeeId
+    # LOST: plural name, icon, visibility prominent, title_key, second backing datasource
+    properties:
+      - {api_name: fullName, shared_property: personName}
+      - {api_name: email, base_type: String}                # LOST: value type emailAddress (reusable); only an inline pattern domain remains
+      - {api_name: salary, base_type: Decimal, visibility: hidden}   # LOST: marking pii (Securable excludes semantic fields)
+      - {api_name: heartRate, base_type: TimeSeries}        # only via native_name on an unknown family
+      - {api_name: profileEmbedding, base_type: Vector}     # only via native_name
+      - {api_name: reportCount}                             # LOST: derived over the directReports link; from_measure has no link path
+link_types:
+  - {api_name: manager, object_a: Employee, object_b: Employee, cardinality: one_to_many}   # LOST: side API names directReports / manager
+  - {api_name: staffing, object_a: Employee, object_b: Project, cardinality: many_to_many, join_table: ri.foundry.dataset.staffing}   # join table had to become a SemanticModel
+interfaces:
+  - {api_name: Person, properties: [personName]}
+  - {api_name: Worker, extends: [Person]}    # LOST: interface link types
+action_types:
+  - {api_name: changeManager, parameters: [{id: employee}, {id: newManager, required: false}], rules: [text only], submission_criteria: [{condition: "NOT newManager = employee"}]}   # LOST: failure message; rules structure

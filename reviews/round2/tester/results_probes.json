@@ -1,0 +1,2350 @@
+[
+ {
+  "source": "probe",
+  "id": "probe_win_ignore_nulls",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "window.null_treatment",
+    "how": "opaque",
+    "detail": "IGNORE/RESPECT NULLS on a window function: FunctionCall has no null_treatment",
+    "snippet": "LAST_VALUE(price) IGNORE NULLS OVER (PARTITION BY sku ORDER BY ts)"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_lag_ignore_nulls",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "window.null_treatment",
+    "how": "opaque",
+    "detail": "IGNORE/RESPECT NULLS on a window function: FunctionCall has no null_treatment",
+    "snippet": "LAG(price, 1) IGNORE NULLS OVER (PARTITION BY sku ORDER BY ts)"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_first_value_respect",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "window.null_treatment",
+    "how": "opaque",
+    "detail": "IGNORE/RESPECT NULLS on a window function: FunctionCall has no null_treatment",
+    "snippet": "FIRST_VALUE(x RESPECT NULLS) OVER (ORDER BY t)"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_groups_exclude",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.expressions[0]/Window.spec/WindowSpec.exclude: Var(TIES) != 'TIES'"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_range_interval",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.expressions[0]/Window.spec/WindowSpec.start/Interval.unit/Var.this: 'DAYS' != 'DAY'"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_named_extend",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_nth_value_from_last",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_qualify",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_agg_filter_over",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_keep_dense_rank",
+  "dialect": "oracle",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "window.keep",
+    "how": "opaque",
+    "detail": "KEEP (...) is not an OVER window",
+    "snippet": "MAX(salary) KEEP (DENSE_RANK FIRST ORDER BY hire_date)"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_win_percent_rank",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_within_group",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_mode",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_mode_plain",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [
+   "Q04:mode needs WITHIN GROUP (ORDER BY ...)"
+  ],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_listagg_within",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_group_concat_sep",
+  "dialect": "mysql",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.expressions[0]/GroupConcat.separator: Literal('; ') != None",
+   "/Select.expressions[0]/GroupConcat.this/Order.this/Distinct.expressions[0]: Column != Concat"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_array_agg_order",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_count_if",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_countif_approx",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_grouping_fn",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_hypothetical_rank",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_string_agg_within",
+  "dialect": "tsql",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_agg_listagg_overflow",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_mixed",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_sets_nested",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_with_rollup",
+  "dialect": "mysql",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.group/Group.expressions: 2 items != 1",
+   "/Select.group/Group.rollup: [Rollup()] != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_with_totals",
+  "dialect": "clickhouse",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "group.with_totals",
+    "how": "approximated",
+    "detail": "WITH TOTALS shares the with_totals flag with MySQL WITH ROLLUP",
+    "snippet": "GROUP BY region WITH TOTALS"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_all",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_grp_alias",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_asof",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_asof_match",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "join.asof_two_conditions",
+    "how": "dropped",
+    "detail": "ASOF MATCH_CONDITION and ON both given; JoinedTable has one condition slot",
+    "snippet": "ASOF JOIN quotes AS q MATCH_CONDITION (t.ts >= q.ts) ON t.sym = q.sym"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_lateral",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.joins[0]/Join.this/Lateral.alias: TableAlias(recent) != None",
+   "/Select.joins[0]/Join.this/Lateral.this/Subquery.alias: None != TableAlias(recent)"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_left_lateral_on_true",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.joins[0]/Join.this/Lateral.alias: TableAlias(l) != None",
+   "/Select.joins[0]/Join.this/Lateral.this/Subquery.alias: None != TableAlias(l)"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_unnest_offset",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "alias.columns_without_name",
+    "how": "approximated",
+    "detail": "column aliases without a table alias: TableAlias.name is required; held as ''",
+    "snippet": "UNNEST(t.events) AS e WITH OFFSET AS o"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_unnest_ordinality",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.from_/From.this/Unnest.alias/TableAlias.columns: 1 items != 2",
+   "/Select.from_/From.this/Unnest.offset: Identifier(n) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_lateral_flatten",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.expressions[0]/Cast.this/JSONExtract.requires_json: True != None",
+   "/Select.expressions[0]/Cast.this/JSONExtract.variant_extract: True != None",
+   "/Select.expressions[0]/Cast.to/DataType.this: <DType.TEXT: 'TEXT'> != <DType.VARCHAR: 'VARCHAR'>"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_lateral_view_posexplode",
+  "dialect": "hive",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.joins: None != [Join(\n  this=Unnest(\n    expressions=[\n",
+   "/Select.laterals: [Lateral(\n  this=Posexplode(\n    this=Co != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_array_join",
+  "dialect": "clickhouse",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "alias.columns_without_name",
+    "how": "approximated",
+    "detail": "column aliases without a table alias: TableAlias.name is required; held as ''",
+    "snippet": "ARRAY JOIN tags AS tag"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_generate_series",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_values",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_pivot",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.from_/From.this/Table.pivots: [Pivot(\n  expressions=[\n    Sum(\n      t != None",
+   "/Select.from_/From.this/Table.this/Identifier.this: 'monthly_sales' != '__pivot__'"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_pivot_any",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "expr.unhandled",
+    "how": "opaque",
+    "detail": "sqlglot PivotAny has no CAM node",
+    "snippet": "ANY ORDER BY month"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_unpivot",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.from_/From.this/Table.pivots: [Pivot(\n  expressions=[\n    Identifier(t != None",
+   "/Select.from_/From.this/Table.this/Identifier.this: 't' != '__pivot__'"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_pivot_duckdb",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "other:Pivot"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "out_of_scope",
+  "out_of_scope_statements": [
+   "Pivot"
+  ]
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_match_recognize",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.from_/From.this: MatchRecognize != Table"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_time_travel_at",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.from_/From.this/Table.when: HistoricalData(AT (TIMESTAMP => CAST('2024-01-01' AS TI) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_time_travel_system",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.from_/From.this/Table.version: Version(FOR TIMESTAMP AS OF CAST('2024-01-01' AS) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_tablesample",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.from_/From.this/Table.sample: TableSample(TABLESAMPLE BERNOULLI (10 PERCENT) SEED ) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_cross_apply",
+  "dialect": "tsql",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.joins[0]/Join.this/Lateral.alias: TableAlias(x) != None",
+   "/Select.joins[0]/Join.this/Lateral.cross_apply: True != None",
+   "/Select.joins[0]/Join.this/Lateral.this/Subquery.alias: None != TableAlias(x)"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_positional",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.joins[0]/Join.method: 'POSITIONAL' != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_semi_anti",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_natural_full",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_nested_join",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_using_alias",
+  "dialect": "postgres",
+  "sqlglot_parsed": false,
+  "status": "sqlglot_failed",
+  "error": "ParseError: Invalid expression / Unexpected token. Line 1, Col: 39."
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_outer_marker",
+  "dialect": "oracle",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "column.outer_join_mark",
+    "how": "dropped",
+    "detail": "Oracle (+) marker on a column in WHERE: outer_marker lives only on JoinedTable",
+    "snippet": "b.aid (+)"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_json_table",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.from_/From.this/Table.this/JSONTable.schema/JSONSchema.expressions: 2 items != 1"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_from_rows_from",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "other:unmappable:from.rows_from"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "from.rows_from",
+    "how": "statement",
+    "detail": "ROWS FROM (f(), g()): TableFunctionRef holds one call",
+    "snippet": "ROWS FROM (GENERATE_SERIES(1, 3), GENERATE_SERIES(1, 2)) AS t(a, b)"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": [
+   "unmappable:from.rows_from"
+  ]
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_variant_path",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.expressions[0]/Cast.this/JSONExtract.expression: JSONPath != Literal",
+   "/Select.expressions[0]/Cast.this/JSONExtract.requires_json: True != None",
+   "/Select.expressions[0]/Cast.this/JSONExtract.variant_extract: True != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_json_arrows",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_any_array",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.where/Where.this/And.expression/NEQ.expression/All.this: Select != Subquery"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_is_distinct",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_interval_arith",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_extract_epoch",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_interval_week",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "render failed: ParseError: INTERVAL expression expected but got ''1''"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_interval_ns",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "interval.unit",
+    "how": "opaque",
+    "detail": "interval unit DECADE not in TimeUnit",
+    "snippet": "INTERVAL '1' DECADE"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_cast_types",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_safe_cast_struct",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_bracket_offset",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "path.index_base",
+    "how": "dropped",
+    "detail": "OFFSET()/ORDINAL()/SAFE_ index: PathStep has no index base or safe flag",
+    "snippet": "arr[SAFE_ORDINAL(1)]"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_lambda",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.expressions[0]/Transform.expression/Lambda.this/Add.this: Identifier != Column",
+   "/Select.expressions[1]/ArrayFilter.expression/Lambda.this/GT.this: Identifier != Column"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_struct_map",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.expressions[1]/ToMap.this/Struct.expressions[0]/PropertyEQ.this: Literal != Identifier"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_like_escape_any",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.where/Where.this/Or.expression/ILike.expression/Any.this: Array != Tuple"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_regex_ops",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "pattern.regex_ilike",
+    "how": "opaque",
+    "detail": "case-insensitive regex match has no PatternOp",
+    "snippet": "name ~* 'b$'"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_collate_tz",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.expressions[0]/Collate.expression: Identifier != Var"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_numeric_literals",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "literal.exact_decimal",
+    "how": "approximated",
+    "detail": "a float cannot hold this numeric literal exactly; held as text with a decimal data_type",
+    "snippet": "1.50"
+   },
+   {
+    "code": "literal.exact_decimal",
+    "how": "approximated",
+    "detail": "a float cannot hold this numeric literal exactly; held as text with a decimal data_type",
+    "snippet": "1e-3"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_typed_literals",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_params",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_tsql_params",
+  "dialect": "tsql",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.where/Where.this/EQ.expression: Parameter != Placeholder"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_iff_div0",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.expressions[1]/If.false/Div.expression: Column != Literal",
+   "/Select.expressions[1]/If.false/Div.this: Column != And",
+   "/Select.expressions[1]/If.this/And.expression/Not.this/Is.this: Column != And"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_safe_divide",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_null_safe_eq",
+  "dialect": "mysql",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_quoted_case",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_row_compare",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_between_symmetric",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_expr_array_slice",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "path.slice",
+    "how": "opaque",
+    "detail": "arr[a:b] slice has no PathStep",
+    "snippet": "arr[2:3]"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_distinct_on",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_recursive_search",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.with_/With.cycle: RecursiveWithSearch(CYCLE id SET is_cycle USING path) != None",
+   "/Select.with_/With.search: RecursiveWithSearch(SEARCH DEPTH FIRST BY id SET ord) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_cte_materialized",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_union_by_name",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_setops_precedence",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_fetch_ties",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.limit/Fetch.limit_options: LimitOptions(ROWS WITH TIES) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_top_percent",
+  "dialect": "tsql",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.limit/Limit.limit_options: LimitOptions(PERCENT WITH TIES) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_limit_by",
+  "dialect": "clickhouse",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_prewhere_final",
+  "dialect": "clickhouse",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "select.settings",
+    "how": "dropped",
+    "detail": "SELECT settings has no slot",
+    "snippet": "SELECT * FROM t FINAL PREWHERE d = today() WHERE x > 1 SETTINGS max_threads = 4"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_connect_by",
+  "dialect": "oracle",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.order: Order(ORDER SIBLINGS BY name NULLS LAST) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_select_into",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "select.into",
+    "how": "dropped",
+    "detail": "SELECT into has no slot",
+    "snippet": "INTO new_table"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_distribute_sort",
+  "dialect": "hive",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "select.distribute_by",
+    "how": "dropped",
+    "detail": "SELECT distribute has no slot",
+    "snippet": "DISTRIBUTE BY k"
+   },
+   {
+    "code": "select.sort_by",
+    "how": "dropped",
+    "detail": "SELECT sort has no slot",
+    "snippet": "SORT BY v"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_for_update",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.locks: [Lock(update=True, wait=False)] != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_select_as_struct",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_star_except_replace",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_star_exclude_rename",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_columns_regex",
+  "dialect": "duckdb",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_for_json",
+  "dialect": "tsql",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "select.for_xml_json",
+    "how": "dropped",
+    "detail": "SELECT for_ has no slot",
+    "snippet": "FOR JSON PATH"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_index_hint",
+  "dialect": "mysql",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "select_statement"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Select.from_/From.this/Table.hints: [IndexTableHint(\n  this=USE,\n  expressio != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_values_order",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [],
+  "bare_expressions": 1,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   ": Values != Subquery"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_q_nested_limit",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "other:unmappable:query.nested_modifiers"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "query.nested_modifiers",
+    "how": "statement",
+    "detail": "(query ORDER BY/LIMIT) ORDER BY/LIMIT: a parenthesized query with its own modifiers has no node",
+    "snippet": "(SELECT * FROM t ORDER BY a LIMIT 10) ORDER BY b LIMIT 5"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": [
+   "unmappable:query.nested_modifiers"
+  ]
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_insert_on_conflict",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "insert"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Insert.conflict/OnConflict.action: Var(DO UPDATE) != None",
+   "/Insert.conflict/OnConflict.conflict_keys[0]: Ordered != Identifier",
+   "/Insert.conflict/OnConflict.where: Where(WHERE t.v <> EXCLUDED.v) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_insert_select_cte",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "insert"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_insert_overwrite",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "insert"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_insert_all",
+  "dialect": "oracle",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "other:MultitableInserts"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "out_of_scope",
+  "out_of_scope_statements": [
+   "MultitableInserts"
+  ]
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_replace_into",
+  "dialect": "mysql",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [
+   "REPLACE"
+  ],
+  "statement_kinds": [
+   "other:Command"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "sqlglot_unsupported",
+  "out_of_scope_statements": [
+   "Command"
+  ]
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_update_from",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "update"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Update.returning: Returning(RETURNING t.*) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_delete_using",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "delete"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_merge_full",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "merge"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Merge.whens: Whens(WHEN MATCHED AND s.del THEN DELETE WHEN ) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_merge_by_source",
+  "dialect": "tsql",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "merge"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Merge.whens: Whens(WHEN NOT MATCHED BY SOURCE THEN DELETE) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_merge_star",
+  "dialect": "databricks",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "other:unmappable:merge.update_star"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "merge.update_star",
+    "how": "statement",
+    "detail": "UPDATE SET * has no slot",
+    "snippet": "UPDATE  SET *"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": [
+   "unmappable:merge.update_star"
+  ]
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_ctas",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "create"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Create.exists: True != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_view_cols",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "create"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Create.replace: True != None",
+   "/Create.this: Schema != Table"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_matview",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "create"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Create.properties: Properties() != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_temp_table",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "create"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Create.properties: Properties() != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_temp_view",
+  "dialect": "spark",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "create"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "create.temporary_view",
+    "how": "dropped",
+    "detail": "TEMPORARY VIEW has no CreateKind",
+    "snippet": "TEMPORARY"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_transient",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "create"
+  ],
+  "bare_expressions": 0,
+  "misfits": [
+   {
+    "code": "create.table_constraint",
+    "how": "dropped",
+    "detail": "table-level PrimaryKey has no slot",
+    "snippet": "PRIMARY KEY (id)"
+   }
+  ],
+  "check_query": [],
+  "status": "misfit",
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_partitioned",
+  "dialect": "bigquery",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "create"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Create.properties: Properties(CLUSTER BY (c) WITH (PARTITIONED_BY=DATE) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_create_dynamic",
+  "dialect": "snowflake",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "create"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "clean",
+  "round_trip": "ok",
+  "render_diff": [
+   "/Create.properties: Properties(WITH (TARGET_LAG='1 hour', WAREHOUSE=wh)) != None"
+  ],
+  "out_of_scope_statements": []
+ },
+ {
+  "source": "probe",
+  "id": "probe_st_grant",
+  "dialect": "postgres",
+  "sqlglot_parsed": true,
+  "sqlglot_unsupported": [],
+  "statement_kinds": [
+   "other:Grant"
+  ],
+  "bare_expressions": 0,
+  "misfits": [],
+  "check_query": [],
+  "status": "out_of_scope",
+  "out_of_scope_statements": [
+   "Grant"
+  ]
+ }
+]

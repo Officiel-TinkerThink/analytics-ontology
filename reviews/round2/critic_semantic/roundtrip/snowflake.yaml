@@ -1,0 +1,40 @@
+# Snowflake semantic view written back from snowflake.cam.yaml, canonical fields only.
+name: finance_sv
+description: Finance semantic view
+# LOST: execute_as CALLER (AccessPolicy execution has no value), tag values, imports, max_staleness, top-level LOD fact
+variables: [{name: target_currency, data_type: varchar, default_value: USD}]
+tables:
+  - name: accounts
+    base_table: {database: fin, schema: core, table: accounts}
+    primary_key: {columns: [account_id]}
+    dimensions:
+      - {name: account_type, expr: acct_type, data_type: varchar, is_enum: true, sample_values: [CHK, SAV]}
+      - {name: owner_name, expr: owner_name, cortex_search_service: {service: owner_search, database: fin, schema: search}}   # LOST: literal_column
+      - {name: is_active, expr: status = 'A', data_type: boolean}   # LOST: labels [filter]
+  - name: balances
+    base_table: {database: fin, schema: core, table: daily_balance}
+    unique_keys: [{columns: [account_id, as_of_date]}]   # recovered only by reading a RowConstructor entity
+    time_dimensions: [{name: as_of, expr: as_of_date, data_type: date, synonyms: [snapshot date]}]
+    facts:
+      - {name: balance, expr: balance}
+      - {name: balance_local, expr: balance_local}        # LOST: private_access (hidden means "not listed", not "not queryable")
+    dimensions: [{name: currency_code, expr: currency_code}]   # was a fact; Snowflake facts are not groupable
+    metrics:
+      - {name: closing_balance, expr: SUM(balances.balance), non_additive_dimensions: [{table: balances, dimension: as_of, sort_direction: ascending, null_order: last}]}
+        # WRONG unless the adapter maps choose=last <-> descending consistently; CAM has no sort_direction
+      - {name: avg_balance_7d, expr: "AVG(total_balance_daily) OVER (ORDER BY as_of ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)"}   # LOST: PARTITION BY EXCLUDING; helper metric invented
+      - {name: closing_balance_via_owner, expr: SUM(balances.balance)}   # LOST: using_relationships
+    filters: [{name: recent, expr: "as_of_date >= DATEADD(day, -90, CURRENT_DATE)"}]
+relationships:
+  - {name: balances_to_accounts, left_table: balances, right_table: accounts, relationship_columns: [{left_column: account_id, right_column: account_id}]}
+  - name: balances_to_fx
+    left_table: balances
+    right_table: fx_rates
+    relationship_columns:
+      - {left_column: currency_code, right_column: from_ccy, type: asof}   # WRONG: match is per relationship, so both columns come back asof
+      - {left_column: as_of_date, right_column: valid_from, type: asof}
+metrics:
+  - {name: closing_balance_usd, expr: "SUM(balances.balance * fx_rates.rate)"}
+  - {name: balance_per_account, expr: "balances.closing_balance / COUNT(DISTINCT accounts.account_id)"}
+verified_queries: [{name: q1, question: "What is the closing balance by account type?", sql: "SELECT ...", verified_at: 1765400000, verified_by: Ana, use_as_onboarding_question: true}]
+custom_instructions: Always round money to 2 decimals.   # LOST: module split sql_generation / question_categorization

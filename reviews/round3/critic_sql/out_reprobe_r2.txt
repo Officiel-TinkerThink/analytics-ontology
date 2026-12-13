@@ -1,0 +1,380 @@
+== C01 [postgres] SELECT a, (SELECT max(u.y) FROM u WHERE u.k = t.k) FROM t
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}},{"kind":"expression_item","value":{"kind":"subquery","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"aggregate_call","name":"max","args":[{"kind":"column_ref","qualifier":["u"],"column":"y"}]}}],"from_items":[{"kind":"table_ref","path":["u"]}],"where":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["u"],"column":
+== C02 [postgres] SELECT a FROM t WHERE EXISTS (SELECT 1 FROM u WHERE u.k=t.k) AND t.x > (SELECT avg(y) FROM u WHERE u.k=t.k)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}}],"from_items":[{"kind":"table_ref","path":["t"]}],"where":{"kind":"logical","op":"and","operands":[{"kind":"exists","subquery":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"literal","value":1}}],"from_items":[{"kind":"table_ref","path":["u"]}],"where":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["u"],"column":"k"},"
+== C03 [postgres] SELECT a FROM t GROUP BY a HAVING count(*) > (SELECT count(*) FROM u WHERE u.k = t.a)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}}],"from_items":[{"kind":"table_ref","path":["t"]}],"group_by":{"kind":"group_by","elements":[{"kind":"grouping_expr","value":{"kind":"column_ref","column":"a"}}]},"having":{"kind":"comparison","op":"gt","left":{"kind":"aggregate_call","name":"count","args":[{"kind":"star"}]},"right":{"kind":"subquery","query":{"kind":"select","select":[{"kind":"expression_item","valu
+== C04 [postgres] SELECT * FROM t JOIN u ON u.k = t.k AND u.v > (SELECT avg(v) FROM u u2 WHERE u2.k = t.k)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"inner","left":{"kind":"table_ref","path":["t"]},"right":{"kind":"table_ref","path":["u"]},"condition":{"kind":"logical","op":"and","operands":[{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["u"],"column":"k"},"right":{"kind":"column_ref","qualifier":["t"],"column":"k"}},{"kind":"comparison","op":"gt","left":{"kind":"
+== L01 [postgres] SELECT * FROM t, LATERAL (SELECT * FROM u WHERE u.k = t.k ORDER BY u.v DESC LIMIT 3) s
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["t"]},{"kind":"derived_table","query":{"kind":"select","order_by":[{"kind":"sort_key","value":{"kind":"column_ref","qualifier":["u"],"column":"v"},"direction":"desc"}],"limit":{"kind":"row_limit","count":{"kind":"literal","value":3}},"select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["u"]}],"where":{"kin
+== L02 [postgres] SELECT * FROM t CROSS JOIN LATERAL UNNEST(t.arr) WITH ORDINALITY AS x(v, i)
+   misfits=[] other=[] rt=DIFF ('root.Select.joins[0].Join.this.Lateral.this.Unnest.offset', 'Identifier != bool') cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"cross","left":{"kind":"table_ref","path":["t"]},"right":{"kind":"table_function_ref","calls":[{"kind":"table_function_call","name":"unnest","args":[{"kind":"column_ref","qualifier":["t"],"column":"arr"}]}],"alias":{"kind":"table_alias","name":"x","columns":["v"]},"lateral":true}}]}}
+== L03 [postgres] SELECT * FROM t, LATERAL generate_series(1, t.n) AS g(i)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["t"]},{"kind":"table_function_ref","calls":[{"kind":"table_function_call","name":"generate_series","args":[{"kind":"literal","value":1},{"kind":"column_ref","qualifier":["t"],"column":"n"}]}],"alias":{"kind":"table_alias","name":"g","columns":["i"]},"lateral":true}]}}
+== L04 [postgres] SELECT * FROM t LEFT JOIN LATERAL (SELECT 1 AS x) s ON TRUE
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"left","left":{"kind":"table_ref","path":["t"]},"right":{"kind":"derived_table","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"literal","value":1},"alias":"x"}]},"alias":{"kind":"table_alias","name":"s"},"lateral":true},"condition":{"kind":"literal","value":true}}]}}
+== R01 [postgres] WITH RECURSIVE r(id,p) AS (SELECT id, parent FROM tree WHERE parent IS NULL UNION ALL SELECT t.id, t.parent FROM tree t JOIN r ON t.parent = r.id) SEARCH DEPTH FIRST BY id SET ord CYCLE id SET is_cycle USING path SELECT * FROM r
+   misfits=[] other=[] rt=unrendered(search/cycle) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","with_":{"kind":"with_clause","recursive":true,"ctes":[{"kind":"common_table_expression","name":"r","columns":["id","p"],"query":{"kind":"set_operation","op":"union","all":true,"left":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"id"}},{"kind":"expression_item","value":{"kind":"column_ref","column":"parent"}}],"from_items":[{"kind":"table_ref","path":["tree"]}],"where":{"kind":"is","value":{"kind":"
+== R02 [postgres] WITH RECURSIVE even AS (SELECT 0 AS n UNION ALL SELECT n+1 FROM odd WHERE n<10), odd AS (SELECT n+1 AS n FROM even) SELECT * FROM even
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","with_":{"kind":"with_clause","recursive":true,"ctes":[{"kind":"common_table_expression","name":"even","query":{"kind":"set_operation","op":"union","all":true,"left":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"literal","value":0},"alias":"n"}]},"right":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"operator","op":"add","operands":[{"kind":"column_ref","column":"n"},{"kind":"literal","value":1}]}}
+== R03 [postgres] WITH d AS (DELETE FROM t WHERE x < 0 RETURNING *) SELECT count(*) FROM d
+   misfits=[] other=[] rt=unrendered(query delete) cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"select_statement","query":{"kind":"select","with_":{"kind":"with_clause","ctes":[{"kind":"common_table_expression","name":"d","query":{"kind":"delete","target":{"kind":"table_ref","path":["t"]},"where":{"kind":"comparison","op":"lt","left":{"kind":"column_ref","column":"x"},"right":{"kind":"literal","value":0}},"returning":[{"kind":"star_item","star":{"kind":"star"}}]}}]},"select":[{"kind":"expression_item","value":{"kind":"aggregate_call","name":"count","args":[{"kind":"star"}]}}],"fro
+== R04 [clickhouse] WITH 10 AS n SELECT n FROM t
+   misfits=['cte.scalar(statement): 10 AS n'] other=['unmappable:cte.scalar'] rt=DIFF None cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"other_statement","text":"WITH 10 AS n SELECT n FROM t","statement_type":"unmappable:cte.scalar"}
+== J01 [postgres] SELECT * FROM a LEFT JOIN (b JOIN c ON b.id = c.bid) ON a.id = b.aid
+   misfits=[] other=[] rt=DIFF ('root.Select.joins[0].Join.this', 'Subquery != Table') cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"left","left":{"kind":"table_ref","path":["a"]},"right":{"kind":"joined_table","join_type":"inner","left":{"kind":"table_ref","path":["b"]},"right":{"kind":"table_ref","path":["c"]},"condition":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["b"],"column":"id"},"right":{"kind":"column_ref","qualifier":["c"],"column":"b
+== J02 [postgres] SELECT j.id FROM (a JOIN b USING (id)) AS j
+   misfits=[] other=[] rt=unrendered(join extras) cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","qualifier":["j"],"column":"id"}}],"from_items":[{"kind":"joined_table","join_type":"inner","left":{"kind":"table_ref","path":["a"]},"right":{"kind":"table_ref","path":["b"]},"using":["id"],"alias":{"kind":"table_alias","name":"j"}}]}}
+== J03 [postgres] SELECT id FROM a FULL JOIN b USING (id)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"id"}}],"from_items":[{"kind":"joined_table","join_type":"full","left":{"kind":"table_ref","path":["a"]},"right":{"kind":"table_ref","path":["b"]},"using":["id"]}]}}
+== J04 [postgres] SELECT * FROM a NATURAL LEFT JOIN b
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"left","left":{"kind":"table_ref","path":["a"]},"right":{"kind":"table_ref","path":["b"]},"natural":true}]}}
+== J05 [postgres] -- NATURAL JOIN b USING (x) ON ... (illegal)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=invalid-accepted
+   cam: 
+== J06 [spark] SELECT * FROM a LEFT SEMI JOIN b ON a.k = b.k
+   misfits=[] other=[] rt=DIFF ('root.Select.joins[0].Join.side', 'str != NoneType') cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"left_semi","left":{"kind":"table_ref","path":["a"]},"right":{"kind":"table_ref","path":["b"]},"condition":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["a"],"column":"k"},"right":{"kind":"column_ref","qualifier":["b"],"column":"k"}}}]}}
+== J07 [postgres] SELECT * FROM a WHERE a.k NOT IN (SELECT k FROM b)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["a"]}],"where":{"kind":"not","operand":{"kind":"in","value":{"kind":"column_ref","qualifier":["a"],"column":"k"},"subquery":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"k"}}],"from_items":[{"kind":"table_ref","path":["b"]}]}}}}}
+== J08 [snowflake] SELECT * FROM trades t ASOF JOIN quotes q MATCH_CONDITION (t.ts >= q.ts) ON t.sym = q.sym
+   misfits=[] other=[] rt=unrendered(join extras) cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"inner","left":{"kind":"table_ref","path":["trades"],"alias":{"kind":"table_alias","name":"t"}},"right":{"kind":"table_ref","path":["quotes"],"alias":{"kind":"table_alias","name":"q"}},"condition":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["t"],"column":"sym"},"right":{"kind":"column_ref","qualifier":["q"],"column
+== J09 [duckdb] SELECT * FROM trades t ASOF LEFT JOIN quotes q ON t.sym = q.sym AND t.ts >= q.ts
+   misfits=[] other=[] rt=unrendered(join extras) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"left","left":{"kind":"table_ref","path":["trades"],"alias":{"kind":"table_alias","name":"t"}},"right":{"kind":"table_ref","path":["quotes"],"alias":{"kind":"table_alias","name":"q"}},"condition":{"kind":"logical","op":"and","operands":[{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["t"],"column":"sym"},"right":{"kind
+== J10 [postgres] SELECT * FROM a JOIN b ON a.ts BETWEEN b.s AND b.e
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=noncanon
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"inner","left":{"kind":"table_ref","path":["a"]},"right":{"kind":"table_ref","path":["b"]},"condition":{"kind":"between","value":{"kind":"column_ref","qualifier":["a"],"column":"ts"},"low":{"kind":"column_ref","qualifier":["b"],"column":"s"},"high":{"kind":"column_ref","qualifier":["b"],"column":"e"}}}]}}
+== J11 [clickhouse] SELECT * FROM t ANY LEFT JOIN u USING (k)
+   misfits=[] other=[] rt=DIFF ('root.Select.joins[0].Join.kind', 'str != NoneType') cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"left","left":{"kind":"table_ref","path":["t"]},"right":{"kind":"table_ref","path":["u"]},"using":["k"],"strictness":"any"}]}}
+== J12 [oracle] SELECT * FROM a, b WHERE a.id = b.id(+)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["a"]},{"kind":"table_ref","path":["b"]}],"where":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["a"],"column":"id"},"right":{"kind":"column_ref","qualifier":["b"],"column":"id","outer_join_marker":true}}}}
+== J13 [tsql] SELECT * FROM t CROSS APPLY dbo.fn(t.id) f
+   misfits=['lateral.kind(statement): CROSS APPLY dbo.fn(t.id) AS f'] other=['unmappable:lateral.kind'] rt=DIFF None cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"other_statement","text":"SELECT * FROM t CROSS APPLY dbo.fn(t.id) AS f","statement_type":"unmappable:lateral.kind"}
+== J14 [duckdb] SELECT * FROM a POSITIONAL JOIN b
+   misfits=[] other=[] rt=unrendered(join positional) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"positional","left":{"kind":"table_ref","path":["a"]},"right":{"kind":"table_ref","path":["b"]}}]}}
+== G01 [postgres] SELECT a, GROUPING(b), GROUPING_ID(b,c), sum(x) FROM t GROUP BY a, ROLLUP(b,(c,d)), CUBE(e), GROUPING SETS ((f,g), ROLLUP(h), ())
+   misfits=[] other=[] rt=unrendered(gel grouping_set) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}},{"kind":"expression_item","value":{"kind":"aggregate_call","name":"grouping","args":[{"kind":"column_ref","column":"b"}]}},{"kind":"expression_item","value":{"kind":"aggregate_call","name":"grouping_id","args":[{"kind":"column_ref","column":"b"},{"kind":"column_ref","column":"c"}]}},{"kind":"expression_item","value":{"kind":"aggregate_call","name":"sum","args":[{"ki
+== G02 [postgres] GROUP BY GROUPING SETS (a, (a))
+   SQLGLOT_ERROR ParseError: Invalid expression / Unexpected token. Line 1, Col: 8.
+== G03 [mysql] SELECT a, b, sum(x) FROM t GROUP BY a, b WITH ROLLUP
+   misfits=[] other=[] rt=DIFF ('root.Select.group.Group.expressions', 'len 2 != 1') cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}},{"kind":"expression_item","value":{"kind":"column_ref","column":"b"}},{"kind":"expression_item","value":{"kind":"aggregate_call","name":"sum","args":[{"kind":"column_ref","column":"x"}]}}],"from_items":[{"kind":"table_ref","path":["t"]}],"group_by":{"kind":"group_by","elements":[{"kind":"rollup","elements":[{"kind":"grouping_expr","value":{"kind":"column_ref","colum
+== A01 [postgres] SELECT count(*) FILTER (WHERE x>0), sum(x) FILTER (WHERE y) OVER (PARTITION BY g) FROM t
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"aggregate_call","name":"count","args":[{"kind":"star"}],"filter":{"kind":"comparison","op":"gt","left":{"kind":"column_ref","column":"x"},"right":{"kind":"literal","value":0}}}},{"kind":"expression_item","value":{"kind":"window_call","function":{"kind":"aggregate_call","name":"sum","args":[{"kind":"column_ref","column":"x"}],"filter":{"kind":"column_ref","column":"y"}},"window":{"kind":"windo
+== A02 [postgres] SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY x), rank(5) WITHIN GROUP (ORDER BY x), mode() WITHIN GROUP (ORDER BY y) FROM t
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"aggregate_call","name":"percentile_cont","args":[{"kind":"literal","value":"0.5","numeric":"exact"}],"within_group":[{"kind":"sort_key","value":{"kind":"column_ref","column":"x"}}]}},{"kind":"expression_item","value":{"kind":"aggregate_call","name":"rank","args":[{"kind":"literal","value":5}],"within_group":[{"kind":"sort_key","value":{"kind":"column_ref","column":"x"}}]}},{"kind":"expression
+== A03 [bigquery] SELECT ARRAY_AGG(x IGNORE NULLS ORDER BY y LIMIT 10) FROM t
+   misfits=['expr.unhandled(opaque): x ORDER BY y LIMIT 10'] other=[] rt=unrendered(opaque) cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"aggregate_call","name":"array_agg","args":[{"kind":"opaque","text":"x ORDER BY y LIMIT 10","dialect":"bigquery","reason":"expr.unhandled: sqlglot Limit has no CAM node"}],"null_treatment":"ignore"}}],"from_items":[{"kind":"table_ref","path":["t"]}]}}
+== A04 [clickhouse] SELECT quantiles(0.5, 0.9)(x) FROM t
+   misfits=[] other=[] rt=DIFF ('root.Select.expressions[0]', 'ParameterizedAgg != AnonymousAggFunc') cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"aggregate_call","name":"quantiles","args":[{"kind":"keyword","word":"quantiles"},{"kind":"literal","value":"0.5","numeric":"exact"},{"kind":"literal","value":"0.9","numeric":"exact"},{"kind":"column_ref","column":"x"}]}}],"from_items":[{"kind":"table_ref","path":["t"]}]}}
+== A05 [oracle] SELECT LISTAGG(x, ',') WITHIN GROUP (ORDER BY x) ON OVERFLOW TRUNCATE '...' WITH COUNT FROM t
+   SQLGLOT_ERROR ParseError: Invalid expression / Unexpected token. Line 1, Col: 51.
+== A06 [bigquery] SELECT ANY_VALUE(name HAVING MAX amount) FROM t
+   misfits=['expr.unhandled(opaque): name HAVING MAX amount'] other=[] rt=unrendered(opaque) cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"aggregate_call","name":"any_value","args":[{"kind":"opaque","text":"name HAVING MAX amount","dialect":"bigquery","reason":"expr.unhandled: sqlglot HavingMax has no CAM node"}]}}],"from_items":[{"kind":"table_ref","path":["t"]}]}}
+== W01 [postgres] SELECT sum(x) OVER w2 FROM t WINDOW w1 AS (PARTITION BY a), w2 AS (w1 ORDER BY b RANGE BETWEEN INTERVAL '7' DAY PRECEDING AND CURRENT ROW EXCLUDE TIES)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"window_call","function":{"kind":"aggregate_call","name":"sum","args":[{"kind":"column_ref","column":"x"}]},"window":{"kind":"window_spec","base_window":"w2"},"by_reference":true}}],"from_items":[{"kind":"table_ref","path":["t"]}],"windows":[{"kind":"window_spec","name":"w1","partition_by":[{"kind":"column_ref","column":"a"}]},{"kind":"window_spec","name":"w2","base_window":"w1","order_by":[{"
+== W02 [snowflake] SELECT LAST_VALUE(x IGNORE NULLS) OVER (ORDER BY d), LAG(x) IGNORE NULLS OVER (ORDER BY d) FROM t
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"window_call","function":{"kind":"window_function_call","name":"last_value","args":[{"kind":"column_ref","column":"x"}],"null_treatment":"ignore"},"window":{"kind":"window_spec","order_by":[{"kind":"sort_key","value":{"kind":"column_ref","column":"d"}}],"frame":{"kind":"window_frame","unit":"rows","start":{"kind":"frame_bound","bound":"unbounded_preceding"},"end":{"kind":"frame_bound","bound":
+== W03 [postgres] SELECT a, sum(sum(x)) OVER () / sum(x) FROM t GROUP BY a
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}},{"kind":"expression_item","value":{"kind":"operator","op":"div","operands":[{"kind":"window_call","function":{"kind":"aggregate_call","name":"sum","args":[{"kind":"aggregate_call","name":"sum","args":[{"kind":"column_ref","column":"x"}]}]},"window":{"kind":"window_spec"}},{"kind":"aggregate_call","name":"sum","args":[{"kind":"column_ref","column":"x"}]}]}}],"from_it
+== W04 [postgres] SELECT count(*) OVER w FROM t WINDOW w AS (ORDER BY x ROWS 2 PRECEDING) -- OVER w vs OVER (w)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"window_call","function":{"kind":"aggregate_call","name":"count","args":[{"kind":"star"}]},"window":{"kind":"window_spec","base_window":"w"},"by_reference":true}}],"from_items":[{"kind":"table_ref","path":["t"]}],"windows":[{"kind":"window_spec","name":"w","order_by":[{"kind":"sort_key","value":{"kind":"column_ref","column":"x"}}],"frame":{"kind":"window_frame","unit":"rows","start":{"kind":"f
+== W05 [snowflake] SELECT a FROM t QUALIFY row_number() OVER (PARTITION BY a ORDER BY b DESC NULLS LAST) = 1
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}}],"from_items":[{"kind":"table_ref","path":["t"]}],"qualify":{"kind":"comparison","op":"eq","left":{"kind":"window_call","function":{"kind":"window_function_call","name":"row_number"},"window":{"kind":"window_spec","partition_by":[{"kind":"column_ref","column":"a"}],"order_by":[{"kind":"sort_key","value":{"kind":"column_ref","column":"b"},"direction":"desc","nulls":"
+== W06 [postgres] SELECT DISTINCT ON (a) a, b FROM t ORDER BY a, b DESC
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","order_by":[{"kind":"sort_key","value":{"kind":"column_ref","column":"a"}},{"kind":"sort_key","value":{"kind":"column_ref","column":"b"},"direction":"desc"}],"distinct":true,"distinct_on":[{"kind":"column_ref","column":"a"}],"select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}},{"kind":"expression_item","value":{"kind":"column_ref","column":"b"}}],"from_items":[{"kind":"table_ref","path":["t"]}]}}
+== W07 [postgres] SELECT sum(x) OVER (ORDER BY d GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING EXCLUDE CURRENT ROW) FROM t
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"window_call","function":{"kind":"aggregate_call","name":"sum","args":[{"kind":"column_ref","column":"x"}]},"window":{"kind":"window_spec","order_by":[{"kind":"sort_key","value":{"kind":"column_ref","column":"d"}}],"frame":{"kind":"window_frame","unit":"groups","start":{"kind":"frame_bound","bound":"preceding","offset":{"kind":"literal","value":1}},"end":{"kind":"frame_bound","bound":"followin
+== V01 [bigquery] SELECT * FROM t PIVOT (SUM(amt) AS s, COUNT(*) AS c FOR m IN ('JAN' AS jan, 'FEB' AS feb)) AS p
+   misfits=[] other=[] rt=unrendered(from pivot) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"pivot","source":{"kind":"table_ref","path":["t"]},"aggregates":[{"kind":"pivot_aggregate","call":{"kind":"aggregate_call","name":"sum","args":[{"kind":"column_ref","column":"amt"}]},"alias":"s"},{"kind":"pivot_aggregate","call":{"kind":"aggregate_call","name":"count","args":[{"kind":"star"}]},"alias":"c"}],"pivot_columns":[{"kind":"column_ref","column":"m"}],"values":
+== V02 [snowflake] SELECT * FROM t PIVOT (SUM(amt) FOR m IN (ANY ORDER BY m DESC)) DEFAULT ON NULL (0)
+   SQLGLOT_ERROR ParseError: Invalid expression / Unexpected token. Line 1, Col: 74.
+== V03 [oracle] SELECT * FROM t UNPIVOT ((v1, v2) FOR (n1, n2) IN ((a, b) AS ('x','y'), (c, d) AS ('z','w')))
+   misfits=[] other=[] rt=unrendered(from unpivot) cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"unpivot","source":{"kind":"table_ref","path":["t"]},"value_columns":["(v1, v2)"],"name_columns":["n1","n2"],"sources":[{"kind":"unpivot_column_group","columns":["a","b"],"alias":{"kind":"literal","value":"('x', 'y')"}},{"kind":"unpivot_column_group","columns":["c","d"],"alias":{"kind":"literal","value":"('z', 'w')"}}]}]}}
+== V04 [duckdb] UNPIVOT t ON COLUMNS(* EXCLUDE (id)) INTO NAME k VALUE v
+   misfits=[] other=['Pivot'] rt=DIFF None cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"other_statement","text":"UNPIVOT t ON COLUMNS(* EXCLUDE (id)) INTO NAME k VALUE v","statement_type":"Pivot"}
+== M01 [snowflake] SELECT * FROM t MATCH_RECOGNIZE (PARTITION BY s ORDER BY d MEASURES FINAL LAST(B.d) AS ed, MATCH_NUMBER() AS mn ONE ROW PER MATCH AFTER MATCH SKIP PAST LAST ROW PATTERN (A B+) DEFINE B AS price < PREV(price))
+   misfits=[] other=[] rt=unrendered(from match_recognize) cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"match_recognize","source":{"kind":"table_ref","path":["t"]},"partition_by":[{"kind":"column_ref","column":"s"}],"order_by":[{"kind":"sort_key","value":{"kind":"column_ref","column":"d"}}],"measures":[{"kind":"match_measure","value":{"kind":"aggregate_call","name":"last","args":[{"kind":"column_ref","qualifier":["B"],"column":"d"}]},"alias":"ed","semantics":"final"},{"
+== T01 [bigquery] SELECT * FROM t FOR SYSTEM_TIME AS OF TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR)
+   misfits=[] other=[] rt=unrendered(tableref extras) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["t"],"time_travel":{"kind":"time_travel","mode":"as_of_timestamp","point":{"kind":"function_call","name":"timestamp_sub","args":[{"kind":"function_call","name":"current_timestamp"},{"kind":"literal","value":"1"},{"kind":"keyword","word":"HOUR"}]},"point_kind":"TIMESTAMP"}}]}}
+== T02 [snowflake] SELECT * FROM t CHANGES (INFORMATION => APPEND_ONLY) AT (OFFSET => -3600) END (TIMESTAMP => '2024-01-01'::timestamp)
+   misfits=['table.changes(approximated): CHANGES (INFORMATION => APPEND_ONLY) AT (OFFSET => -3600) EN'] other=[] rt=unrendered(tableref extras) cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["t"],"time_travel":{"kind":"time_travel","mode":"changes"}}]}}
+== T03 [postgres] SELECT * FROM t TABLESAMPLE BERNOULLI (10) REPEATABLE (42)
+   misfits=[] other=[] rt=unrendered(tableref extras) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["t"],"sample":{"kind":"table_sample","method":"bernoulli","size":{"kind":"literal","value":10},"unit":"percent","seed":{"kind":"literal","value":42}}}]}}
+== T04 [clickhouse] SELECT * FROM t SAMPLE 0.1 OFFSET 0.5
+   misfits=[] other=[] rt=unrendered(tableref extras) cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"select_statement","query":{"kind":"select","limit":{"kind":"row_limit","offset":{"kind":"literal","value":"0.5","numeric":"exact"}},"select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["t"],"sample":{"kind":"table_sample","size":{"kind":"literal","value":"0.1","numeric":"exact"}}}]}}
+== T05 [duckdb] SELECT * FROM a JOIN b USING (k) USING SAMPLE 10%
+   misfits=['select.sample(held): TABLESAMPLE SYSTEM (10 PERCENT)'] other=[] rt=unrendered(block extras) cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"select_statement","query":{"kind":"select","unmodeled":[{"kind":"opaque_fragment","clause":"sample","text":"TABLESAMPLE SYSTEM (10 PERCENT)","reason":"select.sample","dialect":"duckdb"}],"select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"inner","left":{"kind":"table_ref","path":["a"]},"right":{"kind":"table_ref","path":["b"]},"using":["k"]}]}}
+== T06 [postgres] SELECT * FROM (VALUES (1,'a'),(2,'b')) AS v(id, name)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=noncanon
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"derived_table","query":{"kind":"values","rows":[[{"kind":"literal","value":1},{"kind":"literal","value":"a"}],[{"kind":"literal","value":2},{"kind":"literal","value":"b"}]]},"alias":{"kind":"table_alias","name":"v","columns":["id","name"]}}]}}
+== T07 [postgres] VALUES (1),(2) ORDER BY 1 LIMIT 1
+   misfits=[] other=[] rt=DIFF None cq=[]
+   note: r2 verdict=exact
+   cam: 
+== O01 [postgres] SELECT a FROM t UNION ALL SELECT a FROM u ORDER BY 1 LIMIT 5
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"set_operation","order_by":[{"kind":"sort_key","value":{"kind":"ordinal_ref","position":1}}],"limit":{"kind":"row_limit","count":{"kind":"literal","value":5}},"op":"union","all":true,"left":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}}],"from_items":[{"kind":"table_ref","path":["t"]}]},"right":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}}],"from_items":
+== O02 [bigquery] SELECT * FROM t LEFT UNION ALL BY NAME SELECT * FROM u
+   misfits=[] other=[] rt=unrendered(setop matching) cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"set_operation","op":"union","all":true,"left":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["t"]}]},"right":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["u"]}]},"matching":"by_name","outer":"left"}}
+== O03 [postgres] SELECT * FROM t EXCEPT CORRESPONDING BY (a, b) SELECT * FROM u
+   misfits=[] other=[] rt=unrendered(setop matching) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"set_operation","op":"except","left":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["t"]}]},"right":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["u"]}]},"matching":"by_name","match_columns":["a","b"]}}
+== Lm1 [tsql] SELECT TOP (@n) PERCENT WITH TIES a FROM t ORDER BY a
+   misfits=[] other=[] rt=unrendered(limit extras) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","order_by":[{"kind":"sort_key","value":{"kind":"column_ref","column":"a"}}],"limit":{"kind":"row_limit","count":{"kind":"parameter","style":"named","name":"n","prefix":"@"},"percent":true,"with_ties":true},"select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}}],"from_items":[{"kind":"table_ref","path":["t"]}]}}
+== Lm2 [postgres] SELECT a FROM t ORDER BY a OFFSET 10 ROWS FETCH NEXT ? ROWS WITH TIES
+   misfits=[] other=[] rt=unrendered(limit extras) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","order_by":[{"kind":"sort_key","value":{"kind":"column_ref","column":"a"}}],"limit":{"kind":"row_limit","count":{"kind":"parameter","style":"positional"},"offset":{"kind":"literal","value":10},"with_ties":true,"syntax":"fetch"},"select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}}],"from_items":[{"kind":"table_ref","path":["t"]}]}}
+== Lm3 [clickhouse] SELECT * FROM t ORDER BY ts DESC LIMIT 2 BY user_id LIMIT 10
+   SQLGLOT_ERROR ParseError: Found multiple 'LIMIT' clauses. Line 1, Col: 57.
+== N01 [mysql] a IS NOT DISTINCT FROM b  vs  a <=> b
+   SQLGLOT_ERROR ParseError: Invalid expression / Unexpected token. Line 1, Col: 31.
+== N02 [postgres] CASE status WHEN 'A' THEN 1 ELSE 0 END; CASE WHEN x IS NULL THEN COALESCE(y, NULLIF(z, 0)) END
+   misfits=[] other=[] rt=DIFF None cq=[]
+   note: r2 verdict=exact
+   cam: 
+== N04 [postgres] CAST(x AS DECIMAL(10,2)), TRY_CAST(y AS INT), DATE '2024-01-01', TIMESTAMP WITH TIME ZONE '2024-01-01 00:00+02'
+   SQLGLOT_ERROR ParseError: Invalid expression / Unexpected token. Line 1, Col: 25.
+== N05 [postgres] d + INTERVAL '1-2' YEAR TO MONTH
+   misfits=[] other=[] rt=DIFF None cq=[]
+   note: r2 verdict=exact
+   cam: 
+== N06 [duckdb] INTERVAL 5 NANOSECOND / EXTRACT(EPOCH FROM d) / DATE_TRUNC('isoweek', d)
+   misfits=[] other=[] rt=DIFF None cq=[]
+   note: r2 verdict=nofit
+   cam: 
+== N07 [postgres] ts AT TIME ZONE 'UTC', CONVERT_TIMEZONE('UTC','America/NY', ts)
+   SQLGLOT_ERROR ParseError: Invalid expression / Unexpected token. Line 1, Col: 22.
+== N08 [postgres] name COLLATE "C"
+   misfits=[] other=[] rt=DIFF None cq=[]
+   note: r2 verdict=exact
+   cam: 
+== S01 [snowflake] v:a.b[0]::string
+   misfits=[] other=[] rt=DIFF None cq=[]
+   note: r2 verdict=noncanon
+   cam: 
+== S02 [postgres] j->'a'->>'b'
+   misfits=[] other=[] rt=DIFF None cq=[]
+   note: r2 verdict=loss
+   cam: 
+== S03 [mysql] SELECT * FROM JSON_TABLE(doc, '$.items[*]' COLUMNS (rn FOR ORDINALITY, id INT PATH '$.id' NULL ON ERROR, NESTED PATH '$.tags[*]' COLUMNS (tag TEXT PATH '$')))
+   SQLGLOT_ERROR ParseError: Expecting ). Line 1, Col: 94.
+== S04 [snowflake] SELECT f.value FROM t, LATERAL FLATTEN(input => t.v:items, outer => TRUE) f
+   misfits=[] other=[] rt=DIFF ('root.Select.joins[0].Join.this.Lateral.this.Explode.this.Kwarg.expression.JSONExtract.requires_json', 'bool != NoneType') cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","qualifier":["f"],"column":"value"}}],"from_items":[{"kind":"table_ref","path":["t"]},{"kind":"table_function_ref","calls":[{"kind":"table_function_call","name":"explode","args":[{"kind":"named_argument","name":"input","value":{"kind":"path","base":{"kind":"column_ref","qualifier":["t"],"column":"v"},"steps":[{"kind":"path_step","accessor":"arrow","field":"items"}]}},{"kind":"name
+== S05 [duckdb] SELECT arr[2:3], [x*2 FOR x IN l IF x>1] FROM t
+   misfits=['expr.unhandled(opaque): x * 2 FOR x IN l IF x > 1'] other=[] rt=unrendered(path step bracket) cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"path","base":{"kind":"column_ref","column":"arr"},"steps":[{"kind":"path_step","accessor":"bracket","is_slice":true,"slice_start":{"kind":"literal","value":2},"slice_end":{"kind":"literal","value":3}}]}},{"kind":"expression_item","value":{"kind":"array","items":[{"kind":"opaque","text":"x * 2 FOR x IN l IF x > 1","dialect":"duckdb","reason":"expr.unhandled: sqlglot Comprehension has no CAM no
+== S06 [bigquery] SELECT STRUCT<a INT64, b STRING>(1, 'x'), ARRAY<INT64>[1,2], MAP {'k': 1}, TRANSFORM(arr, (x, i) -> x + i)
+   misfits=[] other=[] rt=unrendered(expr struct) cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"cast","value":{"kind":"struct","fields":[{"kind":"literal","value":1},{"kind":"literal","value":"x"}]},"to":{"kind":"struct_type","fields":[{"kind":"struct_field","name":"a","data_type":{"kind":"integer_type","bits":64}},{"kind":"struct_field","name":"b","data_type":{"kind":"string_type"}}]}}},{"kind":"expression_item","value":{"kind":"cast","value":{"kind":"array","items":[{"kind":"literal",
+== P01 [snowflake] SELECT * FROM t WHERE a = :a AND b = @b AND c = $c AND d = %(d)s AND e = ${e}
+   SQLGLOT_ERROR ParseError: Required keyword: 'this' missing for <class 'sqlglot.expressions.core.Mod'>. Line 1, Col: 64.
+== P02 [snowflake] SELECT * FROM IDENTIFIER(:tbl)
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_function_ref","calls":[{"kind":"table_function_call","name":"identifier","args":[{"kind":"parameter","style":"named","name":"tbl","prefix":":"}]}]}]}}
+== P03 [snowflake] SELECT t.$1, t.$2 FROM @stage/path/ (FILE_FORMAT => 'csv', PATTERN => '.*gz') t
+   misfits=["from.table_this(statement): @stage/path/ (FILE_FORMAT => 'csv', PATTERN => '.*gz') AS t"] other=['unmappable:from.table_this'] rt=DIFF None cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"other_statement","text":"SELECT t.$1, t.$2 FROM @stage/path/ (FILE_FORMAT => 'csv', PATTERN => '.*gz') AS t","statement_type":"unmappable:from.table_this"}
+== D01 [tsql] MERGE INTO t tg USING s sr ON tg.id=sr.id WHEN MATCHED AND sr.del THEN DELETE WHEN MATCHED THEN UPDATE SET v=sr.v WHEN NOT MATCHED THEN INSERT (id,v) VALUES (sr.id,sr.v) WHEN NOT MATCHED BY SOURCE THEN DELETE
+   misfits=[] other=[] rt=unrendered(stmt merge) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"merge","target":{"kind":"table_ref","path":["t"],"alias":{"kind":"table_alias","name":"tg"}},"source":{"kind":"table_ref","path":["s"],"alias":{"kind":"table_alias","name":"sr"}},"on":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["tg"],"column":"id"},"right":{"kind":"column_ref","qualifier":["sr"],"column":"id"}},"clauses":[{"kind":"merge_clause","match":"matched","condition":{"kind":"column_ref","qualifier":["sr"],"column":"del"},"action":"delete"},{"kind":"me
+== D02 [databricks] MERGE INTO t USING s ON t.id=s.id WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *
+   misfits=[] other=[] rt=unrendered(stmt merge) cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"merge","target":{"kind":"table_ref","path":["t"]},"source":{"kind":"table_ref","path":["s"]},"on":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["t"],"column":"id"},"right":{"kind":"column_ref","qualifier":["s"],"column":"id"}},"clauses":[{"kind":"merge_clause","match":"matched","action":"update","all_columns":true},{"kind":"merge_clause","match":"not_matched_by_target","action":"insert","all_columns":true}]}
+== D03 [tsql] WHEN MATCHED BY SOURCE (not SQL)
+   SQLGLOT_ERROR ParseError: Invalid expression / Unexpected token. Line 1, Col: 4.
+== D04 [postgres] INSERT INTO t (a,b) VALUES (1,2) ON CONFLICT ON CONSTRAINT t_pk DO UPDATE SET b = EXCLUDED.b WHERE t.b < EXCLUDED.b
+   misfits=[] other=[] rt=unrendered(stmt insert) cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"insert","target":{"kind":"table_ref","path":["t"]},"columns":["a","b"],"source":{"kind":"values","rows":[[{"kind":"literal","value":1},{"kind":"literal","value":2}]]},"conflict":{"kind":"conflict_clause","constraint":"t_pk","action":"update","assignments":[{"kind":"assignment","columns":[["b"]],"value":{"kind":"column_ref","qualifier":["EXCLUDED"],"column":"b"}}],"where":{"kind":"comparison","op":"lt","left":{"kind":"column_ref","qualifier":["t"],"column":"b"},"right":{"kind":"column_re
+== D05 [spark] INSERT OVERWRITE TABLE t PARTITION (dt='2024-01-01') SELECT a, b FROM s
+   misfits=[] other=[] rt=unrendered(stmt insert) cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"insert","target":{"kind":"table_ref","path":["t"]},"source":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}},{"kind":"expression_item","value":{"kind":"column_ref","column":"b"}}],"from_items":[{"kind":"table_ref","path":["s"]}]},"overwrite":true,"partition":[{"kind":"partition_value","column":"dt","value":{"kind":"literal","value":"2024-01-01"}}]}
+== D06 [snowflake] CREATE OR REPLACE TABLE x AS SELECT * FROM t
+   misfits=[] other=[] rt=unrendered(stmt create) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"create","object_kind":"table","target":{"kind":"table_ref","path":["x"]},"replace":true,"query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["t"]}]}}
+== D07 [postgres] CREATE TABLE x (id INT PRIMARY KEY, amt NUMERIC CHECK (amt>0), net NUMERIC GENERATED ALWAYS AS (amt*0.9) STORED)
+   misfits=['create.column_constraint(dropped): GENERATED ALWAYS AS (amt * 0.9) STORED'] other=[] rt=unrendered(stmt create) cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"create","object_kind":"table","target":{"kind":"table_ref","path":["x"]},"columns":[{"kind":"column_definition","name":"id","data_type":{"kind":"integer_type"},"constraints":[{"kind":"constraint","constraint_type":"primary_key"}]},{"kind":"column_definition","name":"amt","data_type":{"kind":"decimal_type"},"constraints":[{"kind":"constraint","constraint_type":"check","check":{"kind":"comparison","op":"gt","left":{"kind":"column_ref","column":"amt"},"right":{"kind":"literal","value":0}}}
+== D08 [spark] CREATE TEMPORARY VIEW v AS SELECT 1
+   misfits=[] other=[] rt=unrendered(stmt create) cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"create","object_kind":"view","target":{"kind":"table_ref","path":["v"]},"temporary":true,"query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"literal","value":1}}]}}
+== D09 [postgres] UPDATE t SET v = s.v FROM s WHERE t.id = s.id
+   misfits=[] other=[] rt=unrendered(stmt update) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"update","target":{"kind":"table_ref","path":["t"]},"assignments":[{"kind":"assignment","columns":[["v"]],"value":{"kind":"column_ref","qualifier":["s"],"column":"v"}}],"from_items":[{"kind":"table_ref","path":["s"]}],"where":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["t"],"column":"id"},"right":{"kind":"column_ref","qualifier":["s"],"column":"id"}}}
+== D10 [postgres] UPDATE t SET (a, b) = (SELECT x, y FROM s WHERE s.id = t.id)
+   misfits=[] other=[] rt=unrendered(stmt update) cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"update","target":{"kind":"table_ref","path":["t"]},"assignments":[{"kind":"assignment","columns":[["a"],["b"]],"value":{"kind":"subquery","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"x"}},{"kind":"expression_item","value":{"kind":"column_ref","column":"y"}}],"from_items":[{"kind":"table_ref","path":["s"]}],"where":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["s"],"column":"id"},"right":{"kind":"column_ref"
+== D11 [mysql] UPDATE t JOIN s ON t.id = s.id SET t.v = s.v
+   misfits=['update.multi_table(statement): t JOIN s ON t.id = s.id'] other=['unmappable:update.multi_table'] rt=DIFF None cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"other_statement","text":"UPDATE t JOIN s ON t.id = s.id SET t.v = s.v","statement_type":"unmappable:update.multi_table"}
+== D12 [postgres] DELETE FROM t USING s WHERE t.id = s.id RETURNING t.*
+   misfits=[] other=[] rt=unrendered(stmt delete) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"delete","target":{"kind":"table_ref","path":["t"]},"using":[{"kind":"table_ref","path":["s"]}],"where":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","qualifier":["t"],"column":"id"},"right":{"kind":"column_ref","qualifier":["s"],"column":"id"}},"returning":[{"kind":"star_item","star":{"kind":"star","qualifier":["t"]}}]}
+== D13 [snowflake] INSERT ALL WHEN a>0 THEN INTO p VALUES (a) ELSE INTO n VALUES (a) SELECT a FROM t
+   misfits=[] other=['MultitableInserts'] rt=DIFF None cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"other_statement","text":"INSERT ALL WHEN a > 0 THEN INTO p VALUES (a) ELSE INTO n VALUES (a) SELECT a FROM t","statement_type":"MultitableInserts"}
+== K01 [oracle] SELECT id, LEVEL, SYS_CONNECT_BY_PATH(name,'/'), CONNECT_BY_ROOT name FROM emp START WITH mgr IS NULL CONNECT BY NOCYCLE PRIOR id = mgr ORDER SIBLINGS BY name
+   misfits=[] other=[] rt=unrendered(block extras) cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"id"}},{"kind":"expression_item","value":{"kind":"column_ref","column":"LEVEL"}},{"kind":"expression_item","value":{"kind":"function_call","name":"sys_connect_by_path","args":[{"kind":"column_ref","column":"name"},{"kind":"literal","value":"/"}]}},{"kind":"expression_item","value":{"kind":"function_call","name":"connect_by_root","args":[{"kind":"column_ref","column":"name
+== X01 [clickhouse] SELECT * FROM t LEFT ARRAY JOIN arr AS a
+   misfits=[] other=[] rt=DIFF ('root.Select.joins[0].Join.kind', "'ARRAY' != 'CROSS'") cq=[]
+   note: r2 verdict=noncanon
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"cross","left":{"kind":"table_ref","path":["t"]},"right":{"kind":"table_function_ref","calls":[{"kind":"table_function_call","name":"arrayJoin","args":[{"kind":"column_ref","column":"arr"}]}],"alias":{"kind":"table_alias","columns":["a"]},"outer":true}}]}}
+== X02 [clickhouse] SELECT a FROM t PREWHERE b = 1 WHERE c > 0
+   misfits=[] other=[] rt=unrendered(block extras) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"a"}}],"from_items":[{"kind":"table_ref","path":["t"]}],"prewhere":{"kind":"comparison","op":"eq","left":{"kind":"column_ref","column":"b"},"right":{"kind":"literal","value":1}},"where":{"kind":"comparison","op":"gt","left":{"kind":"column_ref","column":"c"},"right":{"kind":"literal","value":0}}}}
+== X03 [bigquery] SELECT AS STRUCT 1 AS a, 2 AS b
+   misfits=[] other=[] rt=unrendered(block extras) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"literal","value":1},"alias":"a"},{"kind":"expression_item","value":{"kind":"literal","value":2},"alias":"b"}],"select_as":"struct"}}
+== X04 [bigquery] SELECT x, off FROM t, UNNEST(t.arr) AS x WITH OFFSET
+   misfits=[] other=[] rt=unrendered(offset) cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"column_ref","column":"x"}},{"kind":"expression_item","value":{"kind":"column_ref","column":"off"}}],"from_items":[{"kind":"joined_table","join_type":"cross","left":{"kind":"table_ref","path":["t"]},"right":{"kind":"table_function_ref","calls":[{"kind":"table_function_call","name":"unnest","args":[{"kind":"column_ref","qualifier":["t"],"column":"arr"}]}],"alias":{"kind":"table_alias","columns"
+== X05 [spark] SELECT * FROM t LATERAL VIEW OUTER posexplode(arr) e AS pos, v
+   misfits=[] other=[] rt=DIFF ('root.Select.joins', 'len 0 != 1') cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"joined_table","join_type":"cross","left":{"kind":"table_ref","path":["t"]},"right":{"kind":"table_function_ref","calls":[{"kind":"table_function_call","name":"posexplode","args":[{"kind":"column_ref","column":"arr"}]}],"alias":{"kind":"table_alias","name":"e","columns":["pos","v"]},"lateral":true,"outer":true}}]}}
+== X06 [snowflake] SELECT * EXCLUDE (a) RENAME (b AS c) REPLACE (d*2 AS d) FROM t
+   SQLGLOT_ERROR ParseError: Invalid expression / Unexpected token. Line 1, Col: 46.
+== X07 [postgres] SELECT * FROM t
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=noncanon
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["t"]}]}}
+== X08 [snowflake] SELECT * FROM TABLE(my_udtf(t.x) OVER (PARTITION BY t.g ORDER BY t.d))
+   misfits=['from.kind(statement): TABLE(MY_UDTF(t.x) OVER (PARTITION BY t.g ORDER BY t.d))'] other=['unmappable:from.kind'] rt=DIFF None cq=[]
+   note: r2 verdict=nofit
+   cam: {"kind":"other_statement","text":"SELECT * FROM TABLE(MY_UDTF(t.x) OVER (PARTITION BY t.g ORDER BY t.d))","statement_type":"unmappable:from.kind"}
+== X09 [duckdb] SELECT max(COLUMNS('^amt_')) FROM t
+   misfits=[] other=[] rt=same cq=[]
+   note: r2 verdict=loss
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"expression_item","value":{"kind":"aggregate_call","name":"max","args":[{"kind":"function_call","name":"columns","args":[{"kind":"literal","value":"^amt_"}]}]}}],"from_items":[{"kind":"table_ref","path":["t"]}]}}
+== X10 [duckdb] FROM t   (DuckDB: SELECT *)   vs   SELECT FROM t (PG: zero columns)
+   SQLGLOT_ERROR ParseError: Expecting ). Line 1, Col: 17.
+== X11 [postgres] SELECT * FROM t FOR UPDATE SKIP LOCKED
+   misfits=[] other=[] rt=unrendered(block extras) cq=[]
+   note: r2 verdict=exact
+   cam: {"kind":"select_statement","query":{"kind":"select","select":[{"kind":"star_item","star":{"kind":"star"}}],"from_items":[{"kind":"table_ref","path":["t"]}],"locking":"FOR UPDATE SKIP LOCKED"}}

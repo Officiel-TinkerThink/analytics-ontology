@@ -1,0 +1,575 @@
+# Studio test: a generic pharmaceutical distributor (synthetic, no real company data).
+# Filled in by the tester acting as the studio AI, from the guidance pack only.
+kind: canonical_document
+model_version: "4.0.0"
+data_sources:
+  - name: warehouse
+    engine_profile: duckdb
+    databases:
+      - name: dw
+        schemas:
+          - name: mart
+            layer: mart
+            relations:
+              - kind: table
+                name: dim_customer
+                description: One row per customer account (pharmacy, hospital, clinic); plays ship-to and bill-to roles.
+                columns:
+                  - {name: customer_key, data_type: int64, nullable: false}
+                  - {name: customer_id, data_type: string}
+                  - {name: customer_name, data_type: string}
+                  - {name: region, data_type: string}
+                  - {name: segment, data_type: string}
+                  - {name: is_internal, data_type: boolean}
+                  - {name: contact_email, data_type: string}
+                keys: [{name: pk_dim_customer, key_kind: primary, columns: [customer_key]}]
+              - kind: table
+                name: dim_product
+                description: Products with SCD type 2 history of category changes.
+                columns:
+                  - {name: product_key, data_type: int64, nullable: false}
+                  - {name: product_id, data_type: string}
+                  - {name: product_name, data_type: string}
+                  - {name: category, data_type: string}
+                  - {name: valid_from, data_type: date}
+                  - {name: valid_to, data_type: date}
+                  - {name: is_current, data_type: boolean}
+              - kind: table
+                name: dim_sales_rep
+                columns:
+                  - {name: sales_rep_key, data_type: int64}
+                  - {name: rep_name, data_type: string}
+              - kind: table
+                name: bridge_customer_rep
+                description: Customers served by several reps; weights per customer sum to 1.
+                columns:
+                  - {name: customer_key, data_type: int64}
+                  - {name: sales_rep_key, data_type: int64}
+                  - {name: weight, data_type: "decimal(5,4)"}
+              - kind: table
+                name: fct_order
+                description: One row per order (header).
+                columns:
+                  - {name: order_id, data_type: int64, nullable: false}
+                  - {name: order_date, data_type: date}
+                  - {name: ship_to_customer_key, data_type: int64}
+                  - {name: bill_to_customer_key, data_type: int64}
+              - kind: table
+                name: fct_order_line
+                description: One row per order line. Amounts in the order currency and converted to USD at the monthly rate.
+                columns:
+                  - {name: order_line_id, data_type: int64, nullable: false}
+                  - {name: order_id, data_type: int64}
+                  - {name: order_date, data_type: date}
+                  - {name: product_key, data_type: int64}
+                  - {name: product_id, data_type: string}
+                  - {name: ship_to_customer_key, data_type: int64}
+                  - {name: bill_to_customer_key, data_type: int64}
+                  - {name: channel, data_type: string}
+                  - {name: currency_code, data_type: string}
+                  - {name: qty_ordered, data_type: int64}
+                  - {name: qty_shipped, data_type: int64}
+                  - {name: gross_amount_usd, data_type: "decimal(18,2)"}
+                  - {name: discount_amount_usd, data_type: "decimal(18,2)"}
+                  - {name: net_amount_usd, data_type: "decimal(18,2)"}
+                  - {name: net_amount_local, data_type: "decimal(18,2)"}
+              - kind: table
+                name: fct_shipment
+                description: One row per shipment; an order may ship in several parts.
+                columns:
+                  - {name: shipment_id, data_type: int64}
+                  - {name: order_id, data_type: int64}
+                  - {name: ship_date, data_type: date}
+                  - {name: carrier, data_type: string}
+                  - {name: shipping_cost_usd, data_type: "decimal(12,2)"}
+              - kind: table
+                name: fct_return
+                columns:
+                  - {name: return_id, data_type: int64}
+                  - {name: order_line_id, data_type: int64}
+                  - {name: return_date, data_type: date}
+                  - {name: return_amount_usd, data_type: "decimal(12,2)"}
+              - kind: table
+                name: fct_inventory_daily
+                description: One row per product per day (periodic snapshot of stock on hand).
+                columns:
+                  - {name: snapshot_date, data_type: date}
+                  - {name: product_id, data_type: string}
+                  - {name: on_hand_units, data_type: int64}
+              - kind: table
+                name: agg_net_sales_monthly
+                description: Physical monthly rollup of net sales and units by channel (derived from pd.order_lines).
+                columns:
+                  - {name: order_month, data_type: date}
+                  - {name: channel, data_type: string}
+                  - {name: net_sales_usd, data_type: "decimal(18,2)"}
+                  - {name: qty_ordered, data_type: int64}
+                  - {name: qty_shipped, data_type: int64}
+              - kind: table
+                name: gold_customer_monthly_activity
+                description: One row per ship-to customer per month with order frequency and net sales.
+                columns:
+                  - {name: customer_key, data_type: int64}
+                  - {name: activity_month, data_type: date}
+                  - {name: order_frequency, data_type: int64}
+                  - {name: net_sales_usd, data_type: "decimal(18,2)"}
+              - kind: table
+                name: gold_region_monthly
+                description: One row per region per month with order frequency and net sales.
+                columns:
+                  - {name: region, data_type: string}
+                  - {name: activity_month, data_type: date}
+                  - {name: order_frequency, data_type: int64}
+                  - {name: net_sales_usd, data_type: "decimal(18,2)"}
+              - kind: table
+                name: legacy_customer_activity
+                description: Old customer activity extract with order frequency. Deprecated.
+                columns:
+                  - {name: customer_key, data_type: int64}
+                  - {name: activity_month, data_type: date}
+                  - {name: order_frequency, data_type: int64}
+
+principals:
+  - {kind: principal, name: finance_lead, principal_type: user, member_of: [commercial_finance]}
+  - {kind: principal, name: sales_analyst, principal_type: user, member_of: [sales_ops]}
+  - {kind: principal, name: rep_east, principal_type: user, member_of: [field_reps], attribute_values: [{attribute: sales_region, values: [EAST]}]}
+  - {kind: principal, name: privacy_officer, principal_type: user, member_of: [privacy_office]}
+  - {kind: principal, name: commercial_finance, principal_type: group}
+  - {kind: principal, name: sales_ops, principal_type: group}
+  - {kind: principal, name: field_reps, principal_type: group}
+  - {kind: principal, name: privacy_office, principal_type: group}
+  - {kind: principal, name: studio_ai, principal_type: agent}
+user_attributes:
+  - {name: sales_region, multiple: true, data_type: string}
+access_policies:
+  - name: reps_see_own_region
+    description: Field reps see only sales to ship-to customers in their regions.
+    principals: [field_reps]
+    applies_to: [pd.ship_to]
+    rule:
+      kind: row_filter_rule
+      binds: [sales_region]
+      predicate:
+        kind: in
+        value: {kind: column_ref, column: region}
+        items: [{kind: parameter, style: session_variable, name: sales_region, binds: sales_region}]
+  - name: mask_contact_email
+    description: Contact emails are personal data; only the domain is shown except to the privacy office.
+    except_principals: [privacy_office]
+    rule:
+      kind: column_mask_rule
+      targets: [warehouse.dw.mart.dim_customer.contact_email, pd.ship_to.contact_email]
+      strategy: {kind: email_mask, keep_domain: true}
+      target_family: string
+
+projects:
+  - name: pd
+    calendars:
+      - name: fiscal
+        calendar_kind: fiscal
+        fiscal_year_start_month: 4
+        custom_grains:
+          - {name: fiscal_year, base: month, interval: {quantity: 12, grain: month}, origin: "2025-04-01"}
+          - {name: fiscal_quarter, base: month, interval: {quantity: 3, grain: month}, origin: "2025-04-01"}
+    default_calendar: pd.fiscal
+    models:
+      - name: order_lines
+        description: Canonical order-line model; binds the fact table, never a rollup.
+        source: {kind: relation_source, relation: warehouse.dw.mart.fct_order_line}
+        primary_entity: pd.order_lines.order_line
+        default_time_dimension: pd.order_lines.order_date
+        fields:
+          - {kind: entity, name: order_line, entity_type: primary, expression: {kind: column_ref, column: order_line_id}}
+          - {kind: entity, name: order, entity_type: foreign, expression: {kind: column_ref, column: order_id}}
+          - {kind: entity, name: ship_to_customer, entity_type: foreign, expression: {kind: column_ref, column: ship_to_customer_key}}
+          - {kind: entity, name: bill_to_customer, entity_type: foreign, expression: {kind: column_ref, column: bill_to_customer_key}}
+          - {kind: entity, name: product_version, entity_type: foreign, expression: {kind: column_ref, column: product_key}}
+          - {kind: entity, name: product, entity_type: foreign, expression: {kind: column_ref, column: product_id}}
+          - {kind: time_dimension, name: order_date, min_grain: day, calendar: pd.fiscal, expression: {kind: column_ref, column: order_date}}
+          - {kind: dimension, name: channel, expression: {kind: column_ref, column: channel}}
+          - {kind: dimension, name: currency_code, expression: {kind: column_ref, column: currency_code}}
+        measures:
+          - {kind: base_measure, name: gross_sales, label: Gross sales, unit: USD, function: sum, value: {kind: column_ref, column: gross_amount_usd}}
+          - kind: base_measure
+            name: net_sales
+            label: Net sales
+            description: Invoiced value after discounts, converted to USD at the monthly rate. Finance's revenue.
+            synonyms: [net revenue]
+            unit: USD
+            function: sum
+            value: {kind: column_ref, column: net_amount_usd}
+            agg_time_dimension: pd.order_lines.order_date
+          - kind: base_measure
+            name: net_sales_local
+            description: Net sales in each order's own currency; never summed across currencies.
+            unit_field: pd.order_lines.currency_code
+            function: sum
+            value: {kind: column_ref, column: net_amount_local}
+          - {kind: base_measure, name: units_ordered, unit: units, function: sum, value: {kind: column_ref, column: qty_ordered}}
+          - {kind: base_measure, name: units_shipped, unit: units, function: sum, value: {kind: column_ref, column: qty_shipped}}
+          - {kind: base_measure, name: order_count, unit: orders, function: count, distinct: true, value: {kind: column_ref, column: order_id}}
+          - {kind: base_measure, name: buying_customers, unit: customers, function: count, distinct: true, value: {kind: column_ref, column: ship_to_customer_key}}
+      - name: orders
+        source: {kind: relation_source, relation: warehouse.dw.mart.fct_order}
+        primary_entity: pd.orders.order
+        fields:
+          - {kind: entity, name: order, entity_type: primary, expression: {kind: column_ref, column: order_id}}
+          - {kind: time_dimension, name: order_date, min_grain: day, calendar: pd.fiscal, expression: {kind: column_ref, column: order_date}}
+      - name: shipments
+        source: {kind: relation_source, relation: warehouse.dw.mart.fct_shipment}
+        fields:
+          - {kind: entity, name: shipment, entity_type: primary, expression: {kind: column_ref, column: shipment_id}}
+          - {kind: entity, name: order, entity_type: foreign, expression: {kind: column_ref, column: order_id}}
+          - {kind: time_dimension, name: ship_date, min_grain: day, calendar: pd.fiscal, expression: {kind: column_ref, column: ship_date}}
+          - {kind: dimension, name: carrier, expression: {kind: column_ref, column: carrier}}
+        measures:
+          - {kind: base_measure, name: shipping_cost, unit: USD, function: sum, value: {kind: column_ref, column: shipping_cost_usd}}
+          - {kind: base_measure, name: shipment_count, unit: shipments, function: count, value: {kind: column_ref, column: shipment_id}}
+      - name: returns
+        source: {kind: relation_source, relation: warehouse.dw.mart.fct_return}
+        fields:
+          - {kind: entity, name: return, entity_type: primary, expression: {kind: column_ref, column: return_id}}
+          - {kind: entity, name: order_line, entity_type: foreign, expression: {kind: column_ref, column: order_line_id}}
+          - {kind: time_dimension, name: return_date, min_grain: day, calendar: pd.fiscal, expression: {kind: column_ref, column: return_date}}
+        measures:
+          - {kind: base_measure, name: returns_value, unit: USD, function: sum, value: {kind: column_ref, column: return_amount_usd}}
+      - name: inventory
+        source: {kind: relation_source, relation: warehouse.dw.mart.fct_inventory_daily}
+        fields:
+          - {kind: entity, name: product, entity_type: foreign, expression: {kind: column_ref, column: product_id}}
+          - {kind: time_dimension, name: snapshot_date, min_grain: day, calendar: pd.fiscal, expression: {kind: column_ref, column: snapshot_date}}
+        measures:
+          - kind: base_measure
+            name: on_hand_units
+            description: Units on hand at the end of the period (last snapshot), summed over products.
+            unit: units
+            function: sum
+            value: {kind: column_ref, column: on_hand_units}
+            non_additive: {dimension: pd.inventory.snapshot_date, choose: last}
+          - kind: base_measure
+            name: avg_on_hand_units
+            description: Average daily units on hand over the period.
+            unit: units
+            function: sum
+            value: {kind: column_ref, column: on_hand_units}
+            non_additive: {dimension: pd.inventory.snapshot_date, choose: average}
+      - name: ship_to
+        description: Customers in the ship-to role.
+        source: {kind: relation_source, relation: warehouse.dw.mart.dim_customer}
+        primary_entity: pd.ship_to.customer
+        fields:
+          - {kind: entity, name: customer, entity_type: primary, expression: {kind: column_ref, column: customer_key}}
+          - {kind: dimension, name: region, expression: {kind: column_ref, column: region}}
+          - {kind: dimension, name: segment, expression: {kind: column_ref, column: segment}}
+          - {kind: dimension, name: customer_name, expression: {kind: column_ref, column: customer_name}}
+          - {kind: dimension, name: is_internal, expression: {kind: column_ref, column: is_internal}}
+          - {kind: dimension, name: contact_email, expression: {kind: column_ref, column: contact_email},
+             stewardship: {classification: {sensitivity: restricted, pii: [contact]}}}
+      - name: bill_to
+        description: Customers in the bill-to role (same table, second role).
+        source: {kind: relation_source, relation: warehouse.dw.mart.dim_customer}
+        primary_entity: pd.bill_to.customer
+        fields:
+          - {kind: entity, name: customer, entity_type: primary, expression: {kind: column_ref, column: customer_key}}
+          - {kind: dimension, name: region, expression: {kind: column_ref, column: region}}
+      - name: product_versions
+        description: Product history (SCD2); the version valid on the order date.
+        source: {kind: relation_source, relation: warehouse.dw.mart.dim_product}
+        primary_entity: pd.product_versions.product_version
+        fields:
+          - {kind: entity, name: product_version, entity_type: primary, expression: {kind: column_ref, column: product_key}}
+          - {kind: dimension, name: category, expression: {kind: column_ref, column: category}}
+          - {kind: time_dimension, name: valid_from, validity_role: valid_from, expression: {kind: column_ref, column: valid_from}}
+          - {kind: time_dimension, name: valid_to, validity_role: valid_to, expression: {kind: column_ref, column: valid_to}}
+      - name: products
+        description: Current product attributes (one row per product).
+        source: {kind: relation_source, relation: warehouse.dw.mart.dim_product}
+        primary_entity: pd.products.product
+        filters:
+          - predicate: {kind: comparison, op: eq, left: {kind: column_ref, column: is_current}, right: {kind: literal, value: true}}
+        fields:
+          - {kind: entity, name: product, entity_type: primary, expression: {kind: column_ref, column: product_id}}
+          - {kind: dimension, name: category, expression: {kind: column_ref, column: category}}
+      - name: sales_reps
+        source: {kind: relation_source, relation: warehouse.dw.mart.dim_sales_rep}
+        primary_entity: pd.sales_reps.sales_rep
+        fields:
+          - {kind: entity, name: sales_rep, entity_type: primary, expression: {kind: column_ref, column: sales_rep_key}}
+          - {kind: dimension, name: rep_name, expression: {kind: column_ref, column: rep_name}}
+      - name: customer_reps
+        source: {kind: relation_source, relation: warehouse.dw.mart.bridge_customer_rep}
+        visibility: internal
+        fields:
+          - {kind: entity, name: customer, entity_type: foreign, expression: {kind: column_ref, column: customer_key}}
+          - {kind: entity, name: sales_rep, entity_type: foreign, expression: {kind: column_ref, column: sales_rep_key}}
+    relationships:
+      - {name: line_to_ship_to, from_model: pd.order_lines, to_model: pd.ship_to, cardinality: many_to_one, role: ship_to, is_default: true,
+         keys: [{from_key: {kind: semantic_ref, target: pd.order_lines.ship_to_customer}, to_key: {kind: semantic_ref, target: pd.ship_to.customer}}]}
+      - {name: line_to_bill_to, from_model: pd.order_lines, to_model: pd.bill_to, cardinality: many_to_one, role: bill_to,
+         keys: [{from_key: {kind: semantic_ref, target: pd.order_lines.bill_to_customer}, to_key: {kind: semantic_ref, target: pd.bill_to.customer}}]}
+      - {name: line_to_product_version, from_model: pd.order_lines, to_model: pd.product_versions, cardinality: many_to_one,
+         keys: [{from_key: {kind: semantic_ref, target: pd.order_lines.product_version}, to_key: {kind: semantic_ref, target: pd.product_versions.product_version}}]}
+      - {name: line_to_product, from_model: pd.order_lines, to_model: pd.products, cardinality: many_to_one,
+         keys: [{from_key: {kind: semantic_ref, target: pd.order_lines.product}, to_key: {kind: semantic_ref, target: pd.products.product}}]}
+      - {name: line_to_order, from_model: pd.order_lines, to_model: pd.orders, cardinality: many_to_one,
+         keys: [{from_key: {kind: semantic_ref, target: pd.order_lines.order}, to_key: {kind: semantic_ref, target: pd.orders.order}}]}
+      - {name: order_to_shipments, from_model: pd.orders, to_model: pd.shipments, cardinality: one_to_many,
+         keys: [{from_key: {kind: semantic_ref, target: pd.orders.order}, to_key: {kind: semantic_ref, target: pd.shipments.order}}]}
+      - {name: return_to_line, from_model: pd.returns, to_model: pd.order_lines, cardinality: many_to_one,
+         keys: [{from_key: {kind: semantic_ref, target: pd.returns.order_line}, to_key: {kind: semantic_ref, target: pd.order_lines.order_line}}]}
+      - {name: inventory_to_product, from_model: pd.inventory, to_model: pd.products, cardinality: many_to_one,
+         keys: [{from_key: {kind: semantic_ref, target: pd.inventory.product}, to_key: {kind: semantic_ref, target: pd.products.product}}]}
+      - name: ship_to_reps
+        from_model: pd.ship_to
+        to_model: pd.sales_reps
+        cardinality: many_to_many
+        bridge:
+          hops:
+            - model: pd.customer_reps
+              enter_keys: [{from_key: {kind: semantic_ref, target: pd.ship_to.customer}, to_key: {kind: semantic_ref, target: pd.customer_reps.customer}}]
+              exit_keys: [{from_key: {kind: semantic_ref, target: pd.customer_reps.sales_rep}, to_key: {kind: semantic_ref, target: pd.sales_reps.sales_rep}}]
+          weight: {kind: column_ref, column: weight}
+    measures:
+      - kind: derived_measure
+        name: fill_rate
+        label: Fill rate
+        description: Units shipped over units ordered; a ratio of sums, never an average of line ratios.
+        unit: ratio
+        calculation: {kind: ratio, numerator: {measure: pd.order_lines.units_shipped}, denominator: {measure: pd.order_lines.units_ordered}}
+      - kind: derived_measure
+        name: net_sales_fytd
+        label: Net sales fiscal year to date
+        unit: USD
+        calculation: {kind: cumulative, input: {measure: pd.order_lines.net_sales}, grain_to_date: pd.fiscal.fiscal_year}
+      - kind: derived_measure
+        name: units_shipped_28d
+        unit: units
+        calculation: {kind: cumulative, input: {measure: pd.order_lines.units_shipped}, window: {quantity: 28, grain: day}}
+      - kind: derived_measure
+        name: days_of_supply
+        label: Days of supply
+        unit: days
+        calculation:
+          kind: formula
+          inputs:
+            - {measure: pd.inventory.on_hand_units, alias: on_hand}
+            - {measure: pd.measures.units_shipped_28d, alias: shipped_28d}
+          expression:
+            kind: operator
+            op: div
+            operands:
+              - {kind: alias_ref, alias: on_hand}
+              - {kind: operator, op: div, operands: [{kind: alias_ref, alias: shipped_28d}, {kind: literal, value: 28}]}
+      - kind: derived_measure
+        name: active_customers
+        label: Active customers
+        description: Distinct non-internal ship-to customers with an order in the trailing 90 days.
+        unit: customers
+        calculation:
+          kind: cumulative
+          window: {quantity: 90, grain: day}
+          input:
+            measure: pd.order_lines.buying_customers
+            filters:
+              - predicate: {kind: comparison, op: eq, left: {kind: semantic_ref, target: pd.ship_to.is_internal}, right: {kind: literal, value: false}}
+    pre_aggregations:
+      - name: net_sales_monthly_rollup
+        description: Monthly net sales and units by channel. A copy kept for speed, not a definition.
+        artifact_kind: aggregate_table
+        derived_from: pd.order_lines.net_sales
+        materialized_as: warehouse.dw.mart.agg_net_sales_monthly
+        spec:
+          grain: one row per month and channel
+          dimensions: [pd.order_lines.channel]
+          time_dimension: pd.order_lines.order_date
+          time_grain: month
+          measures: [pd.order_lines.net_sales, pd.order_lines.units_ordered, pd.order_lines.units_shipped]
+        refresh: {strategy: scheduled, cron: "0 6 * * *"}
+        consistency:
+          max_lag_behind_source: {quantity: 6, unit: hour}
+          reconcile_by: [pd.order_lines.order_date]
+          tolerance: 0.0001
+
+warehouses:
+  - name: pd_dw
+    modelling_approach: kimball
+    data_source: warehouse
+    layers:
+      - {name: marts, layer: mart, medallion: gold, schemas: [warehouse.dw.mart]}
+    conformed_dimensions:
+      - {name: dim_customer, relation: warehouse.dw.mart.dim_customer, entity: customer, surrogate_key: customer_key, natural_key: [customer_id], scd_type: type1}
+      - name: dim_product
+        relation: warehouse.dw.mart.dim_product
+        entity: product
+        surrogate_key: product_key
+        natural_key: [product_id]
+        scd_type: type2
+        history: {valid_from: valid_from, valid_to: valid_to, is_current: is_current}
+      - {name: dim_month, relation: warehouse.dw.mart.dim_customer, entity: month, surrogate_key: customer_key, scd_type: type0}
+      - {name: dim_region, relation: warehouse.dw.mart.dim_customer, entity: region, surrogate_key: customer_key, scd_type: type0}
+    marts:
+      - name: sales
+        schema: warehouse.dw.mart
+        facts:
+          - name: fct_order_line
+            relation: warehouse.dw.mart.fct_order_line
+            fact_kind: transaction
+            business_process: order taking
+            grain: {statement: one row per order line, columns: [order_line_id]}
+            degenerate_dimensions: [{column: order_line_id}]
+            dimensions:
+              - {dimension: dim_customer, foreign_key: [ship_to_customer_key], role: ship_to}
+              - {dimension: dim_customer, foreign_key: [bill_to_customer_key], role: bill_to}
+              - {dimension: dim_product, foreign_key: [product_key]}
+          - name: gold_customer_monthly_activity
+            relation: warehouse.dw.mart.gold_customer_monthly_activity
+            fact_kind: periodic_snapshot
+            business_process: customer activity
+            grain: {statement: one row per customer per month, columns: [customer_key, activity_month], time_grain: month}
+            snapshot_period: month
+            snapshot_column: activity_month
+            dimensions:
+              - {dimension: dim_customer, foreign_key: [customer_key]}
+          - name: gold_region_monthly
+            relation: warehouse.dw.mart.gold_region_monthly
+            fact_kind: periodic_snapshot
+            business_process: region activity
+            grain: {statement: one row per region per month, columns: [region, activity_month], time_grain: month}
+            snapshot_period: month
+            snapshot_column: activity_month
+            dimensions:
+              - {dimension: dim_region, foreign_key: [region]}
+          - name: legacy_customer_activity
+            relation: warehouse.dw.mart.legacy_customer_activity
+            fact_kind: periodic_snapshot
+            business_process: customer activity
+            grain: {statement: one row per customer per month, columns: [customer_key, activity_month], time_grain: month}
+            snapshot_period: month
+            snapshot_column: activity_month
+            dimensions:
+              - {dimension: dim_customer, foreign_key: [customer_key]}
+
+usage:
+  - {target: warehouse.dw.mart.legacy_customer_activity, period_start: "2026-05-01T00:00:00+00:00", period_end: "2026-05-31T00:00:00+00:00", query_count: 900, distinct_users: 40}
+  - {target: warehouse.dw.mart.gold_customer_monthly_activity, period_start: "2026-05-01T00:00:00+00:00", period_end: "2026-05-31T00:00:00+00:00", query_count: 120, distinct_users: 12}
+  - {target: warehouse.dw.mart.gold_region_monthly, period_start: "2026-05-01T00:00:00+00:00", period_end: "2026-05-31T00:00:00+00:00", query_count: 300, distinct_users: 25}
+
+glossary:
+  - kind: glossary_term
+    name: revenue
+    definition: An umbrella word people use for sales value. In finance reporting it means net sales.
+    synonyms: [sales, turnover]
+    scope_note: Never answer revenue without saying which measure was used.
+  - kind: glossary_term
+    name: gross_sales
+    label: Gross sales
+    definition: Invoiced value at list price before discounts and returns.
+    broader: [revenue]
+    bindings: [{target: pd.order_lines.gross_sales, match: exact}]
+    not_to_be_confused_with: [{term: net_sales, difference: Net sales subtract discounts.}]
+  - kind: glossary_term
+    name: net_sales
+    label: Net sales
+    definition: Gross sales minus invoice discounts, in US dollars. The figure finance reports as revenue.
+    synonyms: [net revenue]
+    broader: [revenue]
+    exclusions: [returns are reported separately]
+    bindings: [{target: pd.order_lines.net_sales, match: exact}]
+    stewardship:
+      owner: finance_lead
+      lifecycle: {status: certified}
+      authorship:
+        definition_origin: human
+        documentation_origin: ai_drafted
+        drafted_by: {actor_type: ai_agent, principal: studio_ai, model_id: tester-model}
+        drafted_at: 2026-12-01T08:00:00+00:00
+        approvals: [{by: {principal: finance_lead}, at: 2026-12-02T09:00:00+00:00}]
+  - kind: glossary_term
+    name: active_customer
+    label: Active customer
+    definition: A non-internal ship-to customer with at least one order in the trailing 90 days.
+    lookback_window: {quantity: 90, unit: day}
+    exclusions: [internal accounts]
+    bindings: [{target: pd.measures.active_customers, match: exact}]
+    stewardship:
+      lifecycle: {status: in_review}
+  - kind: glossary_term
+    name: fill_rate
+    label: Fill rate
+    definition: The share of ordered units that were shipped, over order lines in the period.
+    bindings: [{target: pd.measures.fill_rate, match: exact}]
+  - kind: glossary_term
+    name: days_of_supply
+    label: Days of supply
+    abbreviations: [DOS]
+    definition: How many days current stock lasts at the average daily shipment rate of the trailing 28 days.
+    lookback_window: {quantity: 28, unit: day}
+    bindings: [{target: pd.measures.days_of_supply, match: exact}]
+  - kind: glossary_term
+    name: order_frequency
+    label: Order frequency
+    definition: Number of distinct orders a customer places in a month.
+    stewardship:
+      lifecycle: {status: draft}
+
+disambiguation_rules:
+  - kind: disambiguation_rule
+    name: revenue_means
+    phrases: [revenue, sales, turnover]
+    candidates:
+      - {alias: net, target: net_sales, when: "By default and whenever the question is about finance."}
+      - {alias: gross, target: gross_sales, when: "The question says gross or before discounts."}
+    default: net
+    on_ambiguity: use_default_and_state
+  - kind: disambiguation_rule
+    name: customer_means
+    phrases: [customer, customers]
+    candidates:
+      - {alias: ship_to, target: pd.ship_to, when: "The question is about deliveries, regions served or activity."}
+      - {alias: bill_to, target: pd.bill_to, when: "The question is about invoicing, credit or payment."}
+    on_ambiguity: ask_user
+
+ranking_policies:
+  - kind: ranking_policy
+    name: pd_ranking
+    weights: {references: 0.45, fan_out: 0.15, recency: 0.1, trust: 0.3}
+    require_grain_match: true
+
+stewardship_annotations:
+  - target: warehouse.dw.mart.legacy_customer_activity
+    stewardship:
+      owner: finance_lead
+      lifecycle:
+        status: deprecated
+        deprecation: {replaced_by: warehouse.dw.mart.gold_customer_monthly_activity, reason: Double counts split orders.}
+  - target: warehouse.dw.mart.gold_customer_monthly_activity
+    stewardship: {owner: finance_lead, lifecycle: {status: certified}, authorship: {approvals: [{by: {principal: finance_lead}, at: 2026-11-01T09:00:00+00:00}]}}
+  - target: pd.order_lines.net_sales
+    stewardship:
+      owner: finance_lead
+      lifecycle: {status: canonical}
+      authorship:
+        definition_origin: human
+        approvals: [{by: {principal: finance_lead}, at: 2026-12-02T09:00:00+00:00}]
+
+eval_sets:
+  - kind: eval_set
+    name: pd_core
+    version: 1.0.0
+    domain: commercial
+    cases:
+      - kind: eval_case
+        name: net_sales_may_2026
+        question: What were net sales in May 2026?
+        domain: sales
+        source: dashboard_derived
+        pin: {as_of: 2026-06-30}
+        assertions:
+          - {kind: answer_value_assertion, expected: 0, rel_tolerance: 0.001}
+          - {kind: uses_object_assertion, target: pd.order_lines.net_sales}
+      - kind: eval_case
+        name: customers_is_ambiguous
+        question: How many customers do we have?
+        source: long_tail
+        assertions: [{kind: clarification_assertion}]
+    gate: {threshold: 0.9, min_cases: 2, approver: finance_lead}

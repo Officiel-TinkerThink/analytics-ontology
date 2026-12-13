@@ -1,0 +1,48 @@
+# MetricFlow written back from metricflow.cam.yaml, canonical fields only.
+models:
+  - name: fct_orders
+    semantic_model: {enabled: true, name: orders}
+    agg_time_dimension: ordered_at
+    columns:
+      - {name: order_id, entity: {type: primary, name: order}}
+      - {name: customer_id, entity: {type: foreign, name: customer}}
+      - {name: ordered_at, granularity: day, dimension: {type: time}}
+      - {name: order_status, dimension: {type: categorical}}
+      - {name: is_partition_day, granularity: day, dimension: {type: time}}        # LOST: is_partition
+    metrics:
+      - {name: revenue, type: simple, agg: sum, expr: amount, label: Revenue}
+      - {name: orders, type: simple, agg: count, expr: 1}
+      - {name: paid_flags, type: simple, agg: sum, expr: "CAST(is_paid AS INTEGER)"}  # LOST: sum_boolean spelled differently
+      - {name: buyers, type: simple, agg: count_distinct, expr: customer_id}
+      - {name: revenue_p95, type: simple, agg: percentile, expr: amount, percentile: 95.0, percentile_type: discrete}
+      - {name: revenue_filled, type: simple, agg: sum, expr: amount}                  # LOST: fill_nulls_with, join_to_timespine (no home on BaseMeasure)
+      - {name: eu_revenue, type: simple, agg: sum, expr: amount, filter: "{{ Dimension('customer__region') }} = 'EU'"}
+  - name: fct_mrr
+    semantic_model: {enabled: true}
+    agg_time_dimension: snapshot_date
+    metrics:
+      - {name: mrr, type: simple, agg: sum, expr: subscription_value, non_additive_dimension: {name: snapshot_date, window_agg: max, group_by: [user]}}
+  - name: dim_customers
+    columns:
+      - {name: customer_id, entity: {type: natural, name: customer}}
+      - {name: valid_from, dimension: {type: time, validity_params: {is_start: true}}}
+      - {name: valid_to, dimension: {type: time, validity_params: {is_end: true}}}
+  - name: time_spine_daily
+    time_spine: {standard_granularity_column: date_day, custom_granularities: [{name: fiscal_quarter, column_name: fiscal_quarter_start}]}
+metrics:
+  - {name: aov, type: ratio, numerator: revenue, denominator: {name: orders, alias: real_orders, filter: "{{ Dimension('order__order_status') }} != 'test'"}}
+  - {name: revenue_t30d, type: cumulative, input_metric: revenue, window: 30 days, period_agg: last}
+  - {name: revenue_qtd, type: cumulative, input_metric: revenue, grain_to_date: quarter}
+  - {name: revenue_wow, type: derived, expr: (revenue - revenue_lw) / revenue_lw, input_metrics: [{name: revenue}, {name: revenue, alias: revenue_lw, offset_window: 1 week}]}
+  - {name: revenue_fqtd_start, type: derived, expr: revenue_start, input_metrics: [{name: revenue, alias: revenue_start, offset_to_grain: quarter}]}  # WRONG: fiscal_quarter became quarter
+  - {name: signup_to_paid, type: conversion, entity: user, calculation: conversion_rate, base_metric: signups, conversion_metric: paid_signups, window: 7 days, constant_properties: [{base_property: plan, conversion_property: plan}]}
+saved_queries:
+  - name: revenue_by_region
+    query_params:
+      metrics: [revenue, aov]
+      group_by: ["TimeDimension('order__ordered_at', 'month')", "Dimension('customer__region')"]   # LOST: metric_time became one model's time dimension
+      where: ["{{ TimeDimension('order__ordered_at', 'day') }} >= '2026-01-01'"]
+    order_by: [revenue]
+    limit: 100
+    exports: [{name: revenue_by_region, config: {export_as: table, schema: exports, alias: rbr}}]
+    # LOST: config.cache.enabled

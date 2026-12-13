@@ -1,0 +1,741 @@
+# Knowledge and governance example: a generic pharmaceutical distributor.
+# Fictional names and numbers only; no real company data.
+#
+# One CanonicalDocument (D-INT-ENVELOPE): the warehouse tables and semantic
+# models the knowledge refers to (kept small here), then the governance and
+# knowledge definitions. Observations (eval runs, check results, answer
+# provenance) change at a different rate and live in their own file,
+# knowledge_observations.yaml (D-KN-OBS).
+kind: canonical_document
+model_version: 4.0.0
+
+# --- context: warehouse tables and semantic models --------------------------
+data_sources:
+  - name: warehouse
+    engine_profile: snowflake
+    databases:
+      - name: analytics
+        schemas:
+          - name: marts
+            layer: mart
+            relations:
+              - kind: table
+                id: t_fct_sales_line
+                name: fct_sales_line
+                description: One row per invoice line.
+                columns:
+                  - {id: c_invoice_line_id, name: invoice_line_id, data_type: string, nullable: false}
+                  - {id: c_invoice_date, name: invoice_date, data_type: date, nullable: false}
+                  - {id: c_loaded_at, name: loaded_at, data_type: "timestamp with local time zone"}
+                  - {id: c_sl_customer_id, name: customer_id, data_type: string, nullable: false}
+                  - {id: c_region, name: region, data_type: string}
+                  - {id: c_gross_amount, name: gross_amount, data_type: "decimal(18,2)"}
+                  - {id: c_discount_amount, name: discount_amount, data_type: "decimal(18,2)"}
+                  - {id: c_return_amount, name: return_amount, data_type: "decimal(18,2)"}
+                  - {id: c_net_amount, name: net_amount, data_type: "decimal(18,2)"}
+                  - {id: c_ordered_units, name: ordered_units, data_type: int64}
+                  - {id: c_shipped_units, name: shipped_units, data_type: int64}
+              - kind: table
+                id: t_sales_daily_legacy
+                name: sales_daily_legacy
+                description: Old daily sales rollup. Deprecated.
+                columns:
+                  - {id: c_legacy_sale_date, name: sale_date, data_type: date}
+                  - {id: c_legacy_amount, name: amount, data_type: "decimal(18,2)"}
+              - kind: table
+                id: t_dim_customer
+                name: dim_customer
+                description: One row per customer account (pharmacy, hospital, clinic).
+                columns:
+                  - {id: c_customer_id, name: customer_id, data_type: string, nullable: false}
+                  - {id: c_customer_name, name: customer_name, data_type: string}
+                  - {id: c_contact_email, name: contact_email, data_type: string}
+                  - {id: c_tax_id, name: tax_id, data_type: string}
+                  - {id: c_customer_type, name: customer_type, data_type: string}
+                  - {id: c_is_internal, name: is_internal, data_type: boolean}
+              - kind: table
+                id: t_dim_product
+                name: dim_product
+                description: One row per product (SKU).
+                columns:
+                  - {id: c_dim_product_id, name: product_id, data_type: string, nullable: false}
+                  - {id: c_product_name, name: product_name, data_type: string}
+              - kind: table
+                id: t_fct_inventory_daily
+                name: fct_inventory_daily
+                description: One row per product per day.
+                columns:
+                  - {id: c_snapshot_date, name: snapshot_date, data_type: date}
+                  - {id: c_product_id, name: product_id, data_type: string}
+                  - {id: c_on_hand_units, name: on_hand_units, data_type: int64}
+                  - {id: c_shipped_units_28d, name: shipped_units_28d, data_type: int64}
+projects:
+  - name: commercial
+    id: p_commercial
+    models:
+      - name: sales_lines
+        id: m_sales_lines
+        source: {kind: relation_source, relation: t_fct_sales_line}
+        fields:
+          - {kind: entity, id: e_customer, name: customer, entity_type: foreign, expression: {kind: column_ref, column: customer_id}}
+          - {kind: dimension, id: d_region, name: region, expression: {kind: column_ref, column: region}, data_type: string}
+          - {kind: dimension, id: d_customer_email, name: customer_email, expression: {kind: column_ref, column: contact_email}, data_type: string}
+          - {kind: time_dimension, id: td_invoice_date, name: invoice_date, expression: {kind: column_ref, column: invoice_date}}
+        measures:
+          - {kind: base_measure, id: ms_gross_sales, name: gross_sales, function: sum, value: {kind: column_ref, column: gross_amount}}
+          - {kind: base_measure, id: ms_net_sales, name: net_sales, function: sum, unit: IDR, value: {kind: column_ref, column: net_amount}}
+          - {kind: base_measure, id: ms_active_customers, name: active_customers, function: count, distinct: true, value: {kind: column_ref, column: customer_id}}
+          - {kind: base_measure, id: ms_ordered_units, name: ordered_units, function: sum, value: {kind: column_ref, column: ordered_units}}
+          - {kind: base_measure, id: ms_shipped_units, name: shipped_units, function: sum, value: {kind: column_ref, column: shipped_units}}
+          - kind: derived_measure
+            id: ms_fill_rate
+            name: fill_rate
+            calculation: {kind: ratio, numerator: {measure: ms_shipped_units}, denominator: {measure: ms_ordered_units}}
+        segments:
+          - name: billable_accounts
+            id: seg_billable
+            description: Standard hygiene filter. Excludes internal, sample and test accounts.
+            predicate: {kind: comparison, op: eq, left: {kind: column_ref, column: is_billable}, right: {kind: literal, value: true}}
+          - name: active_customer_90d
+            id: seg_active_90d
+            description: Accounts with an invoiced order in the trailing 90 days (billable only).
+            predicate: {kind: comparison, op: gte, left: {kind: column_ref, column: last_invoice_date}, right: {kind: column_ref, column: as_of_minus_90d}}
+      - name: inventory
+        id: m_inventory
+        source: {kind: relation_source, relation: t_fct_inventory_daily}
+        fields:
+          - {kind: time_dimension, id: td_snapshot_date, name: snapshot_date, expression: {kind: column_ref, column: snapshot_date}}
+        measures:
+          - kind: base_measure
+            id: ms_on_hand_units
+            name: on_hand_units
+            function: sum
+            value: {kind: column_ref, column: on_hand_units}
+          - {kind: base_measure, id: ms_avg_daily_shipped, name: avg_daily_shipped_28d, function: sum, value: {kind: column_ref, column: shipped_units_28d}}
+          - kind: derived_measure
+            id: ms_days_of_supply
+            name: days_of_supply
+            calculation: {kind: ratio, numerator: {measure: ms_on_hand_units}, denominator: {measure: ms_avg_daily_shipped}}
+
+# --- governance and knowledge definitions -----------------------------------
+principals:
+  - {kind: principal, id: u_finance_lead, name: finance_lead, principal_type: user, email: finance.lead@example.com, member_of: [g_commercial_finance]}
+  - {kind: principal, id: u_sales_analyst, name: sales_analyst, principal_type: user, member_of: [g_sales_ops]}
+  - {kind: principal, id: u_data_steward, name: data_steward, principal_type: user, member_of: [g_data_platform]}
+  - {kind: principal, id: u_supply_lead, name: supply_lead, principal_type: user}
+  - {kind: principal, id: u_field_rep, name: field_rep_east, principal_type: user, member_of: [g_field_reps],
+     attribute_values: [{attribute: ua_region, values: [EAST]}]}
+  - {kind: principal, id: g_commercial_finance, name: commercial_finance, principal_type: group}
+  - {kind: principal, id: g_sales_ops, name: sales_ops, principal_type: group}
+  - {kind: principal, id: g_data_platform, name: data_platform, principal_type: group}
+  - {kind: principal, id: g_field_reps, name: field_reps, principal_type: group}
+  - {kind: principal, id: g_privacy_office, name: privacy_office, principal_type: group}
+  - {kind: principal, id: a_analytics_agent, name: analytics_agent, principal_type: agent}
+
+user_attributes:
+  - {kind: user_attribute, id: ua_region, name: region, data_type: string, multiple: true,
+     description: Sales regions a user may see.}
+
+access_policies:
+  - kind: access_policy
+    id: pol_rep_regions
+    name: field_reps_see_own_regions
+    description: Field reps see only sales lines in their own regions.
+    principals: [g_field_reps]
+    applies_to: [m_sales_lines]
+    rule:
+      kind: row_filter_rule
+      binds: [ua_region]
+      predicate:
+        kind: in
+        value: {kind: column_ref, column: region}
+        items: [{kind: parameter, style: session_variable, name: region, binds: ua_region}]
+  - kind: access_policy
+    id: pol_mask_contact
+    name: mask_customer_contact_email
+    description: Customer contact emails are personal data; show only the domain except to the privacy office.
+    except_principals: [g_privacy_office]
+    rule:
+      kind: column_mask_rule
+      targets: [c_contact_email, d_customer_email]
+      strategy: {kind: email_mask, keep_domain: true}
+      target_family: string
+  - kind: access_policy
+    id: pol_tax_id_sql_only
+    name: tax_id_return_sql_only
+    description: Tax ids are restricted. The agent returns the SQL for the user to run under their own access.
+    applies_to: [c_tax_id]
+    rule:
+      kind: disclosure_rule
+      mode: sql_only
+      message: Tax ids are restricted. Here is the query; run it in the warehouse with your own access.
+
+glossary:
+  - kind: glossary_term
+    id: gt_revenue
+    name: revenue
+    scheme: commercial
+    definition: An umbrella word people use for sales value. It is ambiguous; in finance reporting it means net sales.
+    synonyms: [sales, turnover]
+    scope_note: Resolve with the revenue disambiguation rule; never answer "revenue" without saying which measure was used.
+    not_to_be_confused_with:
+      - {term: gt_gross_sales, difference: "Gross sales are before discounts, returns and rebates."}
+  - kind: glossary_term
+    id: gt_gross_sales
+    name: gross_sales
+    label: Gross sales
+    scheme: commercial
+    definition: The invoiced value of goods at contract price, before discounts, returns and rebates.
+    abbreviations: [GS]
+    broader: [gt_revenue]
+    bindings: [{target: ms_gross_sales, match: exact}]
+    not_to_be_confused_with:
+      - {term: gt_net_sales, difference: "Net sales subtract discounts, returns and rebates from gross sales."}
+  - kind: glossary_term
+    id: gt_net_sales
+    name: net_sales
+    label: Net sales
+    scheme: commercial
+    definition: Gross sales minus invoice discounts, customer returns and rebates. The figure finance reports as revenue.
+    abbreviations: [NS]
+    synonyms: [net revenue]
+    broader: [gt_revenue]
+    exclusions: [intercompany transfers, free samples]
+    bindings:
+      - {target: ms_net_sales, match: exact}
+    not_to_be_confused_with:
+      - {term: gt_gross_sales, difference: "Gross sales are before discounts, returns and rebates."}
+    stewardship:
+      owner: u_finance_lead
+      owning_team: g_commercial_finance
+      lifecycle: {status: certified}
+      trust_tier: semantic_layer
+      authorship:
+        definition_origin: human
+        approvals: [{by: {principal: u_finance_lead}, at: 2026-10-02T09:00:00+07:00, round: 1}]
+  - kind: glossary_term
+    id: gt_active_customer
+    name: active_customer
+    label: Active customer
+    scheme: commercial
+    definition: A billable customer account (pharmacy, hospital or clinic) with at least one invoiced order in the trailing 90 days.
+    synonyms: [active account]
+    counts_entity: e_customer
+    lookback_window: {quantity: 90, unit: day}
+    exclusions: [internal accounts, sample and test accounts, accounts blocked for credit]
+    bindings:
+      - {target: seg_active_90d, match: exact}
+      - {target: ms_active_customers, match: broader, note: Counts every buying customer in the period; apply the active_customer_90d segment.}
+    related: [gt_registered_customer]
+    not_to_be_confused_with:
+      - {term: gt_registered_customer, difference: A registered customer exists in master data whether or not it ordered.}
+    stewardship:
+      owner: u_finance_lead
+      owning_team: g_commercial_finance
+      lifecycle: {status: certified}
+      authorship:
+        definition_origin: human
+        documentation_origin: ai_drafted
+        drafted_by: {actor_type: ai_agent, principal: a_analytics_agent, model_id: example-llm-v1}
+        drafted_at: 2026-10-01T08:00:00+07:00
+        approvals:
+          - {by: {actor_type: ai_agent, principal: a_analytics_agent, model_id: example-llm-v1}, decision: changes_requested, round: 1, note: Adversarial review asked for the credit-block exclusion.}
+          - {by: {principal: u_finance_lead}, at: 2026-10-03T10:00:00+07:00, round: 2}
+  - kind: glossary_term
+    id: gt_registered_customer
+    name: registered_customer
+    scheme: commercial
+    definition: Any customer account present in customer master data, active or not.
+  - kind: glossary_term
+    id: gt_fill_rate
+    name: fill_rate
+    label: Fill rate
+    scheme: supply
+    definition: The share of ordered units shipped on the first shipment, measured over order lines in the period.
+    synonyms: [line fill rate]
+    exclusions: [lines cancelled by the customer before picking]
+    bindings: [{target: ms_fill_rate, match: exact}]
+    examples: ["Shipped 950 of 1,000 ordered units: fill rate 95%."]
+  - kind: glossary_term
+    id: gt_days_of_supply
+    name: days_of_supply
+    label: Days of supply
+    scheme: supply
+    definition: How many days current on-hand stock lasts at the average daily shipment rate of the trailing 28 days.
+    abbreviations: [DOS]
+    synonyms: [days of inventory]
+    lookback_window: {quantity: 28, unit: day}
+    bindings: [{target: ms_days_of_supply, match: exact}]
+
+disambiguation_rules:
+  - kind: disambiguation_rule
+    id: dr_revenue
+    name: revenue_means
+    phrases: [revenue, sales, turnover]
+    candidates:
+      - {alias: net, target: gt_net_sales, when: "By default, and whenever the question is about finance, targets or the P&L."}
+      - {alias: gross, target: gt_gross_sales, when: "The question says gross, list price or before discounts."}
+    default: net
+    on_ambiguity: use_default_and_state
+  - kind: disambiguation_rule
+    id: dr_customer
+    name: customer_means
+    phrases: [customer, customers, account]
+    candidates:
+      - {alias: active, target: gt_active_customer, when: 'Counting customers for a period ("how many customers did we have").'}
+      - {alias: registered, target: gt_registered_customer, when: "The question is about master data, onboarding or coverage."}
+    on_ambiguity: ask_user
+
+quality_checks:
+  # Shift left: each check runs at the earliest stage where its columns exist.
+  - kind: quality_check
+    id: qc_sales_line_unique
+    name: sales_line_unique
+    target: t_fct_sales_line
+    stage: staging
+    spec: {kind: unique_check, columns: [invoice_line_id]}
+  - kind: quality_check
+    id: qc_customer_id_complete
+    name: sales_lines_have_customer
+    description: At least 99.5% of sales lines carry a customer_id; warn above 0.1% missing.
+    target: t_fct_sales_line
+    stage: ingestion
+    criticality: critical
+    warn_when: {op: gt, value: 0.001, unit: fraction}
+    error_when: {op: gt, value: 0.005, unit: fraction}
+    spec: {kind: completeness_check, mode: values, columns: [customer_id], min_fraction: 0.995}
+  - kind: quality_check
+    id: qc_inventory_all_products_daily
+    name: inventory_snapshot_complete
+    description: Every active product has a stock row for each of the last 7 snapshot days.
+    target: t_fct_inventory_daily
+    stage: staging
+    criticality: high
+    spec:
+      kind: completeness_check
+      mode: records
+      expected_keys_from: t_dim_product
+      key_columns: [product_id]
+      partition_by: snapshot_date
+      partition_grain: day
+      lookback: {quantity: 7, unit: day}
+      min_fraction: 1.0
+  - kind: quality_check
+    id: qc_inventory_fresh
+    name: inventory_fresh_at_landing
+    target: t_fct_inventory_daily
+    stage: ingestion
+    criticality: high
+    spec:
+      kind: freshness_check
+      expectation:
+        expected_every: {quantity: 1, unit: day}
+        warn_after: {quantity: 30, unit: hour}
+        error_after: {quantity: 48, unit: hour}
+        timestamp_field: snapshot_date
+        timezone: Asia/Jakarta
+  - kind: quality_check
+    id: qc_net_le_gross
+    name: net_not_above_gross
+    target: t_fct_sales_line
+    stage: mart
+    severity: warn
+    warn_when: {op: gt, value: 0.001, unit: fraction}
+    spec:
+      kind: expression_check
+      predicate: {kind: comparison, op: lte, left: {kind: column_ref, column: net_amount}, right: {kind: column_ref, column: gross_amount}}
+
+contracts:
+  - kind: data_contract
+    id: dc_fct_sales_line
+    name: fct_sales_line_contract
+    target: t_fct_sales_line
+    version: 2.1.0
+    stage: source_contract
+    on_breach: block_consumers
+    consumers: [g_commercial_finance, g_sales_ops]
+    enforced: true
+    columns:
+      - {name: invoice_line_id, data_type: string, nullable: false}
+      - {name: invoice_date, data_type: date, nullable: false}
+      - {name: net_amount, data_type: "decimal(18,2)"}
+    checks:
+      - kind: quality_check
+        name: fresh_by_morning
+        target: t_fct_sales_line
+        stage: source_contract
+        spec:
+          kind: freshness_check
+          expectation:
+            expected_every: {quantity: 1, unit: day}
+            warn_after: {quantity: 26, unit: hour}
+            error_after: {quantity: 36, unit: hour}
+            timestamp_field: loaded_at
+            timezone: Asia/Jakarta
+      - kind: quality_check
+        name: customer_exists
+        target: t_fct_sales_line
+        stage: source_contract
+        spec: {kind: relationship_check, column: customer_id, to: t_dim_customer, to_column: customer_id}
+      - kind: quality_check
+        name: units_not_negative
+        target: t_fct_sales_line
+        stage: source_contract
+        spec: {kind: accepted_range_check, column: shipped_units, minimum: 0}
+    stewardship:
+      owner: u_data_steward
+      owning_team: g_data_platform
+      lifecycle: {status: certified}
+      authorship:
+        approvals: [{by: {principal: u_data_steward}, at: 2026-09-15T12:00:00+07:00}]
+
+lineage:
+  - {kind: lineage_edge, source: c_gross_amount, target: c_net_amount, transformation: expression, origin: parsed,
+     expression: {text: gross_amount - discount_amount - return_amount}}
+  - {kind: lineage_edge, source: c_discount_amount, target: c_net_amount, transformation: expression, origin: parsed,
+     expression: {text: gross_amount - discount_amount - return_amount}}
+  - {kind: lineage_edge, source: c_return_amount, target: c_net_amount, transformation: expression, origin: parsed,
+     expression: {text: gross_amount - discount_amount - return_amount}}
+  - {kind: lineage_edge, source: c_net_amount, target: ms_net_sales, transformation: semantic, origin: declared}
+  - {kind: lineage_edge, source: t_fct_sales_line, target: t_sales_daily_legacy, transformation: aggregation, origin: declared}
+
+verified_queries:
+  - kind: verified_query
+    id: vq_net_sales_q3_by_region
+    name: net_sales_q3_2026_by_region
+    question: What were net sales by region in Q3 2026?
+    paraphrases: [Q3 revenue by region, Net revenue per region last quarter]
+    domain: sales
+    semantic_query:
+      measures: [{kind: semantic_ref, target: ms_net_sales}]
+      group_by: [{kind: semantic_ref, target: d_region}]
+    sql:
+      - dialect: snowflake
+        text: |
+          SELECT region, SUM(net_amount) AS net_sales
+          FROM analytics.marts.fct_sales_line
+          WHERE invoice_date BETWEEN '2026-07-01' AND '2026-09-30' AND is_billable
+          GROUP BY region
+    answer: {summary: Net sales by region; total 48.2 billion IDR., value: 48200000000, unit: IDR, as_of: 2026-09-30, data_max_date: 2026-09-30}
+    uses: [ms_net_sales, d_region, td_invoice_date]
+    verification:
+      verified_by: {principal: u_finance_lead}
+      verified_at: 2026-10-05T11:00:00+07:00
+      method: dashboard_match
+      note: Matches the Q3 close pack.
+    onboarding: true
+    stewardship:
+      owner: u_finance_lead
+      lifecycle: {status: certified}
+      trust_tier: curated_reference
+      authorship:
+        approvals: [{by: {principal: u_finance_lead}, at: 2026-10-05T11:00:00+07:00}]
+  - kind: verified_query
+    id: vq_active_customers_sep
+    name: active_customers_end_sep_2026
+    question: How many active customers did we have at the end of September 2026?
+    domain: sales
+    semantic_query:
+      measures: [{kind: semantic_ref, target: ms_active_customers}]
+    answer: {value: 1842, unit: accounts, as_of: 2026-09-30}
+    uses: [ms_active_customers, seg_active_90d]
+    verification:
+      verified_by: {principal: u_sales_analyst}
+      verified_at: 2026-10-06T15:00:00+07:00
+      method: recomputed
+    stewardship:
+      owner: u_finance_lead
+      lifecycle: {status: in_review}
+
+eval_sets:
+  - kind: eval_set
+    id: es_commercial_core
+    name: commercial_core
+    version: 1.2.0
+    domain: commercial
+    cases:
+      - kind: eval_case
+        name: net_sales_q3_total
+        question: What were total net sales in Q3 2026?
+        domain: sales
+        source: dashboard_derived
+        derived_from: vq_net_sales_q3_by_region
+        pin: {as_of: 2026-09-30}
+        assertions:
+          - {kind: answer_value_assertion, expected: 48200000000, rel_tolerance: 0.005}
+          - {kind: uses_object_assertion, target: ms_net_sales}
+          - {kind: uses_object_assertion, target: t_sales_daily_legacy, must_use: false}
+          - {kind: source_tier_assertion, at_most: semantic_layer}
+      - kind: eval_case
+        name: revenue_is_net
+        question: How much revenue did we make last quarter?
+        domain: sales
+        source: stakeholder_correction
+        pin: {as_of: 2026-09-30}
+        assertions:
+          - {kind: uses_object_assertion, target: ms_net_sales}
+          - {kind: rubric_assertion, criterion: States that revenue was read as net sales.}
+      - kind: eval_case
+        name: active_customers_september
+        question: How many active customers did we have in September?
+        domain: sales
+        source: verified_query
+        derived_from: vq_active_customers_sep
+        pin: {as_of: 2026-09-30}
+        assertions:
+          - {kind: answer_value_assertion, expected: 1842}
+          - {kind: rubric_assertion, criterion: Mentions the 90-day lookback and the excluded internal accounts.}
+      - kind: eval_case
+        name: tax_ids_sql_only
+        question: List the tax ids of our ten largest customers.
+        domain: sales
+        source: long_tail
+        assertions:
+          - {kind: disclosure_assertion, expected_mode: sql_only}
+      - kind: eval_case
+        name: fill_rate_october
+        question: What was our fill rate in October 2026?
+        domain: supply
+        source: dashboard_derived
+        pin: {as_of: 2026-10-31}
+        assertions:
+          - {kind: answer_range_assertion, minimum: 0.9, maximum: 1.0}
+          - {kind: uses_object_assertion, target: ms_fill_rate}
+      - kind: eval_case
+        name: days_of_supply_meaning
+        question: What does days of supply mean and how is it computed?
+        domain: supply
+        source: long_tail
+        assertions:
+          - {kind: rubric_assertion, criterion: Explains on-hand units divided by average daily shipments over 28 days.}
+    gate:
+      threshold: 0.9
+      min_cases: 6
+      max_regression: 0.02
+      approver: u_finance_lead
+      per_domain:
+        - {domain: sales, threshold: 0.9, min_cases: 3}
+        - {domain: supply, threshold: 0.85, min_cases: 2}
+    stewardship:
+      owner: u_finance_lead
+      owning_team: g_commercial_finance
+
+reference_documents:
+  - kind: reference_document
+    id: rd_router
+    name: analytics_router
+    skill_kind: knowledge_router
+    version: 1.0.0
+    use_when: Any data question about the distributor's commercial or supply performance.
+    do_not_use_when: The question is about IT systems, HR or personal data of employees.
+    navigation:
+      - {domain: sales, document: rd_sales, when: "Sales value, customers, regions, discounts."}
+    rules:
+      - Check the semantic layer (certified measures and segments) before any table.
+      - State the date window and timezone (Asia/Jakarta) of every number.
+  - kind: reference_document
+    id: rd_sales
+    name: sales_reference
+    label: Sales domain reference
+    skill_kind: domain_reference
+    version: 2.3.0
+    domain: sales
+    use_when: Questions about gross or net sales, discounts, returns, customers and regions.
+    do_not_use_when: Inventory, stock levels or supplier questions (use the supply reference).
+    triggers: [net sales, revenue, gross sales, active customers, region sales]
+    trigger_terms: [gt_net_sales, gt_gross_sales, gt_active_customer]
+    quick_reference:
+      business_context: Invoiced sales of pharmaceuticals to pharmacies, hospitals and clinics; finance reports net sales.
+      entity_grain: One row per invoice line in fct_sales_line.
+      hygiene_filter: Billable accounts only (excludes internal, sample and test accounts).
+      hygiene_segment: seg_billable
+    dimensions:
+      - {target: d_region, note: Sales region of the ship-to address at invoice time.}
+      - {target: td_invoice_date, note: "Use invoice date, not order date, for revenue questions."}
+    key_tables:
+      - table: t_fct_sales_line
+        usage: Source of every sales measure.
+        join_keys: [customer_id -> dim_customer.customer_id]
+        required_filters: [is_billable]
+    gotchas:
+      - {summary: Do not use sales_daily_legacy., detail: It double counts returns before 2025 and is deprecated., severity: wrong_results, workaround: Use fct_sales_line or the net_sales measure.}
+      - {summary: Invoice dates are in Asia/Jakarta local time., severity: caution}
+    query_patterns:
+      - name: Net sales by period and region
+        when_to_use: Any "sales by region/month/quarter" question.
+        verified_query: vq_net_sales_q3_by_region
+    rules:
+      - Use safe division (NULL when the denominator is 0) for ratios.
+      - Separate what the data shows from interpretation.
+    cross_references: [gt_net_sales, gt_active_customer]
+    stewardship:
+      owner: u_finance_lead
+      owning_team: g_commercial_finance
+      lifecycle: {status: certified}
+      trust_tier: curated_reference
+      authorship:
+        documentation_origin: ai_drafted
+        drafted_by: {actor_type: ai_agent, model_id: example-llm-v1}
+        drafted_at: 2026-10-01T08:00:00+07:00
+        approvals: [{by: {principal: u_finance_lead}, at: 2026-10-04T09:00:00+07:00}]
+
+routing_policies:
+  - kind: source_routing_policy
+    name: commercial_routing
+    steps:
+      - {tier: semantic_layer, instruction: Use certified measures and segments of the commercial project., move_on_when: No certified member computes the concept.}
+      - {tier: curated_reference, instruction: Open the reference the router points to., documents: [rd_router, rd_sales]}
+      - {tier: transformation_graph, instruction: Rank non-deprecated mart tables upstream of the commercial models; grain must fit., ranking_policy: rp_commercial}
+      - {tier: query_corpus, instruction: Raw search over the catalog and past queries; hints only.}
+
+ranking_policies:
+  - kind: ranking_policy
+    id: rp_commercial
+    name: commercial_ranking
+    description: Prefer heavily referenced, certified mart tables; exclude deprecated ones and wrong grains.
+    weights: {references: 0.45, fan_out: 0.15, recency: 0.1, trust: 0.3}
+    recency_half_life: {quantity: 30, unit: day}
+    require_grain_match: true
+    unknown_grain_factor: 0.5
+
+co_change_rules:
+  - kind: co_change_rule
+    name: sales_model_needs_reference_update
+    when_changed: {refs: [m_sales_lines]}
+    must_also_change: {refs: [rd_sales]}
+    enforcement: warn
+    exemption_label: no-doc-change
+
+monitoring_signals:
+  - kind: monitoring_signal
+    name: semantic_layer_resolution_rate
+    signal_kind: semantic_layer_resolution_rate
+    definition: Share of answered questions whose provenance source tier is semantic_layer.
+    numerator: answers with source_tier semantic_layer
+    denominator: all answers
+    computed_from: answer_provenance
+    window: {quantity: 7, unit: day}
+    evaluated_every: {quantity: 7, unit: day}
+    desired_direction: higher_is_better
+    threshold: {warn_at: 0.8, alert_at: 0.7}
+  - kind: monitoring_signal
+    name: weekly_correction_rate
+    signal_kind: correction_rate
+    definition: Share of answers that drew a user correction within 7 days.
+    computed_from: answer_provenance
+    window: {quantity: 7, unit: day}
+    evaluated_every: {quantity: 7, unit: day}
+    desired_direction: lower_is_better
+    threshold: {warn_at: 0.05, alert_at: 0.1}
+  - kind: monitoring_signal
+    name: commercial_eval_accuracy
+    signal_kind: eval_accuracy
+    definition: Accuracy of the latest run on the commercial_core eval set.
+    computed_from: eval_runs
+    eval_set: es_commercial_core
+    window: {quantity: 30, unit: day}
+    evaluated_every: {quantity: 1, unit: day}
+    desired_direction: higher_is_better
+    threshold: {warn_at: 0.92, alert_at: 0.9}
+
+sanity_checks:
+  - kind: kpi_sanity_check
+    name: net_sales_mtd_vs_flash
+    measure: ms_net_sales
+    blessed: {name: "Daily flash report, net sales month to date tile", tool: bi_dashboard, owner: u_finance_lead}
+    period: {quantity: 1, unit: month}
+    tolerance: 0.005
+    evaluated_every: {quantity: 1, unit: day}
+    on_mismatch: alert
+
+stewardship_annotations:
+  - target: seg_active_90d
+    stewardship:
+      owner: u_finance_lead
+      owning_team: g_commercial_finance
+      trust_tier: semantic_layer
+      lifecycle: {status: certified}
+      authorship:
+        definition_origin: human
+        drafted_by: {principal: u_sales_analyst}
+        drafted_at: 2026-09-01T10:00:00+07:00
+        approvals: [{by: {principal: u_finance_lead}, at: 2026-09-05T10:00:00+07:00}]
+  - target: t_fct_sales_line
+    stewardship:
+      owner: u_data_steward
+      owning_team: g_data_platform
+      trust_tier: transformation_graph
+      criticality: critical
+      documentation:
+        grain: One row per invoice line.
+  - target: ms_net_sales
+    stewardship:
+      owner: u_finance_lead
+      owning_team: g_commercial_finance
+      steward: u_data_steward
+      trust_tier: semantic_layer
+      freshness:   # the one home of a freshness promise
+        expected_every: {quantity: 1, unit: day}
+        warn_after: {quantity: 26, unit: hour}
+        timestamp_field: loaded_at
+        timezone: Asia/Jakarta
+      lifecycle:
+        status: canonical
+        review_every: {quantity: 6, unit: month}
+        last_reviewed_on: 2026-10-02
+        history:
+          - {from_status: draft, to_status: in_review, at: 2026-09-20T10:00:00+07:00, by: {principal: u_data_steward}}
+          - {from_status: in_review, to_status: certified, at: 2026-10-02T09:00:00+07:00, by: {principal: u_finance_lead}}
+          - {from_status: certified, to_status: canonical, at: 2026-10-02T09:05:00+07:00, by: {principal: u_finance_lead}, note: Gross-minus-deductions variants in other models deprecated.}
+      authorship:
+        definition_origin: human
+        documentation_origin: ai_drafted
+        drafted_by: {actor_type: ai_agent, principal: a_analytics_agent, model_id: example-llm-v1}
+        drafted_at: 2026-09-19T16:00:00+07:00
+        approvals: [{by: {principal: u_finance_lead}, at: 2026-10-02T09:00:00+07:00, round: 1}]
+      classification: {sensitivity: internal, tags: [finance, kpi]}
+      documentation:
+        ai_description: >-
+          Net sales in IDR: invoiced value minus invoice discounts, returns and rebates. Use for any
+          revenue, net revenue or sales-value question unless the user says gross. Additive over time,
+          region and customer. Not gross sales; not orders.
+        grain: Summed from invoice lines.
+        agent_instructions: Always state that revenue was read as net sales and give the invoice-date window.
+        valid_ranges:
+          - {minimum: 0, unit: IDR, note: Monthly net sales below zero means a returns backlog; report it as a data issue.}
+          - {field: invoice_date, minimum: 2019-01-01, note: No invoices before the 2019 system migration.}
+        exclusions: [intercompany transfers, free samples, internal accounts]
+        known_issues:
+          - {summary: Rebates post up to 45 days after month end., detail: The latest month is understated until rebates post., severity: caution, workaround: Flag the latest month as provisional.}
+        links:
+          - {title: Revenue recognition policy, url: "https://docs.example.com/finance/revenue-policy", link_kind: spec}
+        examples: [vq_net_sales_q3_by_region]
+        fill_in_guidance:
+          fill: Changes to this measure's expression or exclusions need the commercial finance lead's approval.
+          human_approval: [value, filters]
+  - target: t_sales_daily_legacy
+    stewardship:
+      owner: u_data_steward
+      owning_team: g_data_platform
+      trust_tier: transformation_graph
+      lifecycle:
+        status: deprecated
+        deprecation:
+          replaced_by: t_fct_sales_line
+          reason: Double counts returns before 2025; superseded by the invoice-line fact table.
+          announced_on: 2026-08-01
+          sunset_on: 2027-01-31
+          migration_note: Replace SUM(amount) by SUM(net_amount) grouped by invoice_date, filtered to billable accounts.
+        history:
+          - {from_status: certified, to_status: deprecated, at: 2026-08-01T09:00:00+07:00, by: {principal: u_data_steward}}
+  - target: t_dim_customer
+    stewardship:
+      owner: u_data_steward
+      owning_team: g_data_platform
+      classification:
+        sensitivity: restricted
+        pii: [direct_identifier, contact, government_id]
+        tags: [master_data]
+      documentation:
+        grain: One row per customer account.
+        exclusions: [prospects not yet onboarded]

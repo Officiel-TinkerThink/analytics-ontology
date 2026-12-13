@@ -1,0 +1,28 @@
+# LookML written back from lookml.cam.yaml, canonical fields only.
+explore: orders {
+  sql_always_where: ${orders.is_test} = false ;;
+  sql_always_having: ${orders.count} > 0 ;;
+  always_filter: { filters: [orders.created_date: "last 7 days"] }     # survives only as opaque text
+  conditionally_filter: { filters: [orders.created_date: "1 year"] unless: [orders.id] }
+  access_filter: { field: customers.region user_attribute: sales_region }   # binds the attribute by name only (Parameter.binds cannot point at a UserAttribute)
+  join: customers { sql_on: ${orders.customer_id} = ${customers.id} ;; relationship: many_to_one type: left_outer }
+  join: ship_to { from: addresses sql_on: ${orders.ship_to_id} = ${ship_to.id} ;; relationship: many_to_one }   # LOST: view_label
+  join: bill_to { from: addresses sql_on: ${orders.bill_to_id} = ${bill_to.id} ;; relationship: many_to_one }   # LOST: fields: [bill_to.country]
+  join: line_items { sql_on: ${orders.id} = ${line_items.order_id} ;; relationship: one_to_many }
+  aggregate_table: monthly_revenue { query: { dimensions: [created_month, customers.region] measures: [total_revenue, count] } materialization: { sql_trigger_value: SELECT CURRENT_DATE ;; } }
+    # LOST: datagroup_trigger: nightly (shared datagroup became a copied RefreshPolicy); persist_with; access_grant can_see_pii
+}
+view: orders {
+  dimension: amount_tier { type: tier tiers: [0,10,50,100] style: integer sql: ${amount} ;; }  # tiers only via extension
+  dimension: status { group_label: "Status" allowed_value: { label: "Paid" value: "p" } }
+  dimension_group: created { type: time timeframes: [raw, date, week, month, fiscal_quarter] convert_tz: yes }  # timeframes and convert_tz only via extension
+  dimension: to_ship { type: number sql: DATEDIFF(...) ;; }    # LOST: duration dimension_group with intervals
+  measure: revenue_dedup { type: sum_distinct sql: ${amount} ;; sql_distinct_key: ${id} ;; }   # ok only if adapter maps distinct_key -> *_distinct
+  measure: status_list { type: list list_field: status }       # ok only if adapter maps string_agg(distinct) -> list
+  measure: revenue_vs_prev { type: percent_of_previous }        # WindowCalculation.function is free text; ok
+  measure: revenue_last_year { type: period_over_period based_on: total_revenue based_on_time: created_year period: year kind: previous }
+  set: detail { fields: [id, status, amount] }                  # LOST: named sets (only drill lists survive)
+  filter: date_filter { type: date }                            # LOST: became a plain parameter
+}
+view: addresses { }                                             # LOST: extends: [base_address]
+view: customers { derived_table: { explore_source: orders {...} } }   # LOST: structure; only text kept

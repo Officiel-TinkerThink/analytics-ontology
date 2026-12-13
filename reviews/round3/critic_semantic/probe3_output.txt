@@ -1,0 +1,111 @@
+check_project:
+   REF01 error edge.sales_ytd_fiscal Grain.custom: 'fiscal_year_jul': 0 matches for role CustomGrain from scope 'edge.sales_ytd_fiscal'
+   REF01 error edge.orders_view Grain.custom: 'retail_week': 0 matches for role CustomGrain from scope 'edge.orders_view'
+## additivity/plan orders.revenue_local
+   ('semi_additive', ('edge.orders.currency_code',), RollupPlan(measure='edge.orders.revenue_local', derivable=True, parts=('edge.orders.revenue_local',), must_keep=('edge.orders.currency_code',), reason=None))
+## additivity/plan orders.revenue_usd
+   ('additive', (), RollupPlan(measure='edge.orders.revenue_usd', derivable=True, parts=('edge.orders.revenue_usd',), must_keep=(), reason=None))
+## additivity/plan orders.avg_discount
+   ('non_additive', (), RollupPlan(measure='edge.orders.avg_discount', derivable=True, parts=('edge.orders.avg_discount#s', 'edge.orders.avg_discount#n'), must_keep=(), reason=None))
+## additivity/plan orders.buyers
+   ('non_additive', (), RollupPlan(measure='edge.orders.buyers', derivable=False, parts=(), must_keep=(), reason='a DISTINCT aggregate cannot be re-aggregated from partial results'))
+## additivity/plan orders.buyers_sketch
+   ('non_additive', (), RollupPlan(measure='edge.orders.buyers_sketch', derivable=True, parts=('edge.orders.buyers_sketch#sketch',), must_keep=(), reason='stored as a hll_accumulate sketch, merged with hll_merge'))
+## additivity/plan balances.ending_balance
+   ('semi_additive', ('edge.balances.snapshot_date',), RollupPlan(measure='edge.balances.ending_balance', derivable=True, parts=('edge.balances.ending_balance',), must_keep=('edge.balances.account',), reason=None))
+## additivity/plan aov
+   ('non_additive', (), RollupPlan(measure='edge.aov', derivable=True, parts=('edge.orders.revenue_usd', 'edge.orders.order_count'), must_keep=(), reason=None))
+## additivity/plan net_revenue
+   ('additive', (), RollupPlan(measure='edge.net_revenue', derivable=True, parts=('edge.orders.revenue_usd', 'edge.returns.refunds'), must_keep=(), reason=None))
+## additivity/plan avg_daily_balance
+   ('non_additive', (), RollupPlan(measure='edge.avg_daily_balance', derivable=True, parts=('edge.balances.avg_daily_balance_parts',), must_keep=(), reason=None))
+## additivity/plan revenue_t28d
+   ('non_additive', (), RollupPlan(measure='edge.revenue_t28d', derivable=True, parts=('edge.orders.revenue_usd',), must_keep=(), reason=None))
+## additivity/plan sales_t7d
+   ('non_additive', (), RollupPlan(measure='edge.sales_t7d', derivable=True, parts=('edge.order_lines_w.sales',), must_keep=(), reason=None))
+## additivity/plan sales_ytd_fiscal
+   ('non_additive', (), RollupPlan(measure='edge.sales_ytd_fiscal', derivable=True, parts=('edge.order_lines_w.sales',), must_keep=(), reason=None))
+## additivity/plan sales_plus_fee
+   ('additive', (), RollupPlan(measure='edge.sales_plus_fee', derivable=True, parts=('edge.order_lines_w.sales',), must_keep=(), reason=None))
+## additivity/plan budget_vs_actual
+   ('additive', (), RollupPlan(measure='edge.budget_vs_actual', derivable=True, parts=('edge.order_lines_w.sales', 'edge.budget.budget_amount'), must_keep=(), reason=None))
+## additivity/plan weighted_avg_price
+   ('non_additive', (), RollupPlan(measure='edge.weighted_avg_price', derivable=True, parts=('edge.order_lines_w.price_x_qty', 'edge.order_lines_w.qty_sum'), must_keep=(), reason=None))
+## additivity/plan retention_rate
+   ('non_additive', (), RollupPlan(measure='edge.retention_rate', derivable=False, parts=(), must_keep=(), reason='input edge.order_lines_w.active_customers: a DISTINCT aggregate cannot be re-aggregated from partial results'))
+## additivity/plan category_share
+   ('non_additive', (), RollupPlan(measure='edge.category_share', derivable=False, parts=(), must_keep=(), reason='input edge.category_revenue_all: a LevelOfDetail is evaluated on the canonical rows'))
+## additivity/plan visit_to_purchase
+   ('non_additive', (), RollupPlan(measure='edge.visit_to_purchase', derivable=False, parts=(), must_keep=(), reason='a Conversion is evaluated on the canonical rows'))
+## additivity/plan orders.margin_pct_avg
+   ('non_additive', (), RollupPlan(measure='edge.orders.margin_pct_avg', derivable=True, parts=('edge.orders.margin_pct_avg#s', 'edge.orders.margin_pct_avg#n'), must_keep=(), reason=None))
+## additivity/plan sales_rank
+   ('non_additive', (), RollupPlan(measure='edge.sales_rank', derivable=False, parts=(), must_keep=(), reason='a WindowCalculation is evaluated on the canonical rows'))
+## additivity/plan revenue_yoy_retail
+   ('non_additive', (), RollupPlan(measure='edge.revenue_yoy_retail', derivable=True, parts=('edge.orders.revenue_usd',), must_keep=(), reason=None))
+## check_semantic_query fanout revenue by line category
+   []
+## check_semantic_query fanout buyers (distinct) by category
+   []
+## check_semantic_query fanout max? (avg_discount) by category
+   []
+## check_semantic_query chasm net_revenue by region
+   [('CHASM', "measures come from ['edge.orders', 'edge.returns']; evaluate each per model, then join on the grouped dimensions")]
+## check_semantic_query chasm two base measures
+   [('CHASM', "measures come from ['edge.orders', 'edge.returns']; evaluate each per model, then join on the grouped dimensions")]
+## check_semantic_query m:n balance by customer region (bridge, weight)
+   []
+## check_semantic_query unit: revenue_local by status
+   [('UNIT', 'edge.orders.revenue_local has a per-row unit edge.orders.currency_code; group by it or convert first')]
+## check_semantic_query unit: revenue_local by currency
+   []
+## check_semantic_query budget_vs_actual by month+region
+   [('CHASM', "measures come from ['edge.budget', 'edge.order_lines_w']; evaluate each per model, then join on the grouped dimensions")]
+## check_semantic_query budget by week (finer than stored)
+   []
+## check_semantic_query budget by day of order time (other model time)
+   []
+## check_semantic_query role-play ship country
+   []
+## check_semantic_query retention by cohort
+   []
+## choose_rollup revenue by status by month
+   ('edge.daily_rollup', False, (('edge.daily_rollup', 'answers exactly'),))
+## choose_rollup revenue total by month (drop status)
+   ('edge.daily_rollup', False, (('edge.daily_rollup', 'answers exactly'),))
+## choose_rollup buyers by month
+   (None, False, (('edge.lines_monthly', "measures not stored: ['edge.orders.buyers']"), ('edge.lines_daily_product', "measures not stored: ['edge.orders.buyers']"), ('edge.balance_by_account_daily', "measures not stored: ['edge.orders.buyers']")))
+## choose_rollup buyers_sketch by month
+   ('edge.daily_rollup', False, (('edge.daily_rollup', 'answers exactly'),))
+## choose_rollup avg_discount by month
+   ('edge.daily_rollup', False, (('edge.daily_rollup', 'answers exactly'),))
+## choose_rollup aov by month
+   ('edge.daily_rollup', False, (('edge.daily_rollup', 'answers exactly'),))
+## choose_rollup ending_balance by month (no account)
+   (None, False, (('edge.lines_monthly', "measures not stored: ['edge.balances.ending_balance']"), ('edge.lines_daily_product', "measures not stored: ['edge.balances.ending_balance']"), ('edge.balance_by_account_daily', "edge.balances.ending_balance: needs ['edge.balances.account'] kept and grouped")))
+## choose_rollup ending_balance by account, all time
+   ('edge.balance_by_account_daily', False, (('edge.lines_monthly', "measures not stored: ['edge.balances.ending_balance']"), ('edge.lines_daily_product', "measures not stored: ['edge.balances.ending_balance']"), ('edge.balance_by_account_daily', 'answers exactly')))
+## choose_rollup ending_balance by account by month
+   ('edge.balance_by_account_daily', False, (('edge.lines_monthly', "measures not stored: ['edge.balances.ending_balance']"), ('edge.lines_daily_product', "measures not stored: ['edge.balances.ending_balance']"), ('edge.balance_by_account_daily', 'answers exactly')))
+## choose_rollup revenue by retail_week
+   (None, False, (('edge.lines_monthly', "measures not stored: ['edge.orders.revenue_usd']"), ('edge.lines_daily_product', "measures not stored: ['edge.orders.revenue_usd']"), ('edge.balance_by_account_daily', "measures not stored: ['edge.orders.revenue_usd']")))
+## choose_rollup revenue by week from daily
+   ('edge.daily_rollup', False, (('edge.daily_rollup', 'answers exactly'),))
+## choose_rollup sales_t7d by month (rollup monthly)
+   (None, False, (('edge.lines_monthly', "measures not stored: ['edge.sales_t7d']"), ('edge.lines_daily_product', "measures not stored: ['edge.sales_t7d']"), ('edge.balance_by_account_daily', "measures not stored: ['edge.sales_t7d']")))
+## choose_rollup sales_t7d by day
+   (None, False, (('edge.lines_monthly', "measures not stored: ['edge.sales_t7d']"), ('edge.lines_daily_product', "measures not stored: ['edge.sales_t7d']"), ('edge.balance_by_account_daily', "measures not stored: ['edge.sales_t7d']")))
+## choose_rollup sales_ytd_fiscal by month
+   (None, False, (('edge.lines_monthly', "measures not stored: ['edge.sales_ytd_fiscal']"), ('edge.lines_daily_product', "measures not stored: ['edge.sales_ytd_fiscal']"), ('edge.balance_by_account_daily', "measures not stored: ['edge.sales_ytd_fiscal']")))
+## choose_rollup weighted_avg_price by quarter
+   (None, False, (('edge.lines_monthly', "measures not stored: ['edge.weighted_avg_price']"), ('edge.lines_daily_product', "measures not stored: ['edge.weighted_avg_price']"), ('edge.balance_by_account_daily', "measures not stored: ['edge.weighted_avg_price']")))
+## choose_rollup sales_plus_fee by quarter
+   (None, False, (('edge.lines_monthly', "measures not stored: ['edge.sales_plus_fee']"), ('edge.lines_daily_product', "measures not stored: ['edge.sales_plus_fee']"), ('edge.balance_by_account_daily', "measures not stored: ['edge.sales_plus_fee']")))
+## choose_rollup sales via metric_time month
+   ('edge.lines_monthly', False, (('edge.daily_rollup', "measures not stored: ['edge.order_lines_w.sales']"), ('edge.balance_rollup', "measures not stored: ['edge.order_lines_w.sales']"), ('edge.lines_monthly', 'answers exactly')))
+## choose_rollup sales total no time
+   ('edge.lines_monthly', False, (('edge.daily_rollup', "measures not stored: ['edge.order_lines_w.sales']"), ('edge.balance_rollup', "measures not stored: ['edge.order_lines_w.sales']"), ('edge.lines_monthly', 'answers exactly')))
+## choose_rollup sales filtered product=x by quarter
+   ('edge.lines_monthly', False, (('edge.daily_rollup', "measures not stored: ['edge.order_lines_w.sales']"), ('edge.balance_rollup', "measures not stored: ['edge.order_lines_w.sales']"), ('edge.lines_monthly', 'answers exactly')))
+## choose_rollup filtered product
+   ('edge.lines_monthly', False)

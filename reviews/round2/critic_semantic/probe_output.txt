@@ -1,0 +1,7 @@
+dangling: [('p.orders.rev', 'function', 'summ')]
+resolve p.orders -> SemanticModel
+ambiguous: 'customer': 2 matches
+unknown fn additivity: Additivity.non_additive
+dangling after adding JoinPath step 'customers' + bad primary_entity: [('ecommerce.via_customers', 'steps', 'customers')]
+relationship 'customers' unreachable by path: 'ecommerce.customers': 0 matches for role SemanticRelationship
+rev - cost additivity: Additivity.non_additive

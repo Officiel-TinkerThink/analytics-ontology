@@ -1,0 +1,36 @@
+# Cube Store (Cube pre-aggregation storage) profile (CAM v3). Used by derived rollups.
+id: cube_store
+title: Cube Store
+version_tested: "Cube 1.x"
+verified_against:
+  - {url: "https://cube.dev/docs/product/caching/using-pre-aggregations", checked_on: 2026-12-12, method: recalled, covers: ['pre-aggregation types']}
+unverified:
+  - "all cells: no page read on the check date"
+docs:
+  types: https://cube.dev/docs/product/caching/using-pre-aggregations
+  running: https://cube.dev/docs/product/caching/running-in-production
+dialect: {sqlglot: mysql, limit_style: limit}
+storage_model: columnar
+identifiers: {quote_start: "`", quote_end: "`", unquoted_folding: insensitive}
+null_ordering: nulls_high
+time_zone: {session_default: UTC, plain_timestamp_means: timestamp with local time zone, current_timestamp_type: timestamp with local time zone,
+  note: "pre-aggregation time dimensions are stored in UTC; queries pass a time zone"}
+max_decimal_precision: 27
+types:
+  boolean: BOOLEAN
+  int32: {native: INT, quality: widened, reason: "integers are 64-bit"}
+  int64: INT
+  decimal:
+    - {when: precision <= 27 and scale <= 5, native: "DECIMAL({precision},{scale})", quality: widened, reason: "fixed internal scale", canonical_reading: "decimal({precision},{scale})"}
+    - {quality: none, fallback: float64, fallback_quality: lossy, reason: "outside the supported decimal range"}
+  float64: DOUBLE
+  float32: {native: DOUBLE, quality: widened, reason: "64-bit float"}
+  string: TEXT
+  varchar: {native: TEXT, quality: widened, reason: "no length limit"}
+  bytes: BYTES
+  timestamp_ltz: {native: TIMESTAMP, quality: widened, reason: "fixed internal precision"}
+  timestamp: {native: TIMESTAMP, quality: emulated, reason: "stored as UTC instants"}
+  date: {native: TIMESTAMP, quality: emulated, reason: "no DATE type; midnight UTC"}
+connection_properties:
+  - {name: host, description: "Cube Store router host"}
+  - {name: port, description: "Router port", example: "3030"}

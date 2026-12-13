@@ -1,0 +1,3 @@
+function resolves to: approx_count_distinct
+additivity: Additivity.non_additive RollupPlan(measure='edge.orders.buyers_mf', derivable=True, parts=('edge.orders.buyers_mf#sketch',), must_keep=(), reason='stored as a hll_accumulate sketch, merged with hll_merge')
+buyers_mf by month from daily rollup -> edge.daily_rollup ('edge.daily_rollup', 'answers exactly')

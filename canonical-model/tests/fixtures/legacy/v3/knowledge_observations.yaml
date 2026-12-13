@@ -1,0 +1,85 @@
+# Observations for the knowledge example (knowledge.yaml): eval runs, check
+# results, ranking signals and answer provenance. Append-only records with
+# their own retention and access, so a separate file in the same
+# CanonicalDocument envelope (D-KN-OBS, D-INT-ENVELOPE).
+kind: canonical_document
+model_version: 3.0.0
+
+eval_runs:
+  - kind: eval_run
+    id: run_2026_11_30
+    eval_set: es_commercial_core
+    eval_set_version: 1.2.0
+    started_at: 2026-11-30T02:00:00+07:00
+    model_id: example-llm-v1
+    skill_version: sales_reference@2.3.0
+    git_sha: 3f9c2ab
+    changed_component: sales_reference gotchas section
+    wall_clock_seconds: 412.5
+    results:
+      - {case: net_sales_q3_total, tokens_input: 18200, tokens_output: 900, wall_clock_seconds: 71.2,
+         assertion_results: [{index: 0, passed: true}, {index: 1, passed: true}, {index: 2, passed: true}, {index: 3, passed: true}]}
+      - {case: revenue_is_net, tokens_input: 15100, tokens_output: 700, wall_clock_seconds: 60.0,
+         assertion_results: [{index: 0, passed: true}, {index: 1, passed: true}]}
+      - {case: active_customers_september, tokens_input: 16900, tokens_output: 820, wall_clock_seconds: 66.4,
+         assertion_results: [{index: 0, passed: true}, {index: 1, passed: true}]}
+      - {case: tax_ids_sql_only, tokens_input: 9000, tokens_output: 400, wall_clock_seconds: 30.1,
+         assertion_results: [{index: 0, passed: true}]}
+      - {case: fill_rate_october, tokens_input: 14000, tokens_output: 650, wall_clock_seconds: 58.3,
+         assertion_results: [{index: 0, passed: true}, {index: 1, passed: true}]}
+      - {case: days_of_supply_meaning, tokens_input: 8000, tokens_output: 500, wall_clock_seconds: 25.0,
+         assertion_results: [{index: 0, passed: true}]}
+check_results:
+  - {kind: check_result, check: qc_sales_line_unique, run_at: 2026-12-01T06:00:00+07:00, status: pass, failing_rows: 0, total_rows: 1250331}
+ranking_signals:
+  # Computed nightly from query logs and lineage (compute_ranking_signals); never typed by hand.
+  - {kind: ranking_signals, target: t_fct_sales_line, computed_at: 2026-12-01T01:00:00+07:00, window: {quantity: 90, unit: day},
+     query_reference_count: 4210, distinct_users: 57, lineage_fan_out: 14, last_used_at: 2026-11-30T18:00:00+07:00}
+  - {kind: ranking_signals, target: t_sales_daily_legacy, computed_at: 2026-12-01T01:00:00+07:00, window: {quantity: 90, unit: day},
+     query_reference_count: 380, distinct_users: 9, lineage_fan_out: 2, last_used_at: 2026-11-20T09:00:00+07:00}
+answers:
+  - kind: answer_provenance
+    id: ans_001
+    question: What were net sales by region in Q3 2026?
+    answered_at: 2026-12-01T10:15:00+07:00
+    answered_by: {actor_type: ai_agent, principal: a_analytics_agent, model_id: example-llm-v1}
+    source_tier: semantic_layer
+    objects_used: [ms_net_sales, d_region, td_invoice_date]
+    reference_documents: [rd_sales]
+    verified_query: vq_net_sales_q3_by_region
+    confidence: {level: high, score: 0.93, rationale: Certified measure; matches a verified query.}
+    reviews:
+      - {reviewer: {actor_type: ai_agent, model_id: example-llm-v1}, round: 1, outcome: approved, note: Adversarial sub-agent review.}
+      - {reviewer: {principal: u_finance_lead, display_name: Finance lead}, round: 2, outcome: approved}
+    data_freshness: 2026-09-30
+    owning_team: g_commercial_finance
+    skill_version: sales_reference@2.3.0
+    caveats: [Revenue read as net sales.]
+  - kind: answer_provenance
+    id: ans_002
+    question: List the tax ids of our ten largest customers.
+    answered_at: 2026-12-01T10:20:00+07:00
+    answered_by: {actor_type: ai_agent, principal: a_analytics_agent, model_id: example-llm-v1}
+    source_tier: semantic_layer
+    objects_used: [ms_net_sales, e_customer]
+    disclosure: sql_only
+    confidence: {level: medium}
+    owning_team: g_commercial_finance
+    sql:
+      dialect: snowflake
+      text: |
+        SELECT c.customer_id, c.tax_id, SUM(s.net_amount) AS net_sales
+        FROM analytics.marts.fct_sales_line s JOIN analytics.marts.dim_customer c USING (customer_id)
+        GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 10
+  - kind: answer_provenance
+    id: ans_003
+    question: How many units did we ship to each customer on 2026-11-28?
+    answered_at: 2026-12-01T10:30:00+07:00
+    answered_by: {actor_type: ai_agent, principal: a_analytics_agent, model_id: example-llm-v1}
+    source_tier: transformation_graph
+    resolution_method: ranked_lineage
+    objects_used: [t_fct_sales_line]
+    confidence: {level: medium, rationale: "No governed member for daily shipped units per customer; top-ranked mart table at a finer grain, rolled up."}
+    data_freshness: 2026-11-30
+    owning_team: g_data_platform
+    caveats: [Read from fct_sales_line (rank 1); sales_daily_legacy skipped as deprecated.]

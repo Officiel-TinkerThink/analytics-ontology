@@ -1,0 +1,121 @@
+# Oracle Database engine profile (CAM v3).
+id: oracle
+title: Oracle Database
+version_tested: "23ai"
+verified_against:
+  - {url: "https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/SUM.html", checked_on: 2026-12-12, method: fetched, covers: ["SUM returns the same data type as its numeric argument"]}
+  - {url: "https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html", checked_on: 2026-12-12, method: recalled, covers: ['type list']}
+unverified:
+  - "type mapping cells other than SUM (the SUM page was read on 2026-12-12)"
+docs:
+  types: https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html
+  identifiers: https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Database-Object-Names-and-Qualifiers.html
+  null_ordering: https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/SELECT.html
+  formats: https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Format-Models.html
+  vector: https://docs.oracle.com/en/database/oracle/oracle-database/23/vecse/
+  connection: https://python-oracledb.readthedocs.io/en/latest/user_guide/connection_handling.html
+dialect: {sqlglot: oracle, format_syntax: oracle, number_syntax: oracle_number, limit_style: fetch_first, boolean_literals: true}
+storage_model: row
+identifiers: {quote_start: '"', quote_end: '"', unquoted_folding: upper, max_length: 128}
+null_ordering: nulls_high
+strings: {case_sensitive: true, empty_string_is_null: true, default_collation: "BINARY (NLS_COMP / NLS_SORT)",
+  note: "'' is NULL: a VARCHAR2 column cannot hold an empty string"}
+time_zone: {session_default: client time zone (SESSIONTIMEZONE), session_setting: "ALTER SESSION SET TIME_ZONE", plain_timestamp_means: timestamp, current_timestamp_type: timestamp with time zone,
+  note: "DATE holds a date AND a time to the second"}
+max_decimal_precision: 38
+types:
+  boolean: {native: BOOLEAN, requires: "23ai (use NUMBER(1) earlier)"}
+  int8: {native: "NUMBER(3,0)", quality: widened, reason: "integers are NUMBER(p,0)"}
+  int16: {native: "NUMBER(5,0)", quality: widened, reason: "integers are NUMBER(p,0)"}
+  int32: {native: "NUMBER(10,0)", quality: widened, reason: "integers are NUMBER(p,0)"}
+  int64: {native: "NUMBER(19,0)", quality: widened, reason: "integers are NUMBER(p,0)"}
+  int128: {native: "NUMBER(38,0)", quality: lossy, reason: "39-digit values overflow"}
+  uint8: {native: "NUMBER(3,0)", quality: widened, reason: "integers are NUMBER(p,0)"}
+  uint16: {native: "NUMBER(5,0)", quality: widened, reason: "integers are NUMBER(p,0)"}
+  uint32: {native: "NUMBER(10,0)", quality: widened, reason: "integers are NUMBER(p,0)"}
+  uint64: {native: "NUMBER(20,0)", quality: widened, reason: "integers are NUMBER(p,0)"}
+  decimal:
+    - {when: precision is null, native: NUMBER, quality: lossy, reason: "NUMBER without precision is decimal floating point with 38 significant digits"}
+    - {when: precision <= 38, native: "NUMBER({precision},{scale})", reads: ["NUMBER({precision})", "DECIMAL({precision}[,{scale}])", "NUMERIC({precision}[,{scale}])"]}
+    - {quality: none, fallback: string, reason: "precision above 38"}
+  decfloat: {native: NUMBER, quality: widened, reason: "NUMBER is decimal floating point with 38 digits", canonical_reading: decfloat}
+  float32: BINARY_FLOAT
+  float64: BINARY_DOUBLE
+  char: {native: "CHAR({length} CHAR)", when: length <= 2000, reads: ["NCHAR({length})", "CHAR({length})"]}
+  varchar:
+    - {when: length_unit == bytes and length <= 4000, native: "VARCHAR2({length} BYTE)", canonical_reading: "varchar({length} bytes)"}
+    - {when: length <= 4000, native: "VARCHAR2({length} CHAR)", reads: ["VARCHAR2({length})", "NVARCHAR2({length})"]}
+    - {native: CLOB, quality: emulated, reason: "above 4000 (or 32767 with MAX_STRING_SIZE=EXTENDED) text is a CLOB, which cannot be compared, grouped or indexed normally"}
+  string: {native: CLOB, quality: emulated, reason: "CLOB cannot be compared with =, grouped or sorted; use VARCHAR2(4000 CHAR) when values are short"}
+  binary: {native: "RAW({length})", quality: emulated, when: length <= 2000, reason: "RAW is variable length"}
+  varbinary:
+    - {when: length <= 2000, native: "RAW({length})"}
+    - {native: BLOB, quality: emulated, reason: "BLOB cannot be compared or grouped"}
+  bytes: BLOB
+  date: {native: DATE, quality: emulated, reason: "Oracle DATE also stores the time of day; values must be truncated to midnight"}
+  time: {native: "INTERVAL DAY(0) TO SECOND[({precision})]", quality: emulated, reason: "no TIME type; time of day as a duration since midnight"}
+  timestamp: "TIMESTAMP[({precision})]"
+  timestamp_ltz: "TIMESTAMP[({precision})] WITH LOCAL TIME ZONE"
+  timestamp_tz: {native: "TIMESTAMP[({precision})] WITH TIME ZONE", reason: "keeps the offset or the region name"}
+  interval_ym: {native: INTERVAL YEAR TO MONTH, reads: ["INTERVAL YEAR({year_precision}) TO MONTH"]}
+  interval_dt: {native: "INTERVAL DAY TO SECOND[({precision})]", reads: ["INTERVAL DAY({day_precision}) TO SECOND[({precision})]"]}
+  uuid: {native: RAW(16), quality: emulated, reason: "16 raw bytes (SYS_GUID); text form needs formatting"}
+  json: {native: JSON, requires: 21c}
+  variant: {native: JSON, quality: emulated, reason: "OSON keeps extended scalars (date, timestamp, binary) but not every engine's type tag"}
+  xml: XMLTYPE
+  geometry: {native: SDO_GEOMETRY, quality: widened, reason: "SRID per value", canonical_reading: geometry}
+  geography: {native: SDO_GEOMETRY, quality: emulated, reason: "geodetic only when the value's SRID is geodetic (e.g. 4326)", readable: false}
+  vector:
+    - {when: element == float32, native: "VECTOR({dimension}, FLOAT32)"}
+    - {when: element == float64, native: "VECTOR({dimension}, FLOAT64)", canonical_reading: "vector<float64, {dimension}>"}
+    - {when: element == int8, native: "VECTOR({dimension}, INT8)", canonical_reading: "vector<int8, {dimension}>"}
+aliases:
+  NUMBER: decfloat
+  INTEGER: "decimal(38,0)"
+  INT: "decimal(38,0)"
+  SMALLINT: "decimal(38,0)"
+  FLOAT: decfloat
+  "FLOAT(126)": decfloat
+  BINARY_FLOAT: float32
+  BINARY_DOUBLE: float64
+  DATE: timestamp(0)
+  CLOB: string
+  NCLOB: string
+  BLOB: bytes
+  LONG: string
+  TIMESTAMP: timestamp(6)
+capabilities:
+  qualify: {support: no, note: "use a subquery"}
+  pivot: yes
+  unpivot: yes
+  lateral_join: {support: yes, note: "LATERAL and CROSS APPLY (12c+)"}
+  asof_join: no
+  match_recognize: yes
+  semi_structured_access: {support: yes, note: "JSON dot notation and JSON_VALUE"}
+  unnest: {support: partial, note: "JSON_TABLE / TABLE() over collections"}
+  grouping_sets: yes
+  rollup: yes
+  cube: yes
+  filter_clause: no
+  groups_frame: {support: yes, note: "21c"}
+  range_frame_interval: yes
+  window_functions: yes
+  recursive_cte: {support: yes, note: "recursive WITH (no RECURSIVE keyword) and CONNECT BY"}
+  merge: yes
+  time_travel: {support: yes, note: "Flashback query AS OF TIMESTAMP / SCN"}
+  distinct_on: no
+  ilike: no
+  nulls_first_last: yes
+  returning: {support: yes, note: "RETURNING ... INTO"}
+  materialized_view: yes
+aggregate_results:
+  - {function: count, argument: any, result: decfloat}
+  - {function: sum, argument: float, result: same, note: "SUM returns the same type as its argument (BINARY_FLOAT, BINARY_DOUBLE)"}
+  - {function: sum, argument: numeric, result: decfloat, note: "NUMBER without precision"}
+  - {function: avg, argument: exact_numeric, result: decfloat}
+  - {function: avg, argument: float32, result: float32}
+  - {function: avg, argument: float64, result: float64}
+connection_properties:
+  - {name: dsn, description: "Easy Connect host:port/service_name or a TNS alias", required: true}
+  - {name: user, description: "Schema / login name"}
+  - {name: config_dir, description: "Directory with tnsnames.ora / wallet (path only)"}

@@ -1,0 +1,1828 @@
+{
+ "card_source:has_field:OutputColumn": {
+  "occ": 12045,
+  "queries": 6094,
+  "examples": [
+   {
+    "id": "TPC-H_1",
+    "source": "tpch",
+    "sql": "l_returnflag"
+   },
+   {
+    "id": "TPC-H_2",
+    "source": "tpch",
+    "sql": "s_acctbal"
+   },
+   {
+    "id": "TPC-H_3",
+    "source": "tpch",
+    "sql": "l_orderkey"
+   },
+   {
+    "id": "TPC-H_4",
+    "source": "tpch",
+    "sql": "o_orderpriority"
+   }
+  ]
+ },
+ "comma_join_key_on_later_join": {
+  "occ": 1405,
+  "queries": 1067,
+  "examples": [
+   {
+    "id": "TPC-H_2",
+    "source": "tpch",
+    "sql": "comma join #1"
+   },
+   {
+    "id": "TPC-H_8",
+    "source": "tpch",
+    "sql": "comma join #1"
+   },
+   {
+    "id": "TPC-H_9",
+    "source": "tpch",
+    "sql": "comma join #1"
+   },
+   {
+    "id": "TPC-DS_18",
+    "source": "tpcds",
+    "sql": "comma join #2"
+   }
+  ]
+ },
+ "exists_has_no_left_operand": {
+  "occ": 32,
+  "queries": 23,
+  "examples": [
+   {
+    "id": "TPC-H_4",
+    "source": "tpch",
+    "sql": "EXISTS(SELECT * FROM lineitem WHERE l_orderkey = o_orderkey AND l_commitdate < l_receiptdate)"
+   },
+   {
+    "id": "TPC-H_21",
+    "source": "tpch",
+    "sql": "EXISTS(SELECT * FROM lineitem AS l2 WHERE l2.l_orderkey = l1.l_orderkey AND l2.l_suppkey <> l1.l_suppkey)"
+   },
+   {
+    "id": "TPC-H_22",
+    "source": "tpch",
+    "sql": "EXISTS(SELECT * FROM orders WHERE o_custkey = c_custkey)"
+   },
+   {
+    "id": "TPC-DS_10",
+    "source": "tpcds",
+    "sql": "EXISTS(SELECT * FROM store_sales, date_dim WHERE c.c_customer_sk = ss_customer_sk AND ss_sold_date_sk = d_date_sk AND d_year = 2002 AND d_mo..."
+   }
+  ]
+ },
+ "star_output_columns_unknown": {
+  "occ": 247,
+  "queries": 219,
+  "examples": [
+   {
+    "id": "TPC-H_4",
+    "source": "tpch",
+    "sql": "*"
+   },
+   {
+    "id": "TPC-H_21",
+    "source": "tpch",
+    "sql": "*"
+   },
+   {
+    "id": "TPC-H_22",
+    "source": "tpch",
+    "sql": "*"
+   },
+   {
+    "id": "TPC-DS_10",
+    "source": "tpcds",
+    "sql": "*"
+   }
+  ]
+ },
+ "keyword_argument_as_literal": {
+  "occ": 6687,
+  "queries": 189,
+  "examples": [
+   {
+    "id": "TPC-H_7",
+    "source": "tpch",
+    "sql": "YEAR"
+   },
+   {
+    "id": "TPC-H_8",
+    "source": "tpch",
+    "sql": "YEAR"
+   },
+   {
+    "id": "TPC-H_9",
+    "source": "tpch",
+    "sql": "YEAR"
+   },
+   {
+    "id": "bird_mysql_83",
+    "source": "bird_mysql",
+    "sql": "YEAR"
+   }
+  ]
+ },
+ "row_level_calc_forced_dimension": {
+  "occ": 163,
+  "queries": 109,
+  "examples": [
+   {
+    "id": "TPC-H_7",
+    "source": "tpch",
+    "sql": "l_extendedprice * (1 - l_discount)"
+   },
+   {
+    "id": "TPC-H_8",
+    "source": "tpch",
+    "sql": "l_extendedprice * (1 - l_discount)"
+   },
+   {
+    "id": "TPC-H_9",
+    "source": "tpch",
+    "sql": "l_extendedprice * (1 - l_discount) - ps_supplycost * l_quantity"
+   },
+   {
+    "id": "TPC-DS_2",
+    "source": "tpcds",
+    "sql": "ROUND(sun_sales1 / sun_sales2, 2)"
+   }
+  ]
+ },
+ "orphan_part:DerivedTable:-": {
+  "occ": 1634,
+  "queries": 305,
+  "examples": [
+   {
+    "id": "TPC-H_7",
+    "source": "tpch",
+    "sql": "(SELECT n1.n_name AS supp_nation, n2.n_name AS cust_nation, EXTRACT(YEAR FROM CAST(l_shipdate AS DATE)) AS l_year, l_extendedprice * (1 - l_..."
+   },
+   {
+    "id": "TPC-H_8",
+    "source": "tpch",
+    "sql": "(SELECT EXTRACT(YEAR FROM CAST(o_orderdate AS DATE)) AS o_year, l_extendedprice * (1 - l_discount) AS volume, n2.n_name AS nation FROM part,..."
+   },
+   {
+    "id": "TPC-H_9",
+    "source": "tpch",
+    "sql": "(SELECT n_name AS nation, EXTRACT(YEAR FROM CAST(o_orderdate AS DATE)) AS o_year, l_extendedprice * (1 - l_discount) - ps_supplycost * l_qua..."
+   },
+   {
+    "id": "TPC-H_13",
+    "source": "tpch",
+    "sql": "(SELECT c_custkey, COUNT(o_orderkey) FROM customer LEFT OUTER JOIN orders ON c_custkey = o_custkey AND o_comment NOT LIKE '%special%requests..."
+   }
+  ]
+ },
+ "multiple_composition_owners:OutputColumn:has_field+produces": {
+  "occ": 25173,
+  "queries": 347,
+  "examples": [
+   {
+    "id": "TPC-H_7",
+    "source": "tpch",
+    "sql": "n1.n_name AS supp_nation"
+   },
+   {
+    "id": "TPC-H_8",
+    "source": "tpch",
+    "sql": "EXTRACT(YEAR FROM CAST(o_orderdate AS DATE)) AS o_year"
+   },
+   {
+    "id": "TPC-H_9",
+    "source": "tpch",
+    "sql": "n_name AS nation"
+   },
+   {
+    "id": "TPC-H_13",
+    "source": "tpch",
+    "sql": "c_custkey"
+   }
+  ]
+ },
+ "derived_column_aliases_unheld": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "TPC-H_13",
+    "source": "tpch",
+    "sql": "(SELECT c_custkey, COUNT(o_orderkey) FROM customer LEFT OUTER JOIN orders ON c_custkey = o_custkey AND o_comment NOT LIKE '%special%requests..."
+   }
+  ]
+ },
+ "ambiguous_not_encoding": {
+  "occ": 491,
+  "queries": 353,
+  "examples": [
+   {
+    "id": "TPC-H_16",
+    "source": "tpch",
+    "sql": "NOT ps_suppkey IN (SELECT s_suppkey FROM supplier WHERE s_comment LIKE '%Customer%Complaints%')"
+   },
+   {
+    "id": "TPC-H_21",
+    "source": "tpch",
+    "sql": "NOT EXISTS(SELECT * FROM lineitem AS l3 WHERE l3.l_orderkey = l1.l_orderkey AND l3.l_suppkey <> l1.l_suppkey AND l3.l_receiptdate > l3.l_com..."
+   },
+   {
+    "id": "TPC-H_22",
+    "source": "tpch",
+    "sql": "NOT EXISTS(SELECT * FROM orders WHERE o_custkey = c_custkey)"
+   },
+   {
+    "id": "TPC-DS_16",
+    "source": "tpcds",
+    "sql": "NOT EXISTS(SELECT * FROM catalog_returns AS cr1 WHERE cs1.cs_order_number = cr1.cr_order_number)"
+   }
+  ]
+ },
+ "set_operation_output_columns_unheld": {
+  "occ": 124,
+  "queries": 93,
+  "examples": [
+   {
+    "id": "TPC-DS_2",
+    "source": "tpcds",
+    "sql": "SELECT sold_date_sk, sales_price FROM (SELECT ws_sold_date_sk AS sold_date_sk, ws_ext_sales_price AS sales_price FROM web_sales) UNION ALL (..."
+   },
+   {
+    "id": "TPC-DS_4",
+    "source": "tpcds",
+    "sql": "SELECT c_customer_id AS customer_id, c_first_name AS customer_first_name, c_last_name AS customer_last_name, c_preferred_cust_flag AS custom..."
+   },
+   {
+    "id": "TPC-DS_5",
+    "source": "tpcds",
+    "sql": "SELECT ss_store_sk AS store_sk, ss_sold_date_sk AS date_sk, ss_ext_sales_price AS sales_price, ss_net_profit AS profit, CAST(0 AS DECIMAL(7,..."
+   },
+   {
+    "id": "TPC-DS_8",
+    "source": "tpcds",
+    "sql": "SELECT SUBSTRING(ca_zip, 1, 5) AS ca_zip FROM customer_address WHERE SUBSTRING(ca_zip, 1, 5) IN ('67436', '26121', '38443', '63157', '68856'..."
+   }
+  ]
+ },
+ "enum_value_invalid:Literal.literal_type": {
+  "occ": 50,
+  "queries": 20,
+  "examples": [
+   {
+    "id": "TPC-DS_2",
+    "source": "tpcds",
+    "sql": "NULL"
+   },
+   {
+    "id": "TPC-DS_4",
+    "source": "tpcds",
+    "sql": "NULL"
+   },
+   {
+    "id": "TPC-DS_21",
+    "source": "tpcds",
+    "sql": "NULL"
+   },
+   {
+    "id": "TPC-DS_31",
+    "source": "tpcds",
+    "sql": "NULL"
+   }
+  ]
+ },
+ "rollup_cube_sets_ambiguous": {
+  "occ": 21,
+  "queries": 20,
+  "examples": [
+   {
+    "id": "TPC-DS_5",
+    "source": "tpcds",
+    "sql": "ROLLUP (channel, id)"
+   },
+   {
+    "id": "TPC-DS_14",
+    "source": "tpcds",
+    "sql": "ROLLUP (channel, i_brand_id, i_class_id, i_category_id)"
+   },
+   {
+    "id": "TPC-DS_18",
+    "source": "tpcds",
+    "sql": "ROLLUP (i_item_id, ca_country, ca_state, ca_county)"
+   },
+   {
+    "id": "TPC-DS_22",
+    "source": "tpcds",
+    "sql": "ROLLUP (i_product_name, i_brand, i_class, i_category)"
+   }
+  ]
+ },
+ "ambiguous_item_kind": {
+  "occ": 156,
+  "queries": 131,
+  "examples": [
+   {
+    "id": "TPC-DS_9",
+    "source": "tpcds",
+    "sql": "CASE WHEN (SELECT COUNT(*) FROM store_sales WHERE ss_quantity BETWEEN 1 AND 20) > 3672 THEN (SELECT AVG(ss_ext_list_price) FROM store_sales ..."
+   },
+   {
+    "id": "TPC-DS_12",
+    "source": "tpcds",
+    "sql": "SUM(ws_ext_sales_price) * 100 / SUM(SUM(ws_ext_sales_price)) OVER (PARTITION BY i_class)"
+   },
+   {
+    "id": "TPC-DS_20",
+    "source": "tpcds",
+    "sql": "SUM(cs_ext_sales_price) * 100 / SUM(SUM(cs_ext_sales_price)) OVER (PARTITION BY i_class)"
+   },
+   {
+    "id": "TPC-DS_36",
+    "source": "tpcds",
+    "sql": "RANK() OVER (PARTITION BY GROUPING(i_category) + GROUPING(i_class), CASE WHEN GROUPING(i_class) = 0 THEN i_category END ORDER BY SUM(ss_net_..."
+   }
+  ]
+ },
+ "orphan_part:ColumnReference:partition_by": {
+  "occ": 299,
+  "queries": 72,
+  "examples": [
+   {
+    "id": "TPC-DS_12",
+    "source": "tpcds",
+    "sql": "i_class"
+   },
+   {
+    "id": "TPC-DS_20",
+    "source": "tpcds",
+    "sql": "i_class"
+   },
+   {
+    "id": "TPC-DS_47",
+    "source": "tpcds",
+    "sql": "i_category"
+   },
+   {
+    "id": "TPC-DS_51",
+    "source": "tpcds",
+    "sql": "ws_item_sk"
+   }
+  ]
+ },
+ "orphan_part:ColumnReference:order_by": {
+  "occ": 242,
+  "queries": 212,
+  "examples": [
+   {
+    "id": "TPC-DS_21",
+    "source": "tpcds",
+    "sql": "w_warehouse_name"
+   },
+   {
+    "id": "TPC-DS_51",
+    "source": "tpcds",
+    "sql": "item_sk"
+   },
+   {
+    "id": "TPC-DS_53",
+    "source": "tpcds",
+    "sql": "avg_quarterly_sales"
+   },
+   {
+    "id": "TPC-DS_63",
+    "source": "tpcds",
+    "sql": "i_manager_id"
+   }
+  ]
+ },
+ "orphan_part:OperatorExpression:partition_by": {
+  "occ": 3,
+  "queries": 3,
+  "examples": [
+   {
+    "id": "TPC-DS_36",
+    "source": "tpcds",
+    "sql": "GROUPING(i_category) + GROUPING(i_class)"
+   },
+   {
+    "id": "TPC-DS_70",
+    "source": "tpcds",
+    "sql": "GROUPING(s_state) + GROUPING(s_county)"
+   },
+   {
+    "id": "TPC-DS_86",
+    "source": "tpcds",
+    "sql": "GROUPING(i_category) + GROUPING(i_class)"
+   }
+  ]
+ },
+ "orphan_part:ConditionalExpression:partition_by": {
+  "occ": 3,
+  "queries": 3,
+  "examples": [
+   {
+    "id": "TPC-DS_36",
+    "source": "tpcds",
+    "sql": "CASE WHEN GROUPING(i_class) = 0 THEN i_category END"
+   },
+   {
+    "id": "TPC-DS_70",
+    "source": "tpcds",
+    "sql": "CASE WHEN GROUPING(s_county) = 0 THEN s_state END"
+   },
+   {
+    "id": "TPC-DS_86",
+    "source": "tpcds",
+    "sql": "CASE WHEN GROUPING(i_class) = 0 THEN i_category END"
+   }
+  ]
+ },
+ "card_source:has_sort_key:SortKey": {
+  "occ": 139,
+  "queries": 72,
+  "examples": [
+   {
+    "id": "TPC-DS_36",
+    "source": "tpcds",
+    "sql": "SUM(ss_net_profit) / SUM(ss_ext_sales_price) ASC NULLS LAST"
+   },
+   {
+    "id": "TPC-DS_44",
+    "source": "tpcds",
+    "sql": "rank_col ASC NULLS LAST"
+   },
+   {
+    "id": "TPC-DS_47",
+    "source": "tpcds",
+    "sql": "d_year NULLS LAST"
+   },
+   {
+    "id": "TPC-DS_49",
+    "source": "tpcds",
+    "sql": "return_ratio NULLS LAST"
+   }
+  ]
+ },
+ "orphan_part:OperatorExpression:window_order": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "TPC-DS_36",
+    "source": "tpcds",
+    "sql": "SUM(ss_net_profit) / SUM(ss_ext_sales_price)"
+   }
+  ]
+ },
+ "orphan_part:ConditionalExpression:order_by": {
+  "occ": 3,
+  "queries": 3,
+  "examples": [
+   {
+    "id": "TPC-DS_36",
+    "source": "tpcds",
+    "sql": "CASE WHEN lochierarchy = 0 THEN i_category END"
+   },
+   {
+    "id": "TPC-DS_70",
+    "source": "tpcds",
+    "sql": "CASE WHEN lochierarchy = 0 THEN s_state END"
+   },
+   {
+    "id": "TPC-DS_86",
+    "source": "tpcds",
+    "sql": "CASE WHEN lochierarchy = 0 THEN i_category END"
+   }
+  ]
+ },
+ "simple_case_operand_unheld": {
+  "occ": 12,
+  "queries": 10,
+  "examples": [
+   {
+    "id": "TPC-DS_39",
+    "source": "tpcds",
+    "sql": "CASE mean WHEN 0 THEN NULL ELSE stdev / mean END"
+   },
+   {
+    "id": "identity_322",
+    "source": "stress",
+    "sql": "CASE 1 WHEN 1 THEN 1 END"
+   },
+   {
+    "id": "identity_336",
+    "source": "stress",
+    "sql": "CASE 1 WHEN 1 THEN 1 ELSE 2 END"
+   },
+   {
+    "id": "identity_337",
+    "source": "stress",
+    "sql": "CASE 1 WHEN 1 THEN MAP('a', 'b') ELSE MAP('b', 'c') END"
+   }
+  ]
+ },
+ "orphan_part:ColumnReference:group_by": {
+  "occ": 102,
+  "queries": 88,
+  "examples": [
+   {
+    "id": "TPC-DS_44",
+    "source": "tpcds",
+    "sql": "ss_store_sk"
+   },
+   {
+    "id": "TPC-DS_46",
+    "source": "tpcds",
+    "sql": "ss_addr_sk"
+   },
+   {
+    "id": "TPC-DS_53",
+    "source": "tpcds",
+    "sql": "d_qoy"
+   },
+   {
+    "id": "TPC-DS_63",
+    "source": "tpcds",
+    "sql": "d_moy"
+   }
+  ]
+ },
+ "orphan_part:ColumnReference:window_order": {
+  "occ": 125,
+  "queries": 59,
+  "examples": [
+   {
+    "id": "TPC-DS_44",
+    "source": "tpcds",
+    "sql": "rank_col"
+   },
+   {
+    "id": "TPC-DS_47",
+    "source": "tpcds",
+    "sql": "d_year"
+   },
+   {
+    "id": "TPC-DS_49",
+    "source": "tpcds",
+    "sql": "return_ratio"
+   },
+   {
+    "id": "TPC-DS_51",
+    "source": "tpcds",
+    "sql": "d_date"
+   }
+  ]
+ },
+ "orphan_part:OperatorExpression:order_by": {
+  "occ": 6,
+  "queries": 6,
+  "examples": [
+   {
+    "id": "TPC-DS_47",
+    "source": "tpcds",
+    "sql": "sum_sales - avg_monthly_sales"
+   },
+   {
+    "id": "TPC-DS_57",
+    "source": "tpcds",
+    "sql": "sum_sales - avg_monthly_sales"
+   },
+   {
+    "id": "TPC-DS_89",
+    "source": "tpcds",
+    "sql": "sum_sales - avg_monthly_sales"
+   },
+   {
+    "id": "bird_sqlite_450",
+    "source": "bird_sqlite",
+    "sql": "CAST(ss.NumGE1500 AS DOUBLE) / NULLIF(ss.NumTstTakr, 0)"
+   }
+  ]
+ },
+ "orphan_part:Literal:order_by": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "TPC-DS_47",
+    "source": "tpcds",
+    "sql": "3"
+   },
+   {
+    "id": "TPC-DS_57",
+    "source": "tpcds",
+    "sql": "3"
+   }
+  ]
+ },
+ "orphan_part:AggregateCall:window_order": {
+  "occ": 3,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "TPC-DS_70",
+    "source": "tpcds",
+    "sql": "SUM(ss_net_profit)"
+   },
+   {
+    "id": "TPC-DS_86",
+    "source": "tpcds",
+    "sql": "SUM(ws_net_paid)"
+   }
+  ]
+ },
+ "orphan_part:AggregateCall:order_by": {
+  "occ": 74,
+  "queries": 74,
+  "examples": [
+   {
+    "id": "spider_68",
+    "source": "spider",
+    "sql": "COUNT(*)"
+   },
+   {
+    "id": "spider_69",
+    "source": "spider",
+    "sql": "COUNT(*)"
+   },
+   {
+    "id": "spider_72",
+    "source": "spider",
+    "sql": "COUNT(*)"
+   },
+   {
+    "id": "spider_73",
+    "source": "spider",
+    "sql": "COUNT(*)"
+   }
+  ]
+ },
+ "non_predicate_in_predicate_slot": {
+  "occ": 143,
+  "queries": 73,
+  "examples": [
+   {
+    "id": "classical_2038",
+    "source": "classical",
+    "sql": "TRUE"
+   },
+   {
+    "id": "classical_2039",
+    "source": "classical",
+    "sql": "TRUE"
+   },
+   {
+    "id": "classical_2040",
+    "source": "classical",
+    "sql": "TRUE"
+   },
+   {
+    "id": "classical_2041",
+    "source": "classical",
+    "sql": "TRUE"
+   }
+  ]
+ },
+ "orphan_part:FunctionCall:group_by": {
+  "occ": 5,
+  "queries": 5,
+  "examples": [
+   {
+    "id": "bird_sqlite_5",
+    "source": "bird_sqlite",
+    "sql": "SUBSTRING(Date, 5, 2)"
+   },
+   {
+    "id": "bird_sqlite_330",
+    "source": "bird_sqlite",
+    "sql": "TIME_TO_STR(CAST(pl.CreationDate AS TIMESTAMP), '%Y-%m')"
+   },
+   {
+    "id": "bird_sqlite_457",
+    "source": "bird_sqlite",
+    "sql": "TIME_TO_STR(CAST(OpenDate AS TIMESTAMP), '%m')"
+   },
+   {
+    "id": "bird_mysql_224",
+    "source": "bird_mysql",
+    "sql": "YEAR(CAST(ra.date AS DATE))"
+   }
+  ]
+ },
+ "orphan_part:FunctionCall:order_by": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "bird_mysql_464",
+    "source": "bird_mysql",
+    "sql": "ABS(Longitude)"
+   }
+  ]
+ },
+ "orphan_part:CastExpression:order_by": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "bird_postgresql_218",
+    "source": "bird_postgresql",
+    "sql": "CAST(results.time AS INTERVAL)"
+   }
+  ]
+ },
+ "interval_quantity_expression": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_156",
+    "source": "stress",
+    "sql": "INTERVAL \"is\""
+   },
+   {
+    "id": "identity_157",
+    "source": "stress",
+    "sql": "INTERVAL x.is"
+   }
+  ]
+ },
+ "interval_unit_missing": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_156",
+    "source": "stress",
+    "sql": "INTERVAL \"is\""
+   },
+   {
+    "id": "identity_157",
+    "source": "stress",
+    "sql": "INTERVAL x.is"
+   }
+  ]
+ },
+ "table_function_arguments_unheld": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_214",
+    "source": "stress",
+    "sql": "FOO()"
+   },
+   {
+    "id": "identity_717",
+    "source": "stress",
+    "sql": "PARQUET_SCAN('/x/y/*')"
+   }
+  ]
+ },
+ "card_target:has_field:TableFunctionCall": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_214",
+    "source": "stress",
+    "sql": "FOO()"
+   },
+   {
+    "id": "identity_717",
+    "source": "stress",
+    "sql": "PARQUET_SCAN('/x/y/*')"
+   }
+  ]
+ },
+ "orphan_part:TableFunctionCall:-": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_214",
+    "source": "stress",
+    "sql": "FOO()"
+   },
+   {
+    "id": "identity_717",
+    "source": "stress",
+    "sql": "PARQUET_SCAN('/x/y/*')"
+   }
+  ]
+ },
+ "orphan_part:ColumnReference:distinct_on": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_237",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_238",
+    "source": "stress",
+    "sql": "x.y"
+   }
+  ]
+ },
+ "orphan_part:OperatorExpression:distinct_on": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_237",
+    "source": "stress",
+    "sql": "y + 1"
+   }
+  ]
+ },
+ "named_argument_unheld": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_249",
+    "source": "stress",
+    "sql": "y := x"
+   }
+  ]
+ },
+ "orphan_part:ColumnReference:within_group": {
+  "occ": 5,
+  "queries": 5,
+  "examples": [
+   {
+    "id": "identity_249",
+    "source": "stress",
+    "sql": "z"
+   },
+   {
+    "id": "identity_517",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_518",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_519",
+    "source": "stress",
+    "sql": "x"
+   }
+  ]
+ },
+ "row_limit_not_integer": {
+  "occ": 9,
+  "queries": 7,
+  "examples": [
+   {
+    "id": "identity_281",
+    "source": "stress",
+    "sql": "1 + 1"
+   },
+   {
+    "id": "identity_283",
+    "source": "stress",
+    "sql": "(SELECT 1)"
+   },
+   {
+    "id": "identity_284",
+    "source": "stress",
+    "sql": "(SELECT 1)"
+   },
+   {
+    "id": "identity_735",
+    "source": "stress",
+    "sql": "?"
+   }
+  ]
+ },
+ "quantified_comparison_lossy": {
+  "occ": 4,
+  "queries": 4,
+  "examples": [
+   {
+    "id": "identity_309",
+    "source": "stress",
+    "sql": "a = ANY (SELECT 1)"
+   },
+   {
+    "id": "identity_310",
+    "source": "stress",
+    "sql": "a > ALL (SELECT 1)"
+   },
+   {
+    "id": "identity_814",
+    "source": "stress",
+    "sql": "name ILIKE ANY XXX('a', 'b')"
+   },
+   {
+    "id": "identity_815",
+    "source": "stress",
+    "sql": "name LIKE ANY XXX('a', 'b')"
+   }
+  ]
+ },
+ "orphan_part:Condition:order_by": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_316",
+    "source": "stress",
+    "sql": "a > 1"
+   }
+  ]
+ },
+ "orphan_part:ConditionalExpression:group_by": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_322",
+    "source": "stress",
+    "sql": "CASE 1 WHEN 1 THEN 1 END"
+   }
+  ]
+ },
+ "orphan_part:ColumnReference:grouping_set_key": {
+  "occ": 29,
+  "queries": 14,
+  "examples": [
+   {
+    "id": "identity_324",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_325",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_326",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_327",
+    "source": "stress",
+    "sql": "x"
+   }
+  ]
+ },
+ "mixed_grouping_mode": {
+  "occ": 3,
+  "queries": 3,
+  "examples": [
+   {
+    "id": "identity_329",
+    "source": "stress",
+    "sql": "GROUP BY GROUPING SETS ((x, y)), ROLLUP (b)"
+   },
+   {
+    "id": "identity_330",
+    "source": "stress",
+    "sql": "GROUP BY CUBE (x), ROLLUP (x, y, z)"
+   },
+   {
+    "id": "pretty_4",
+    "source": "stress",
+    "sql": "GROUP BY x, GROUPING SETS (a, (b, c)), CUBE (y, z)"
+   }
+  ]
+ },
+ "named_window_definition_unheld": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_334",
+    "source": "stress",
+    "sql": "w OVER (ORDER BY x)"
+   }
+  ]
+ },
+ "pivot_as_text": {
+  "occ": 6,
+  "queries": 6,
+  "examples": [
+   {
+    "id": "identity_352",
+    "source": "stress",
+    "sql": "test PIVOT(SUM(x) FOR y IN ('z', 'q'))"
+   },
+   {
+    "id": "identity_353",
+    "source": "stress",
+    "sql": "a.b.table1 AS t UNPIVOT((c3) FOR c4 IN (a, b))"
+   },
+   {
+    "id": "identity_354",
+    "source": "stress",
+    "sql": "test PIVOT(SOMEAGG(x, y, z) FOR q IN (1))"
+   },
+   {
+    "id": "identity_355",
+    "source": "stress",
+    "sql": "test PIVOT(SUM(x) FOR y IN ('z', 'q')) PIVOT(MAX(b) FOR c IN ('d'))"
+   }
+  ]
+ },
+ "null_treatment_unheld": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_374",
+    "source": "stress",
+    "sql": "LAST_VALUE(a) IGNORE NULLS"
+   },
+   {
+    "id": "identity_943",
+    "source": "stress",
+    "sql": "LAST_VALUE(CASE WHEN interval <> 'foo' THEN interval END) IGNORE NULLS"
+   }
+  ]
+ },
+ "using_keys_unowned": {
+  "occ": 9,
+  "queries": 4,
+  "examples": [
+   {
+    "id": "identity_418",
+    "source": "stress",
+    "sql": "JOIN b USING (x)"
+   },
+   {
+    "id": "identity_419",
+    "source": "stress",
+    "sql": "JOIN b USING (x, y, z)"
+   },
+   {
+    "id": "identity_433",
+    "source": "stress",
+    "sql": "JOIN c USING (id)"
+   },
+   {
+    "id": "pretty_15",
+    "source": "stress",
+    "sql": "JOIN c USING (e)"
+   }
+  ]
+ },
+ "orphan_part:ColumnReference:using_key": {
+  "occ": 18,
+  "queries": 4,
+  "examples": [
+   {
+    "id": "identity_418",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_419",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_433",
+    "source": "stress",
+    "sql": "id"
+   },
+   {
+    "id": "pretty_15",
+    "source": "stress",
+    "sql": "e"
+   }
+  ]
+ },
+ "natural_keys_unresolvable": {
+  "occ": 3,
+  "queries": 3,
+  "examples": [
+   {
+    "id": "identity_427",
+    "source": "stress",
+    "sql": "NATURAL JOIN b"
+   },
+   {
+    "id": "identity_428",
+    "source": "stress",
+    "sql": "NATURAL LEFT JOIN b"
+   },
+   {
+    "id": "identity_429",
+    "source": "stress",
+    "sql": "NATURAL LEFT OUTER JOIN b"
+   }
+  ]
+ },
+ "parenthesized_join_group": {
+  "occ": 24,
+  "queries": 13,
+  "examples": [
+   {
+    "id": "identity_432",
+    "source": "stress",
+    "sql": "b JOIN c ON b.id = c.id"
+   },
+   {
+    "id": "identity_433",
+    "source": "stress",
+    "sql": "b JOIN c USING (id)"
+   },
+   {
+    "id": "identity_442",
+    "source": "stress",
+    "sql": "(x CROSS JOIN foo LATERAL VIEW EXPLODE(y))"
+   },
+   {
+    "id": "identity_450",
+    "source": "stress",
+    "sql": "(table1 AS t1 LEFT JOIN table2 AS t2 ON 1 = 1)"
+   }
+  ]
+ },
+ "query_expression_unmapped": {
+  "occ": 3,
+  "queries": 3,
+  "examples": [
+   {
+    "id": "identity_439",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_440",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_455",
+    "source": "stress",
+    "sql": "tbl AS tbl"
+   }
+  ]
+ },
+ "card_target:has_field:DerivedTable": {
+  "occ": 3,
+  "queries": 3,
+  "examples": [
+   {
+    "id": "identity_439",
+    "source": "stress",
+    "sql": "((x))"
+   },
+   {
+    "id": "identity_440",
+    "source": "stress",
+    "sql": "(((x)))"
+   },
+   {
+    "id": "identity_455",
+    "source": "stress",
+    "sql": "(tbl AS tbl) AS t"
+   }
+  ]
+ },
+ "card_target:has_select_item:QueryBlock": {
+  "occ": 3,
+  "queries": 3,
+  "examples": [
+   {
+    "id": "identity_439",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_440",
+    "source": "stress",
+    "sql": "x"
+   },
+   {
+    "id": "identity_455",
+    "source": "stress",
+    "sql": "tbl AS tbl"
+   }
+  ]
+ },
+ "unheld_table_arg:laterals": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_442",
+    "source": "stress",
+    "sql": "x CROSS JOIN foo LATERAL VIEW EXPLODE(y)"
+   }
+  ]
+ },
+ "orphan_part:LateralSubquery:-": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_457",
+    "source": "stress",
+    "sql": "LATERAL (SELECT * FROM bla) AS tbl"
+   }
+  ]
+ },
+ "reference_column_aliases_unheld": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_458",
+    "source": "stress",
+    "sql": "x AS y(a, b)"
+   }
+  ]
+ },
+ "star_modifier_unheld": {
+  "occ": 4,
+  "queries": 4,
+  "examples": [
+   {
+    "id": "identity_461",
+    "source": "stress",
+    "sql": "* REPLACE (a AS b, b AS C)"
+   },
+   {
+    "id": "identity_462",
+    "source": "stress",
+    "sql": "* REPLACE (a + 1 AS b, b AS C)"
+   },
+   {
+    "id": "identity_463",
+    "source": "stress",
+    "sql": "* EXCEPT (a, b) REPLACE (a AS b, b AS C)"
+   },
+   {
+    "id": "identity_464",
+    "source": "stress",
+    "sql": "* EXCEPT (a, b) REPLACE (a AS b, b AS C)"
+   }
+  ]
+ },
+ "values_rows_unheld": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_468",
+    "source": "stress",
+    "sql": "(VALUES ('oakland', ARRAY('a', 'b')), ('sf', ARRAY('b', 'c'))) AS t(zoo, animals)"
+   },
+   {
+    "id": "identity_758",
+    "source": "stress",
+    "sql": "VALUES (1 /* c4 */, \"test\" /* c5 */) /* c6 */"
+   }
+  ]
+ },
+ "orphan_part:ValuesRelation:-": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_468",
+    "source": "stress",
+    "sql": "(VALUES ('oakland', ARRAY('a', 'b')), ('sf', ARRAY('b', 'c'))) AS t(zoo, animals)"
+   },
+   {
+    "id": "identity_758",
+    "source": "stress",
+    "sql": "VALUES (1 /* c4 */, \"test\" /* c5 */) /* c6 */"
+   }
+  ]
+ },
+ "card_target:output_lineage:OutputColumn": {
+  "occ": 4,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_468",
+    "source": "stress",
+    "sql": null
+   },
+   {
+    "id": "identity_758",
+    "source": "stress",
+    "sql": null
+   }
+  ]
+ },
+ "card_source:produces:OutputColumn": {
+  "occ": 4,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_468",
+    "source": "stress",
+    "sql": null
+   },
+   {
+    "id": "identity_758",
+    "source": "stress",
+    "sql": null
+   }
+  ]
+ },
+ "unnest_or_function_argument_unheld": {
+  "occ": 8,
+  "queries": 7,
+  "examples": [
+   {
+    "id": "identity_469",
+    "source": "stress",
+    "sql": "UNNEST(ARRAY(STRUCT('oakland' AS zoo, ARRAY('a', 'b') AS animals), STRUCT('sf' AS zoo, ARRAY('b', 'c') AS animals))) AS t(zoo, animals)"
+   },
+   {
+    "id": "identity_539",
+    "source": "stress",
+    "sql": "UNNEST(scores) AS t(score)"
+   },
+   {
+    "id": "identity_540",
+    "source": "stress",
+    "sql": "UNNEST(scores) AS t(a, b)"
+   },
+   {
+    "id": "identity_541",
+    "source": "stress",
+    "sql": "UNNEST(scores) WITH ORDINALITY AS t(a, b)"
+   }
+  ]
+ },
+ "card_target:has_field:UnnestRelation": {
+  "occ": 8,
+  "queries": 7,
+  "examples": [
+   {
+    "id": "identity_469",
+    "source": "stress",
+    "sql": "UNNEST(ARRAY(STRUCT('oakland' AS zoo, ARRAY('a', 'b') AS animals), STRUCT('sf' AS zoo, ARRAY('b', 'c') AS animals))) AS t(zoo, animals)"
+   },
+   {
+    "id": "identity_539",
+    "source": "stress",
+    "sql": "UNNEST(scores) AS t(score)"
+   },
+   {
+    "id": "identity_540",
+    "source": "stress",
+    "sql": "UNNEST(scores) AS t(a, b)"
+   },
+   {
+    "id": "identity_541",
+    "source": "stress",
+    "sql": "UNNEST(scores) WITH ORDINALITY AS t(a, b)"
+   }
+  ]
+ },
+ "orphan_part:UnnestRelation:-": {
+  "occ": 8,
+  "queries": 7,
+  "examples": [
+   {
+    "id": "identity_469",
+    "source": "stress",
+    "sql": "UNNEST(ARRAY(STRUCT('oakland' AS zoo, ARRAY('a', 'b') AS animals), STRUCT('sf' AS zoo, ARRAY('b', 'c') AS animals))) AS t(zoo, animals)"
+   },
+   {
+    "id": "identity_539",
+    "source": "stress",
+    "sql": "UNNEST(scores) AS t(score)"
+   },
+   {
+    "id": "identity_540",
+    "source": "stress",
+    "sql": "UNNEST(scores) AS t(a, b)"
+   },
+   {
+    "id": "identity_541",
+    "source": "stress",
+    "sql": "UNNEST(scores) WITH ORDINALITY AS t(a, b)"
+   }
+  ]
+ },
+ "dml_statement_unheld": {
+  "occ": 18,
+  "queries": 18,
+  "examples": [
+   {
+    "id": "identity_490",
+    "source": "stress",
+    "sql": "WITH baz AS (SELECT 1 AS col) UPDATE bar SET cid = baz.col1 FROM baz"
+   },
+   {
+    "id": "identity_671",
+    "source": "stress",
+    "sql": "DELETE FROM x WHERE y > 1"
+   },
+   {
+    "id": "identity_672",
+    "source": "stress",
+    "sql": "DELETE FROM y"
+   },
+   {
+    "id": "identity_673",
+    "source": "stress",
+    "sql": "DELETE FROM event USING sales WHERE event.eventid = sales.eventid"
+   }
+  ]
+ },
+ "card_target:has_root:Query": {
+  "occ": 24,
+  "queries": 24,
+  "examples": [
+   {
+    "id": "identity_490",
+    "source": "stress",
+    "sql": "WITH baz AS (SELECT 1 AS col) UPDATE bar SET cid = baz.col1 FROM baz"
+   },
+   {
+    "id": "identity_671",
+    "source": "stress",
+    "sql": "DELETE FROM x WHERE y > 1"
+   },
+   {
+    "id": "identity_672",
+    "source": "stress",
+    "sql": "DELETE FROM y"
+   },
+   {
+    "id": "identity_673",
+    "source": "stress",
+    "sql": "DELETE FROM event USING sales WHERE event.eventid = sales.eventid"
+   }
+  ]
+ },
+ "frame_bound_expression_unheld": {
+  "occ": 6,
+  "queries": 5,
+  "examples": [
+   {
+    "id": "identity_503",
+    "source": "stress",
+    "sql": "INTERVAL '1' DAY"
+   },
+   {
+    "id": "identity_504",
+    "source": "stress",
+    "sql": "INTERVAL '1' DAY"
+   },
+   {
+    "id": "identity_505",
+    "source": "stress",
+    "sql": "INTERVAL '1' DAY"
+   },
+   {
+    "id": "identity_506",
+    "source": "stress",
+    "sql": "PRECEDING"
+   }
+  ]
+ },
+ "expression_unmapped": {
+  "occ": 13,
+  "queries": 9,
+  "examples": [
+   {
+    "id": "identity_515",
+    "source": "stress",
+    "sql": "EXCLUDING a"
+   },
+   {
+    "id": "identity_516",
+    "source": "stress",
+    "sql": "EXCLUDING a, b"
+   },
+   {
+    "id": "identity_814",
+    "source": "stress",
+    "sql": "ANY XXX('a', 'b')"
+   },
+   {
+    "id": "identity_815",
+    "source": "stress",
+    "sql": "ANY XXX('a', 'b')"
+   }
+  ]
+ },
+ "orphan_part:FunctionCall:partition_by": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_515",
+    "source": "stress",
+    "sql": "EXCLUDING a"
+   },
+   {
+    "id": "identity_516",
+    "source": "stress",
+    "sql": "EXCLUDING a, b"
+   }
+  ]
+ },
+ "window_aggregate_filter_lost": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_522",
+    "source": "stress",
+    "sql": "SUM(x) FILTER(WHERE x > 1)"
+   }
+  ]
+ },
+ "window_distinct_lost": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_523",
+    "source": "stress",
+    "sql": "DISTINCT a"
+   }
+  ]
+ },
+ "unheld_clause:laterals": {
+  "occ": 9,
+  "queries": 9,
+  "examples": [
+   {
+    "id": "identity_532",
+    "source": "stress",
+    "sql": "[Lateral(\n  this=Explode(\n    this=Column(\n      this=Identifier(this=scores, quoted=False))),\n  view=True,\n  outer=Fals"
+   },
+   {
+    "id": "identity_533",
+    "source": "stress",
+    "sql": "[Lateral(\n  this=Explode(\n    this=Column(\n      this=Identifier(this=scores, quoted=False))),\n  view=True,\n  outer=Fals"
+   },
+   {
+    "id": "identity_534",
+    "source": "stress",
+    "sql": "[Lateral(\n  this=Explode(\n    this=Column(\n      this=Identifier(this=scores, quoted=False))),\n  view=True,\n  outer=Fals"
+   },
+   {
+    "id": "identity_535",
+    "source": "stress",
+    "sql": "[Lateral(\n  this=Explode(\n    this=Column(\n      this=Identifier(this=scores, quoted=False))),\n  view=True,\n  outer=Fals"
+   }
+  ]
+ },
+ "statement_target_unheld": {
+  "occ": 63,
+  "queries": 63,
+  "examples": [
+   {
+    "id": "identity_544",
+    "source": "stress",
+    "sql": "foo"
+   },
+   {
+    "id": "identity_546",
+    "source": "stress",
+    "sql": "a.b"
+   },
+   {
+    "id": "identity_547",
+    "source": "stress",
+    "sql": "a.b"
+   },
+   {
+    "id": "identity_548",
+    "source": "stress",
+    "sql": "a.b"
+   }
+  ]
+ },
+ "values_statement_no_query_expression": {
+  "occ": 6,
+  "queries": 6,
+  "examples": [
+   {
+    "id": "identity_698",
+    "source": "stress",
+    "sql": "VALUES (1, 'a', 2.0)"
+   },
+   {
+    "id": "identity_699",
+    "source": "stress",
+    "sql": "VALUES (1, 'a', 2.0), (1, 'a', 3.0), (X(), y[1], z.x)"
+   },
+   {
+    "id": "identity_703",
+    "source": "stress",
+    "sql": "VALUES ('fiara', 'Fiara', 'Ironhide')"
+   },
+   {
+    "id": "identity_850",
+    "source": "stress",
+    "sql": "VALUES (1, 2, 3)"
+   }
+  ]
+ },
+ "is_true_false_unheld": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_737",
+    "source": "stress",
+    "sql": "c IS ?"
+   }
+  ]
+ },
+ "collation_unheld": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_761",
+    "source": "stress",
+    "sql": "a COLLATE 'utf8_general_ci'"
+   }
+  ]
+ },
+ "unheld_clause:sort": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_810",
+    "source": "stress",
+    "sql": "SORT BY s"
+   }
+  ]
+ },
+ "join_without_condition": {
+  "occ": 3,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_813",
+    "source": "stress",
+    "sql": "LEFT JOIN RIGHT"
+   },
+   {
+    "id": "identity_881",
+    "source": "stress",
+    "sql": "STRAIGHT_JOIN b"
+   }
+  ]
+ },
+ "unheld_clause:query_hint": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_847",
+    "source": "stress",
+    "sql": "/*+ SOME_HINT(foo) */"
+   },
+   {
+    "id": "identity_848",
+    "source": "stress",
+    "sql": "/*+ REBALANCE */"
+   }
+  ]
+ },
+ "join_type_missing": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_881",
+    "source": "stress",
+    "sql": "STRAIGHT_JOIN b"
+   }
+  ]
+ },
+ "aggregate_function_not_in_enum": {
+  "occ": 2,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_905",
+    "source": "stress",
+    "sql": "ARG_MAX(DISTINCT selected_col, filtered_col)"
+   },
+   {
+    "id": "identity_906",
+    "source": "stress",
+    "sql": "ARG_MIN(DISTINCT selected_col, filtered_col)"
+   }
+  ]
+ },
+ "orphan_part:Literal:window_order": {
+  "occ": 5,
+  "queries": 5,
+  "examples": [
+   {
+    "id": "identity_909",
+    "source": "stress",
+    "sql": "1"
+   },
+   {
+    "id": "identity_910",
+    "source": "stress",
+    "sql": "1"
+   },
+   {
+    "id": "identity_911",
+    "source": "stress",
+    "sql": "1"
+   },
+   {
+    "id": "identity_912",
+    "source": "stress",
+    "sql": "1"
+   }
+  ]
+ },
+ "orphan_part:OperatorExpression:grouping_set_key": {
+  "occ": 5,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_941",
+    "source": "stress",
+    "sql": "x + y"
+   },
+   {
+    "id": "identity_945",
+    "source": "stress",
+    "sql": "a + 1"
+   }
+  ]
+ },
+ "window_function_without_over": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_942",
+    "source": "stress",
+    "sql": "LEAD(foo1, 1, 0)"
+   }
+  ]
+ },
+ "nested_grouping_construct": {
+  "occ": 4,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_945",
+    "source": "stress",
+    "sql": "GROUPING SETS ((a + 1, b * 1), c, CUBE (a, b), ROLLUP (c, d), (a + y, b * 1), ())"
+   },
+   {
+    "id": "identity_946",
+    "source": "stress",
+    "sql": "GROUPING SETS (GROUPING SETS (course), GROUPING SETS (type), CUBE (a), ROLLUP (b))"
+   }
+  ]
+ },
+ "orphan_part:FunctionCall:grouping_set_key": {
+  "occ": 6,
+  "queries": 2,
+  "examples": [
+   {
+    "id": "identity_945",
+    "source": "stress",
+    "sql": "CUBE (a, b)"
+   },
+   {
+    "id": "identity_946",
+    "source": "stress",
+    "sql": "GROUPING SETS (course)"
+   }
+  ]
+ },
+ "hierarchical_predicates_unheld": {
+  "occ": 1,
+  "queries": 1,
+  "examples": [
+   {
+    "id": "identity_968",
+    "source": "stress",
+    "sql": "CONNECT BY \"nocycle\" = 1"
+   }
+  ]
+ }
+}

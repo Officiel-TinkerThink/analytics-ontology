@@ -1,0 +1,430 @@
+model_version: 3.0.0
+projects:
+- kind: semantic_project
+  name: hex
+  models:
+  - kind: semantic_model
+    name: orders
+    label: Orders
+    description: One row per order
+    source:
+      kind: path_source
+      path:
+      - analytics
+      - mart
+      - orders
+    fields:
+    - kind: entity
+      name: order_id
+      expression:
+        kind: column_ref
+        column: order_id
+        outer_join_marker: false
+      data_type:
+        kind: decimal_type
+        floating: false
+      visibility: normal
+      entity_type: unique
+      groupable: true
+    - kind: dimension
+      extensions:
+      - vendor: hex
+        content:
+          visibility: internal
+      name: customer_id
+      expression:
+        kind: column_ref
+        column: customer_id
+        outer_join_marker: false
+      presentation:
+        kind: presentation
+        extensions:
+        - vendor: cam_v2
+          content:
+            hidden: true
+      visibility: normal
+      dimension_type: numeric
+    - kind: dimension
+      extensions:
+      - vendor: hex
+        content:
+          visibility: private
+      name: seller_id
+      expression:
+        kind: column_ref
+        column: seller_id
+        outer_join_marker: false
+      presentation:
+        kind: presentation
+        extensions:
+        - vendor: cam_v2
+          content:
+            hidden: true
+      visibility: normal
+      dimension_type: numeric
+    - kind: time_dimension
+      name: ordered_at
+      expression:
+        kind: column_ref
+        column: ordered_at
+        outer_join_marker: false
+      data_type:
+        kind: timestamp_type
+        extensions:
+        - vendor: cam_v2
+          content:
+            review: v2 timestamp_tz migrated as instant; check whether the engine
+              keeps the offset
+        time_zone: instant
+      visibility: normal
+      min_grain: day
+    - kind: dimension
+      name: status
+      expression:
+        kind: column_ref
+        column: status
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: dimension
+      name: is_paid
+      expression:
+        kind: comparison
+        op: eq
+        left:
+          kind: column_ref
+          column: status
+          outer_join_marker: false
+        right:
+          kind: literal
+          value: paid
+      source_text:
+      - kind: expression_text
+        text: status = 'paid'
+        language: sql
+      visibility: normal
+      dimension_type: boolean
+    - kind: fact
+      name: amount
+      expression:
+        kind: column_ref
+        column: amount
+        outer_join_marker: false
+      visibility: normal
+    - kind: dimension
+      name: amount_bucket
+      source_text:
+      - kind: expression_text
+        text: if([amount] > 100, "big", "small")
+        language: hex_calc
+      visibility: normal
+      dimension_type: categorical
+    - kind: dimension
+      extensions:
+      - vendor: hex
+        content:
+          inline_in_measure: aov
+      name: not_test
+      source_text:
+      - kind: expression_text
+        text: not is_test
+        language: sql
+      visibility: normal
+      dimension_type: boolean
+    measures:
+    - kind: base_measure
+      name: order_count
+      visibility: normal
+      function: count
+      distinct: false
+      join_to_timespine: false
+    - kind: base_measure
+      name: paid_orders
+      visibility: normal
+      function: count
+      value:
+        kind: semantic_ref
+        target: order_id
+      distinct: false
+      filters:
+      - kind: filter
+        predicate:
+          kind: semantic_ref
+          target: is_paid
+      join_to_timespine: false
+    - kind: base_measure
+      name: revenue
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: amount
+      distinct: false
+      join_to_timespine: false
+    - kind: base_measure
+      name: buyers
+      visibility: normal
+      function: count
+      value:
+        kind: semantic_ref
+        target: customer_id
+      distinct: true
+      join_to_timespine: false
+    - kind: base_measure
+      name: amount_sd
+      visibility: normal
+      function: stddev_pop
+      value:
+        kind: semantic_ref
+        target: amount
+      distinct: false
+      join_to_timespine: false
+    - kind: derived_measure
+      name: aov
+      visibility: normal
+      source_text:
+      - kind: expression_text
+        text: sum(amount) / count(distinct order_id)
+        language: sql
+      calculation:
+        kind: formula
+        expression:
+          kind: operator
+          op: div
+          operands:
+          - kind: aggregate_call
+            name: sum
+            args:
+            - kind: column_ref
+              column: amount
+              outer_join_marker: false
+            distinct: false
+          - kind: aggregate_call
+            name: count
+            args:
+            - kind: column_ref
+              column: order_id
+              outer_join_marker: false
+            distinct: true
+        inline_aggregate_scope: per_model
+    - kind: derived_measure
+      name: paid_share
+      visibility: normal
+      source_text:
+      - kind: expression_text
+        text: '[paid_orders] / [order_count]'
+        language: hex_calc
+      calculation:
+        kind: ratio
+        numerator:
+          kind: measure_input
+          measure: paid_orders
+          alias: p
+        denominator:
+          kind: measure_input
+          measure: order_count
+          alias: n
+        on_zero: 'null'
+    visibility: normal
+  - kind: semantic_model
+    name: balances
+    source:
+      kind: sql_source
+      sql:
+        kind: expression_text
+        text: select * from fin.daily_balance where not is_test
+        language: sql
+    fields:
+    - kind: entity
+      name: account_id
+      expression:
+        kind: column_ref
+        column: account_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: time_dimension
+      name: snapshot_date
+      expression:
+        kind: column_ref
+        column: snapshot_date
+        outer_join_marker: false
+      data_type:
+        kind: simple_type
+        name: date
+      visibility: normal
+      min_grain: day
+    - kind: entity
+      name: row_key
+      source_text:
+      - kind: expression_text
+        text: account_id || '-' || snapshot_date
+        language: sql
+      visibility: normal
+      entity_type: unique
+      groupable: true
+    - kind: fact
+      extensions:
+      - vendor: hex
+        content:
+          inline_in_measure: closing_balance
+      name: balance
+      expression:
+        kind: column_ref
+        column: balance
+        outer_join_marker: false
+      visibility: normal
+    measures:
+    - kind: base_measure
+      extensions:
+      - vendor: hex
+        content:
+          pick: max
+      name: closing_balance
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: balance
+      distinct: false
+      non_additive:
+        kind: non_additive_spec
+        dimension: snapshot_date
+        choose: last
+        within:
+        - account_id
+        nulls: skip
+      join_to_timespine: false
+    visibility: normal
+  - kind: semantic_model
+    name: customers
+    source:
+      kind: path_source
+      path:
+      - analytics
+      - mart
+      - customers
+    fields:
+    - kind: entity
+      name: id
+      expression:
+        kind: column_ref
+        column: id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: unique
+      groupable: true
+    - kind: dimension
+      name: region
+      expression:
+        kind: column_ref
+        column: region
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: dimension
+      name: segment
+      expression:
+        kind: column_ref
+        column: segment
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    visibility: normal
+  relationships:
+  - kind: semantic_relationship
+    name: buyer
+    from_model: orders
+    to_model: customers
+    cardinality: many_to_one
+    condition:
+      kind: comparison
+      op: eq
+      left:
+        kind: column_ref
+        column: customer_id
+        outer_join_marker: false
+      right:
+        kind: column_ref
+        qualifier:
+        - buyer
+        column: id
+        outer_join_marker: false
+    join_type: left
+    role: buyer
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    extensions:
+    - vendor: hex
+      content:
+        visibility: internal
+    name: seller
+    from_model: orders
+    to_model: customers
+    cardinality: many_to_one
+    condition:
+      kind: comparison
+      op: eq
+      left:
+        kind: column_ref
+        column: seller_id
+        outer_join_marker: false
+      right:
+        kind: column_ref
+        qualifier:
+        - seller
+        column: id
+        outer_join_marker: false
+    join_type: left
+    role: seller
+    is_default: false
+    visibility: normal
+  views:
+  - kind: semantic_view
+    name: sales_view
+    description: Orders for the sales team
+    base_model: orders
+    members:
+    - kind: exposed_member
+      member:
+        kind: member_path
+        target: hex.orders.order_count
+      label: Orders placed
+    - kind: exposed_member
+      member:
+        kind: member_path
+        target: hex.customers.region
+      alias: buyer_region
+    - kind: exposed_member
+      member:
+        kind: member_path
+        target: hex.customers.segment
+      alias: buyer_segment
+      description: Buyer segment
+    - kind: exposed_member
+      member:
+        kind: member_path
+        target: hex.customers.region
+      alias: seller_region
+    include_all_from:
+    - orders
+    exclude:
+    - orders.seller_id
+    groups:
+    - kind: field_group
+      name: Orders
+      members:
+      - revenue
+      - order_count
+    - kind: field_group
+      name: Buyer
+      members:
+      - buyer_region
+      - buyer_segment
+    - kind: field_group
+      name: Seller
+      members:
+      - seller_region
+    visibility: normal

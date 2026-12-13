@@ -1,0 +1,550 @@
+model_version: 3.0.0
+projects:
+- kind: semantic_project
+  stewardship:
+    kind: stewardship
+    lifecycle:
+      kind: lifecycle
+      status: draft
+    authorship:
+      kind: authorship
+      definition_origin: human
+      documentation_origin: human
+    classification:
+      kind: classification
+      tags:
+      - domain
+    documentation:
+      kind: documentation
+      agent_instructions: Always round money to 2 decimals.
+  extensions:
+  - vendor: snowflake
+    content:
+      imports:
+      - ai_verified_queries_selection: include
+        database_name: shared
+        dimensions_selection:
+        - calculation: '*'
+          table: customers
+        name: customer_sv
+        schema_name: sv
+      max_staleness: 2 hours
+      tags:
+      - name:
+          database: gov
+          schema: tags
+          tag: domain
+        value: finance
+      top_level_facts:
+      - expr: SUM(balances.balance)
+        lod_dimension_type: fixed
+        lod_dimensions:
+        - dimension: account_type
+          table: accounts
+        name: account_total_balance
+  name: finance_sv
+  description: Finance semantic view
+  models:
+  - kind: semantic_model
+    name: accounts
+    source:
+      kind: path_source
+      path:
+      - fin
+      - core
+      - accounts
+    primary_entity: account_id
+    fields:
+    - kind: entity
+      name: account_id
+      expression:
+        kind: column_ref
+        column: account_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: primary
+      groupable: true
+    - kind: dimension
+      name: account_type
+      expression:
+        kind: column_ref
+        column: acct_type
+        outer_join_marker: false
+      data_type:
+        kind: string_type
+        extensions:
+        - vendor: cam_v2
+          content:
+            native_name: varchar
+        fixed: false
+        length_unit: characters
+      visibility: normal
+      value_domain:
+        kind: enum_domain
+        values:
+        - kind: domain_value
+          value: CHK
+        - kind: domain_value
+          value: SAV
+        is_complete: true
+      samples:
+      - kind: sample_value
+        value: CHK
+      - kind: sample_value
+        value: SAV
+      dimension_type: categorical
+    - kind: dimension
+      extensions:
+      - vendor: snowflake
+        content:
+          cortex_search_service:
+            literal_column: owner_name
+      name: owner_name
+      expression:
+        kind: column_ref
+        column: owner_name
+        outer_join_marker: false
+      visibility: normal
+      value_domain:
+        kind: search_domain
+        service: fin.search.owner_search
+      dimension_type: categorical
+    - kind: dimension
+      extensions:
+      - vendor: snowflake
+        content:
+          labels:
+          - filter
+      name: is_active
+      expression:
+        kind: comparison
+        op: eq
+        left:
+          kind: column_ref
+          column: status
+          outer_join_marker: false
+        right:
+          kind: literal
+          value: A
+      visibility: normal
+      dimension_type: boolean
+    visibility: normal
+  - kind: semantic_model
+    name: balances
+    source:
+      kind: path_source
+      path:
+      - fin
+      - core
+      - daily_balance
+    fields:
+    - kind: entity
+      name: account_id
+      expression:
+        kind: column_ref
+        column: account_id
+        outer_join_marker: false
+      visibility: normal
+      entity_type: foreign
+      groupable: true
+    - kind: entity
+      name: balance_row
+      expression:
+        kind: row
+        items:
+        - kind: column_ref
+          column: account_id
+          outer_join_marker: false
+        - kind: column_ref
+          column: as_of_date
+          outer_join_marker: false
+      visibility: normal
+      entity_type: unique
+      groupable: true
+    - kind: time_dimension
+      name: as_of
+      synonyms:
+      - snapshot date
+      expression:
+        kind: column_ref
+        column: as_of_date
+        outer_join_marker: false
+      data_type:
+        kind: simple_type
+        name: date
+      visibility: normal
+      min_grain: day
+    - kind: fact
+      name: balance
+      expression:
+        kind: column_ref
+        column: balance
+        outer_join_marker: false
+      visibility: normal
+    - kind: fact
+      extensions:
+      - vendor: snowflake
+        content:
+          access_modifier: private_access
+      name: balance_local
+      expression:
+        kind: column_ref
+        column: balance_local
+        outer_join_marker: false
+      presentation:
+        kind: presentation
+        extensions:
+        - vendor: cam_v2
+          content:
+            hidden: true
+      visibility: normal
+    - kind: dimension
+      name: currency_code
+      expression:
+        kind: column_ref
+        column: currency_code
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    measures:
+    - kind: base_measure
+      stewardship:
+        kind: stewardship
+        lifecycle:
+          kind: lifecycle
+          status: draft
+        authorship:
+          kind: authorship
+          definition_origin: human
+          documentation_origin: human
+        classification:
+          kind: classification
+          tags:
+          - certified
+      extensions:
+      - vendor: snowflake
+        content:
+          non_additive_dimensions:
+          - sort_direction: descending
+          tags:
+          - name:
+              database: gov
+              schema: tags
+              tag: certified
+            value: 'yes'
+      name: closing_balance
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: balance
+      distinct: false
+      non_additive:
+        kind: non_additive_spec
+        extensions:
+        - vendor: cam_v2
+          content:
+            nulls: last
+        dimension: as_of
+        choose: last
+        nulls: skip
+      join_to_timespine: false
+    - kind: derived_measure
+      name: avg_balance_7d
+      visibility: normal
+      source_text:
+      - kind: expression_text
+        text: AVG(SUM(balances.balance)) OVER (PARTITION BY EXCLUDING balances.as_of
+          ORDER BY balances.as_of ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)
+        language: sql
+        dialect: snowflake
+      calculation:
+        kind: window_calculation
+        input:
+          kind: measure_input
+          measure: finance_sv.balances.total_balance_daily
+          alias: s
+        function: avg
+        partition_mode: listed
+        order_by:
+        - kind: semantic_sort_key
+          target:
+            kind: semantic_ref
+            target: as_of
+          direction: asc
+        frame:
+          kind: window_frame
+          unit: rows
+          start:
+            kind: frame_bound
+            bound: preceding
+            offset:
+              kind: literal
+              value: 6
+          end:
+            kind: frame_bound
+            bound: current_row
+    - kind: base_measure
+      extensions:
+      - vendor: critic
+        content:
+          invented_for: avg_balance_7d
+      name: total_balance_daily
+      presentation:
+        kind: presentation
+        extensions:
+        - vendor: cam_v2
+          content:
+            hidden: true
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: balance
+      distinct: false
+      join_to_timespine: false
+    - kind: base_measure
+      extensions:
+      - vendor: snowflake
+        content:
+          using_relationships:
+          - balances_to_accounts
+      name: closing_balance_via_owner
+      visibility: normal
+      function: sum
+      value:
+        kind: semantic_ref
+        target: balance
+      distinct: false
+      join_to_timespine: false
+    segments:
+    - kind: segment
+      name: recent
+      description: Last 90 days
+      predicate:
+        kind: opaque
+        text: as_of_date >= DATEADD(day, -90, CURRENT_DATE)
+        dialect: snowflake
+        reason: kept as text
+      visibility: normal
+    visibility: normal
+  - kind: semantic_model
+    name: fx_rates
+    source:
+      kind: path_source
+      path:
+      - fin
+      - ref
+      - fx_rates
+    fields:
+    - kind: dimension
+      name: from_ccy
+      expression:
+        kind: column_ref
+        column: from_ccy
+        outer_join_marker: false
+      visibility: normal
+      dimension_type: categorical
+    - kind: time_dimension
+      name: valid_from
+      expression:
+        kind: column_ref
+        column: valid_from
+        outer_join_marker: false
+      data_type:
+        kind: simple_type
+        name: date
+      visibility: normal
+      min_grain: day
+    - kind: fact
+      name: rate
+      expression:
+        kind: column_ref
+        column: rate
+        outer_join_marker: false
+      visibility: normal
+    visibility: normal
+  relationships:
+  - kind: semantic_relationship
+    name: balances_to_accounts
+    from_model: balances
+    to_model: accounts
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: column_ref
+        column: account_id
+        outer_join_marker: false
+      to_key:
+        kind: column_ref
+        column: account_id
+        outer_join_marker: false
+      match: equality
+      null_safe: false
+    join_type: left
+    is_default: true
+    visibility: normal
+  - kind: semantic_relationship
+    name: balances_to_fx
+    from_model: balances
+    to_model: fx_rates
+    cardinality: many_to_one
+    keys:
+    - kind: key_pair
+      from_key:
+        kind: column_ref
+        column: currency_code
+        outer_join_marker: false
+      to_key:
+        kind: column_ref
+        column: from_ccy
+        outer_join_marker: false
+      match: equality
+      null_safe: false
+    - kind: key_pair
+      from_key:
+        kind: column_ref
+        column: as_of_date
+        outer_join_marker: false
+      to_key:
+        kind: column_ref
+        column: valid_from
+        outer_join_marker: false
+      match: asof
+      null_safe: false
+    join_type: left
+    is_default: true
+    visibility: normal
+  measures:
+  - kind: derived_measure
+    name: closing_balance_usd
+    visibility: normal
+    calculation:
+      kind: formula
+      expression:
+        kind: aggregate_call
+        name: sum
+        args:
+        - kind: operator
+          op: mul
+          operands:
+          - kind: semantic_ref
+            target: finance_sv.balances.balance
+          - kind: semantic_ref
+            target: finance_sv.fx_rates.rate
+        distinct: false
+      inline_aggregate_scope: per_model
+  - kind: derived_measure
+    name: balance_per_account
+    visibility: normal
+    calculation:
+      kind: formula
+      inputs:
+      - kind: measure_input
+        measure: finance_sv.balances.closing_balance
+        alias: cb
+      expression:
+        kind: operator
+        op: div
+        operands:
+        - kind: alias_ref
+          alias: cb
+        - kind: aggregate_call
+          name: count
+          args:
+          - kind: semantic_ref
+            target: finance_sv.accounts.account_id
+          distinct: true
+      inline_aggregate_scope: per_model
+  views:
+  - kind: semantic_view
+    stewardship:
+      kind: stewardship
+      lifecycle:
+        kind: lifecycle
+        status: draft
+      authorship:
+        kind: authorship
+        definition_origin: human
+        documentation_origin: human
+      classification:
+        kind: classification
+      documentation:
+        kind: documentation
+        agent_instructions: Always round money to 2 decimals.
+    extensions:
+    - vendor: snowflake
+      content:
+        module_custom_instructions:
+          question_categorization: Reject questions about individual customers.
+    name: finance_sv
+    description: Finance semantic view
+    include_all_from:
+    - accounts
+    - balances
+    - fx_rates
+    visibility: normal
+  join_paths:
+  - kind: join_path
+    name: balances_to_accounts_path
+    steps:
+    - balances_to_accounts
+  parameters:
+  - kind: semantic_parameter
+    name: target_currency
+    description: Reporting currency
+    data_type:
+      kind: string_type
+      fixed: false
+      length_unit: characters
+    default:
+      kind: literal
+      value: USD
+    multiple: false
+  pre_aggregations:
+  - kind: pre_aggregation_spec
+    extensions:
+    - vendor: critic
+      content:
+        note: max_staleness has no target home; parked on an empty rollup
+    name: finance_sv_materialization
+    strategy: rollup
+    refresh:
+      kind: refresh_policy
+      strategy: max_staleness
+      max_staleness:
+        kind: duration
+        quantity: 2
+        unit: hour
+access_policies:
+- kind: access_policy
+  extensions:
+  - vendor: snowflake
+    content:
+      execute_as: CALLER
+  name: finance_sv_execute_as
+  rule:
+    kind: execution_rights_rule
+    execute_as: caller
+  applies_to:
+  - finance_sv.finance_sv
+  enabled: true
+verified_queries:
+- kind: verified_query
+  name: q1
+  question: What is the closing balance by account type?
+  sql:
+  - kind: expression_text
+    text: SELECT ...
+    language: sql
+  verification:
+    kind: verification
+    verified_by:
+      kind: actor
+      actor_type: human
+      principal: Ana
+    verified_at: '2025-12-10T21:33:20Z'
+    method: peer_review
+    note: migrated from v2 VerifiedExample
+  onboarding: true

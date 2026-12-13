@@ -1,0 +1,220 @@
+## decimal(39,0)
+   snowflake  VARCHAR                                emulated fb=string
+   bigquery   STRING                                 emulated fb=string
+   postgres   NUMERIC(39,0)                          exact 
+   databricks STRING                                 emulated fb=string
+   sqlserver  NVARCHAR(MAX)                          emulated fb=string
+   oracle     CLOB                                   emulated fb=string
+   mysql      DECIMAL(39,0)                          exact 
+   redshift   VARCHAR(65535)                         lossy fb=string
+   duckdb     DOUBLE                                 lossy fb=float64
+   clickhouse Decimal(39, 0)                         exact 
+## decimal(38,38)
+   snowflake  NUMBER(38,38)                          exact 
+   bigquery   BIGNUMERIC(38,38)                      exact 
+   postgres   NUMERIC(38,38)                         exact 
+   databricks DECIMAL(38,38)                         exact 
+   sqlserver  DECIMAL(38,38)                         exact 
+   oracle     NUMBER(38,38)                          exact 
+   mysql      LONGTEXT                               emulated fb=string
+   redshift   DECIMAL(38,38)                         exact 
+   duckdb     DECIMAL(38,38)                         exact 
+   clickhouse Decimal(38, 38)                        exact 
+## decimal(65,30)
+   snowflake  VARCHAR                                emulated fb=string
+   bigquery   BIGNUMERIC(65,30)                      exact 
+   postgres   NUMERIC(65,30)                         exact 
+   databricks STRING                                 emulated fb=string
+   sqlserver  NVARCHAR(MAX)                          emulated fb=string
+   oracle     CLOB                                   emulated fb=string
+   mysql      DECIMAL(65,30)                         exact 
+   redshift   VARCHAR(65535)                         lossy fb=string
+   duckdb     DOUBLE                                 lossy fb=float64
+   clickhouse Decimal(65, 30)                        exact 
+## decimal(76,38)
+   snowflake  VARCHAR                                emulated fb=string
+   bigquery   BIGNUMERIC(76,38)                      exact 
+   postgres   NUMERIC(76,38)                         exact 
+   databricks STRING                                 emulated fb=string
+   sqlserver  NVARCHAR(MAX)                          emulated fb=string
+   oracle     CLOB                                   emulated fb=string
+   mysql      LONGTEXT                               emulated fb=string
+   redshift   VARCHAR(65535)                         lossy fb=string
+   duckdb     DOUBLE                                 lossy fb=float64
+   clickhouse Decimal(76, 38)                        exact 
+## decimal(10,0)
+   snowflake  NUMBER(10,0)                           exact 
+   bigquery   NUMERIC(10,0)                          exact 
+   postgres   NUMERIC(10,0)                          exact 
+   databricks DECIMAL(10,0)                          exact 
+   sqlserver  DECIMAL(10,0)                          exact 
+   oracle     NUMBER(10,0)                           exact 
+   mysql      DECIMAL(10,0)                          exact 
+   redshift   DECIMAL(10,0)                          exact 
+   duckdb     DECIMAL(10,0)                          exact 
+   clickhouse Decimal(10, 0)                         exact 
+## timestamp(9)
+   snowflake  TIMESTAMP_NTZ(9)                       exact 
+   bigquery   DATETIME                               lossy 
+   postgres   TIMESTAMP(6)                           lossy 
+   databricks TIMESTAMP_NTZ                          lossy 
+   sqlserver  DATETIME2(7)                           lossy 
+   oracle     TIMESTAMP(9)                           exact 
+   mysql      DATETIME(6)                            lossy 
+   redshift   TIMESTAMP                              lossy 
+   duckdb     TIMESTAMP_NS                           exact 
+   clickhouse DateTime64(9, 'UTC')                   emulated 
+## timestamp(9) with time zone
+   snowflake  TIMESTAMP_TZ(9)                        exact 
+   bigquery   TIMESTAMP                              lossy fb=timestamp_ltz
+   postgres   TIMESTAMPTZ(6)                         lossy fb=timestamp(9) with local time zone
+   databricks TIMESTAMP                              lossy fb=timestamp_ltz
+   sqlserver  DATETIMEOFFSET(9)                      exact 
+   oracle     TIMESTAMP(9) WITH TIME ZONE            exact 
+   mysql      TIMESTAMP                              lossy fb=timestamp_ltz
+   redshift   TIMESTAMPTZ                            lossy fb=timestamp_ltz
+   duckdb     TIMESTAMPTZ                            lossy fb=timestamp_ltz
+   clickhouse DateTime64(6)                          lossy fb=timestamp_ltz
+## timestamp(6) with local time zone
+   snowflake  TIMESTAMP_LTZ(6)                       exact 
+   bigquery   TIMESTAMP                              exact 
+   postgres   TIMESTAMPTZ(6)                         exact 
+   databricks TIMESTAMP                              exact 
+   sqlserver  DATETIMEOFFSET(6)                      emulated 
+   oracle     TIMESTAMP(6) WITH LOCAL TIME ZONE      exact 
+   mysql      TIMESTAMP(6)                           lossy 
+   redshift   TIMESTAMPTZ                            exact 
+   duckdb     TIMESTAMPTZ                            exact 
+   clickhouse DateTime64(6)                          exact 
+## time(9)
+   snowflake  TIME(9)                                exact 
+   bigquery   TIME                                   lossy 
+   postgres   TIME(6)                                lossy 
+   databricks VARCHAR(18)                            emulated fb=varchar(18)
+   sqlserver  TIME(7)                                lossy 
+   oracle     INTERVAL DAY(0) TO SECOND(9)           emulated 
+   mysql      VARCHAR(18)                            emulated fb=varchar(18)
+   redshift   TIME                                   lossy 
+   duckdb     TIME                                   lossy 
+   clickhouse String                                 emulated fb=varchar(18)
+## interval day to second(9)
+   snowflake  NUMBER(38,0)                           emulated fb=int64
+   bigquery   INTERVAL                               widened 
+   postgres   INTERVAL DAY TO SECOND(6)              lossy 
+   databricks INTERVAL DAY TO SECOND                 lossy 
+   sqlserver  BIGINT                                 emulated fb=int64
+   oracle     INTERVAL DAY TO SECOND(9)              exact 
+   mysql      BIGINT                                 emulated fb=int64
+   redshift   INTERVAL DAY TO SECOND                 lossy 
+   duckdb     INTERVAL                               widened 
+   clickhouse Int64                                  emulated fb=int64
+## varchar(70000)
+   snowflake  VARCHAR(70000)                         exact 
+   bigquery   STRING(70000)                          exact 
+   postgres   VARCHAR(70000)                         exact 
+   databricks VARCHAR(70000)                         exact 
+   sqlserver  NVARCHAR(MAX)                          widened 
+   oracle     CLOB                                   emulated 
+   mysql      LONGTEXT                               widened 
+   redshift   VARCHAR(65535)                         lossy 
+   duckdb     VARCHAR                                widened 
+   clickhouse String                                 widened 
+## string
+   snowflake  VARCHAR                                exact 
+   bigquery   STRING                                 exact 
+   postgres   TEXT                                   exact 
+   databricks STRING                                 exact 
+   sqlserver  NVARCHAR(MAX)                          exact 
+   oracle     CLOB                                   emulated 
+   mysql      LONGTEXT                               exact 
+   redshift   VARCHAR(65535)                         lossy 
+   duckdb     VARCHAR                                exact 
+   clickhouse String                                 exact 
+## bytes
+   snowflake  BINARY                                 exact 
+   bigquery   BYTES                                  exact 
+   postgres   BYTEA                                  exact 
+   databricks BINARY                                 exact 
+   sqlserver  VARBINARY(MAX)                         exact 
+   oracle     BLOB                                   exact 
+   mysql      LONGBLOB                               exact 
+   redshift   VARBYTE(1024000)                       lossy 
+   duckdb     BLOB                                   exact 
+   clickhouse String                                 emulated 
+## uuid
+   snowflake  CHAR(36)                               emulated fb=char(36)
+   bigquery   STRING(36)                             emulated fb=char(36)
+   postgres   UUID                                   exact 
+   databricks CHAR(36)                               emulated fb=char(36)
+   sqlserver  UNIQUEIDENTIFIER                       emulated 
+   oracle     RAW(16)                                emulated 
+   mysql      CHAR(36)                               emulated fb=char(36)
+   redshift   CHAR(36)                               lossy fb=char(36)
+   duckdb     UUID                                   exact 
+   clickhouse UUID                                   emulated 
+## json
+   snowflake  VARIANT                                emulated 
+   bigquery   JSON                                   exact 
+   postgres   JSONB                                  exact 
+   databricks VARIANT                                emulated 
+   sqlserver  NVARCHAR(MAX)                          emulated 
+   oracle     JSON                                   exact 
+   mysql      JSON                                   exact 
+   redshift   SUPER                                  emulated 
+   duckdb     JSON                                   exact 
+   clickhouse JSON                                   exact 
+## geography
+   snowflake  GEOGRAPHY                              exact 
+   bigquery   GEOGRAPHY                              exact 
+   postgres   GEOGRAPHY                              exact 
+   databricks BINARY                                 lossy fb=geometry
+   sqlserver  GEOGRAPHY                              widened 
+   oracle     SDO_GEOMETRY                           emulated 
+   mysql      GEOMETRY                               lossy fb=geometry
+   redshift   GEOGRAPHY                              exact 
+   duckdb     GEOMETRY                               lossy fb=geometry
+   clickhouse String                                 lossy fb=geometry
+## array<struct<a: int32>>
+   snowflake  ARRAY(OBJECT(a NUMBER(38,0)))          widened 
+   bigquery   ARRAY<STRUCT<a INT64>>                 lossy 
+   postgres   JSONB[]                                emulated 
+   databricks ARRAY<STRUCT<a: INT>>                  exact 
+   sqlserver  NVARCHAR(MAX)                          emulated fb=json
+   oracle     JSON                                   emulated fb=json
+   mysql      JSON                                   emulated fb=json
+   redshift   SUPER                                  emulated 
+   duckdb     STRUCT(a INTEGER)[]                    exact 
+   clickhouse Array(Tuple(a Nullable(Int32)))        lossy 
+## map<int32, string>
+   snowflake  MAP(NUMBER(38,0), VARCHAR)             widened 
+   bigquery   ARRAY<STRUCT<key INT64, value STRING>> emulated fb=array<struct<key: int32, value: string> not null>
+   postgres   JSONB                                  emulated fb=json
+   databricks MAP<INT, STRING>                       exact 
+   sqlserver  NVARCHAR(MAX)                          emulated fb=json
+   oracle     JSON                                   emulated fb=json
+   mysql      JSON                                   emulated fb=json
+   redshift   SUPER                                  emulated 
+   duckdb     MAP(INTEGER, VARCHAR)                  exact 
+   clickhouse Map(Int32, Nullable(String))           exact 
+## int256
+   snowflake  VARCHAR                                emulated fb=decimal(77,0)
+   bigquery   STRING                                 emulated fb=decimal(77,0)
+   postgres   NUMERIC(77,0)                          widened 
+   databricks STRING                                 emulated fb=decimal(77,0)
+   sqlserver  NVARCHAR(MAX)                          emulated fb=decimal(77,0)
+   oracle     CLOB                                   emulated fb=decimal(77,0)
+   mysql      LONGTEXT                               emulated fb=decimal(77,0)
+   redshift   VARCHAR(65535)                         lossy fb=decimal(77,0)
+   duckdb     DOUBLE                                 lossy fb=decimal(77,0)
+   clickhouse Int256                                 exact 
+## bit(8)
+   snowflake  BINARY                                 emulated fb=varbit(8)
+   bigquery   BYTES                                  emulated fb=varbit(8)
+   postgres   BIT(8)                                 exact 
+   databricks BINARY                                 emulated fb=varbit(8)
+   sqlserver  VARBINARY(MAX)                         emulated fb=varbit(8)
+   oracle     BLOB                                   emulated fb=varbit(8)
+   mysql      BIT(8)                                 exact 
+   redshift   VARBYTE(1024000)                       lossy fb=varbit(8)
+   duckdb     BIT                                    emulated 
+   clickhouse String                                 emulated fb=varbit(8)

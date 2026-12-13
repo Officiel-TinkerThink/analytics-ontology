@@ -1,0 +1,145 @@
+# Snowflake engine profile (CAM v3).
+id: snowflake
+title: Snowflake
+version_tested: "2025-2026 releases"
+verified_against:
+  - {url: "https://docs.snowflake.com/en/sql-reference/data-types-numeric", checked_on: 2026-12-12, method: fetched,
+     covers: ["NUMBER precision 38, maximum scale 37", "DECFLOAT exact with 38 significant digits", "FLOAT, FLOAT4, FLOAT8 all 64-bit"]}
+  - {url: "https://docs.snowflake.com/en/sql-reference/intro-summary-data-types", checked_on: 2026-12-12, method: fetched,
+     covers: ["DECFLOAT listed", "VARCHAR maximum 134217728 bytes (128 MB); 16 MB is the default"]}
+  - {url: "https://docs.snowflake.com/en/sql-reference/functions/avg", checked_on: 2026-12-12, method: fetched,
+     covers: ["AVG of DECIMAL(10,5) prints 11 decimals and of INT 6 decimals: scale s+6 (inferred from examples, rule not stated)"]}
+unverified:
+  - "AVG result scale rule s+6 is inferred from documentation examples; probe a live account"
+  - "string literals take their type from context (implicit VARCHAR casts)"
+docs:
+  types: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+  numeric: https://docs.snowflake.com/en/sql-reference/data-types-numeric
+  datetime: https://docs.snowflake.com/en/sql-reference/data-types-datetime
+  structured: https://docs.snowflake.com/en/sql-reference/data-types-structured
+  vector: https://docs.snowflake.com/en/sql-reference/data-types-vector
+  identifiers: https://docs.snowflake.com/en/sql-reference/identifiers-syntax
+  null_ordering: https://docs.snowflake.com/en/sql-reference/constructs/order-by
+  formats: https://docs.snowflake.com/en/sql-reference/functions-conversion
+  connection: https://docs.snowflake.com/en/developer-guide/python-connector/python-connector-api
+dialect: {sqlglot: snowflake, format_syntax: snowflake, number_syntax: snowflake_number, limit_style: limit}
+storage_model: columnar
+identifiers: {quote_start: '"', quote_end: '"', unquoted_folding: upper, max_length: 255}
+null_ordering: nulls_high
+strings: {case_sensitive: true, default_collation: "none (binary); COLLATE 'en-ci' for case-insensitive"}
+time_zone: {session_default: America/Los_Angeles, session_setting: TIMEZONE, plain_timestamp_means: timestamp, current_timestamp_type: timestamp with local time zone,
+  note: "TIMESTAMP is an alias chosen by TIMESTAMP_TYPE_MAPPING (default TIMESTAMP_NTZ)"}
+max_decimal_precision: 38
+decimal_overflow: keep_scale
+string_literals: contextual
+types:
+  boolean: BOOLEAN
+  int8: {native: "NUMBER(38,0)", quality: widened, reason: "every integer type is NUMBER(38,0)"}
+  int16: {native: "NUMBER(38,0)", quality: widened, reason: "every integer type is NUMBER(38,0)"}
+  int32: {native: "NUMBER(38,0)", quality: widened, reason: "every integer type is NUMBER(38,0)"}
+  int64: {native: "NUMBER(38,0)", quality: widened, reason: "every integer type is NUMBER(38,0); no overflow at 2^63"}
+  int128: {native: "NUMBER(38,0)", quality: lossy, reason: "39-digit values overflow"}
+  uint64: {native: "NUMBER(20,0)", quality: widened, reason: "no unsigned integers"}
+  decimal:
+    - {when: precision is null, native: "NUMBER(38,10)", quality: lossy, reason: "no unbounded decimal; NUMBER alone is NUMBER(38,0), so a scale is chosen"}
+    - {when: precision <= 38 and scale <= 37, native: "NUMBER({precision},{scale})", reads: ["DECIMAL({precision}[,{scale}])", "NUMERIC({precision}[,{scale}])", "NUMBER({precision})"]}
+    - {when: precision <= 38, native: "NUMBER({precision},37)", quality: lossy, reason: "the maximum scale is 37; the 38th fraction digit is rounded away"}
+    - {quality: none, fallback: string, reason: "precision above 38"}
+  decfloat: DECFLOAT
+  float32: {native: FLOAT, quality: widened, reason: "all floating types are 64-bit"}
+  float64: FLOAT
+  char: {native: "CHAR({length})", quality: emulated, reason: "CHAR is VARCHAR; no blank padding"}
+  varchar: {native: "VARCHAR({length})", when: length <= 134217728, reads: ["STRING({length})", "TEXT({length})"]}
+  string: VARCHAR
+  binary: {native: "BINARY({length})", quality: emulated, reason: "BINARY is variable length; no padding"}
+  varbinary: {native: "BINARY({length})", reads: ["VARBINARY({length})"]}
+  bytes: BINARY
+  date: DATE
+  time:
+    - {when: precision is null or precision <= 9, native: "TIME[({precision})]"}
+    - {native: TIME(9), quality: lossy, reason: "nanosecond precision at most"}
+  timestamp:
+    - {when: precision is null or precision <= 9, native: "TIMESTAMP_NTZ[({precision})]", reads: ["DATETIME[({precision})]"]}
+    - {native: TIMESTAMP_NTZ(9), quality: lossy, reason: "nanosecond precision at most"}
+  timestamp_ltz:
+    - {when: precision is null or precision <= 9, native: "TIMESTAMP_LTZ[({precision})]"}
+    - {native: TIMESTAMP_LTZ(9), quality: lossy, reason: "nanosecond precision at most"}
+  timestamp_tz:
+    - {when: precision is null or precision <= 9, native: "TIMESTAMP_TZ[({precision})]", reason: "keeps the offset, not the zone name"}
+    - {native: TIMESTAMP_TZ(9), quality: lossy, reason: "nanosecond precision at most; keeps the offset, not the zone name"}
+  json: {native: VARIANT, quality: widened, reason: "VARIANT holds every JSON value and also non-JSON values (dates, binary); numbers beyond 38 digits become floating point"}
+  variant: VARIANT
+  array:
+    - {when: element_nullable == false, native: "ARRAY({element} NOT NULL)", canonical_reading: "array<{element} not null>"}
+    - "ARRAY({element})"
+  struct: "OBJECT({fields})"
+  map: "MAP({key}, {value})"
+  geometry: {native: GEOMETRY, quality: widened, reason: "the SRID is per value, not declared on the column", canonical_reading: geometry}
+  geography: {native: GEOGRAPHY, when: srid is null or srid == 4326, reason: "always WGS 84 (SRID 4326)", canonical_reading: "geography(4326)"}
+  vector:
+    - {when: element == float32, native: "VECTOR(FLOAT, {dimension})"}
+    - {when: element == int32, native: "VECTOR(INT, {dimension})", canonical_reading: "vector<int32, {dimension}>"}
+aliases:
+  NUMBER: "decimal(38,0)"
+  DECIMAL: "decimal(38,0)"
+  NUMERIC: "decimal(38,0)"
+  INT: "decimal(38,0)"
+  INTEGER: "decimal(38,0)"
+  BIGINT: "decimal(38,0)"
+  SMALLINT: "decimal(38,0)"
+  TINYINT: "decimal(38,0)"
+  BYTEINT: "decimal(38,0)"
+  DOUBLE: float64
+  DOUBLE PRECISION: float64
+  REAL: float64
+  FLOAT4: float64
+  FLOAT8: float64
+  STRING: string
+  TEXT: string
+  VARBINARY: bytes
+  TIMESTAMP: timestamp
+  DATETIME: timestamp
+  TIMESTAMP_NTZ: timestamp
+  TIMESTAMPNTZ: timestamp
+  TIMESTAMPLTZ: timestamp with local time zone
+  TIMESTAMPTZ: timestamp with time zone
+  ARRAY: array<variant>
+  OBJECT: map<string, variant>
+capabilities:
+  qualify: yes
+  pivot: yes
+  unpivot: yes
+  lateral_join: yes
+  asof_join: yes
+  match_recognize: yes
+  semi_structured_access: {support: yes, note: "col:path.to[0] on VARIANT"}
+  unnest: {support: yes, note: "LATERAL FLATTEN"}
+  grouping_sets: yes
+  rollup: yes
+  cube: yes
+  filter_clause: {support: no, note: "use IFF/CASE inside the aggregate"}
+  groups_frame: no
+  range_frame_interval: {support: partial, note: "RANGE with numeric or interval offsets on recent releases"}
+  window_functions: yes
+  recursive_cte: yes
+  merge: yes
+  time_travel: {support: yes, note: "AT | BEFORE (TIMESTAMP => ...)"}
+  distinct_on: no
+  ilike: yes
+  nulls_first_last: yes
+  returning: no
+  materialized_view: {support: yes, note: "Enterprise edition; single-table; dynamic tables for joins"}
+aggregate_results:
+  - {function: count, argument: any, result: "decimal(18,0)"}
+  - {function: sum, argument: exact_numeric, result: "decimal(38,{s})"}
+  - {function: sum, argument: float, result: float64}
+  - {function: avg, argument: exact_numeric, result: "decimal(38,{min(s+6,37)})", note: "scale grows by 6 (DECIMAL(10,5) gives 11 decimals in the AVG page examples); unverified rule"}
+  - {function: avg, argument: float, result: float64}
+connection_properties:
+  - {name: account, description: "Account identifier (orgname-accountname)", required: true}
+  - {name: user, description: "Login name"}
+  - {name: role, description: "Default role"}
+  - {name: warehouse, description: "Virtual warehouse to run queries"}
+  - {name: database, description: "Default database"}
+  - {name: schema, description: "Default schema"}
+  - {name: authenticator, description: "snowflake, externalbrowser, oauth, snowflake_jwt"}

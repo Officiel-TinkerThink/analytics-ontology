@@ -1,0 +1,74 @@
+# Snowflake semantic view YAML spec
+name: finance_sv
+description: Finance semantic view
+execute_as: CALLER
+tags: [{name: {database: gov, schema: tags, tag: domain}, value: finance}]
+imports:
+  - {database_name: shared, schema_name: sv, name: customer_sv, dimensions_selection: [{table: customers, calculation: '*'}], ai_verified_queries_selection: include}
+variables:
+  - {name: target_currency, data_type: varchar, default_value: USD, description: Reporting currency}
+tables:
+  - name: accounts
+    base_table: {database: fin, schema: core, table: accounts}
+    primary_key: {columns: [account_id]}
+    dimensions:
+      - {name: account_type, expr: acct_type, data_type: varchar, is_enum: true, sample_values: [CHK, SAV]}
+      - name: owner_name
+        expr: owner_name
+        data_type: varchar
+        cortex_search_service: {service: owner_search, literal_column: owner_name, database: fin, schema: search}
+      - {name: is_active, expr: status = 'A', data_type: boolean, labels: [filter]}
+  - name: balances
+    base_table: {database: fin, schema: core, table: daily_balance}
+    unique_keys: [{columns: [account_id, as_of_date]}]
+    time_dimensions:
+      - {name: as_of, expr: as_of_date, data_type: date, synonyms: [snapshot date]}
+    facts:
+      - {name: balance, expr: balance, data_type: number}
+      - {name: balance_local, expr: balance_local, data_type: number, access_modifier: private_access}
+      - {name: currency_code, expr: currency_code, data_type: varchar}
+    metrics:
+      - name: closing_balance
+        expr: SUM(balances.balance)
+        non_additive_dimensions: [{table: balances, dimension: as_of, sort_direction: descending, null_order: last}]
+        tags: [{name: {database: gov, schema: tags, tag: certified}, value: "yes"}]
+      - name: avg_balance_7d
+        expr: AVG(SUM(balances.balance)) OVER (PARTITION BY EXCLUDING balances.as_of ORDER BY balances.as_of ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)
+      - name: closing_balance_via_owner
+        expr: SUM(balances.balance)
+        using_relationships: [balances_to_accounts]
+    filters:
+      - {name: recent, expr: "as_of_date >= DATEADD(day, -90, CURRENT_DATE)", description: Last 90 days}
+  - name: fx_rates
+    base_table: {database: fin, schema: ref, table: fx_rates}
+    dimensions:
+      - {name: from_ccy, expr: from_ccy, data_type: varchar}
+    time_dimensions:
+      - {name: valid_from, expr: valid_from, data_type: date}
+    facts:
+      - {name: rate, expr: rate, data_type: number}
+relationships:
+  - name: balances_to_accounts
+    left_table: balances
+    right_table: accounts
+    relationship_columns: [{left_column: account_id, right_column: account_id}]
+  - name: balances_to_fx
+    left_table: balances
+    right_table: fx_rates
+    relationship_columns:
+      - {left_column: currency_code, right_column: from_ccy}
+      - {left_column: as_of_date, right_column: valid_from, type: asof}
+metrics:
+  - {name: closing_balance_usd, expr: "SUM(balances.balance * fx_rates.rate)", access_modifier: public_access}
+  - {name: balance_per_account, expr: balances.closing_balance / COUNT(DISTINCT accounts.account_id)}
+facts:
+  - name: account_total_balance
+    expr: SUM(balances.balance)
+    lod_dimension_type: fixed
+    lod_dimensions: [{table: accounts, dimension: account_type}]
+verified_queries:
+  - {name: q1, question: "What is the closing balance by account type?", sql: "SELECT ...", verified_at: 1765400000, verified_by: Ana, use_as_onboarding_question: true}
+module_custom_instructions:
+  sql_generation: Always round money to 2 decimals.
+  question_categorization: Reject questions about individual customers.
+max_staleness: 2 hours

@@ -1,0 +1,118 @@
+model_version: "2.0.0"
+projects:
+  - name: hex
+    models:
+      - name: orders
+        label: Orders
+        description: One row per order
+        source: {path: [analytics, mart, orders]}
+        fields:
+          - {kind: entity, name: order_id, entity_type: unique, groupable: true, data_type: {family: decimal}, expression: {kind: column_ref, column: order_id}}
+          - kind: dimension
+            name: customer_id
+            dimension_type: numeric
+            expression: {kind: column_ref, column: customer_id}
+            presentation: {hidden: true}
+            extensions: {hex: {visibility: internal}}
+          - kind: dimension
+            name: seller_id
+            dimension_type: numeric
+            expression: {kind: column_ref, column: seller_id}
+            presentation: {hidden: true}
+            extensions: {hex: {visibility: private}}
+          - {kind: time_dimension, name: ordered_at, data_type: {family: timestamp_tz}, expression: {kind: column_ref, column: ordered_at}}
+          - {kind: dimension, name: status, expression: {kind: column_ref, column: status}}
+          - kind: dimension
+            name: is_paid
+            dimension_type: boolean
+            expression: {kind: comparison, op: eq, left: {kind: column_ref, column: status}, right: {kind: literal, value: paid}}
+            source_text: [{text: "status = 'paid'"}]
+          - {kind: fact, name: amount, expression: {kind: column_ref, column: amount}}
+          - kind: dimension
+            name: amount_bucket
+            source_text: [{text: 'if([amount] > 100, "big", "small")', language: hex_calc}]
+          - kind: dimension
+            name: not_test
+            dimension_type: boolean
+            source_text: [{text: "not is_test"}]
+            extensions: {hex: {inline_in_measure: aov}}
+        measures:
+          - {kind: base_measure, name: order_count, function: count}
+          - kind: base_measure
+            name: paid_orders
+            function: count
+            value: {kind: semantic_ref, target: order_id}
+            filters: [{predicate: {kind: semantic_ref, target: is_paid}}]
+          - {kind: base_measure, name: revenue, function: sum, value: {kind: semantic_ref, target: amount}}
+          - {kind: base_measure, name: buyers, function: count, distinct: true, value: {kind: semantic_ref, target: customer_id}}
+          - {kind: base_measure, name: amount_sd, function: stddev_pop, value: {kind: semantic_ref, target: amount}}
+          - kind: derived_measure
+            name: aov
+            filters: [{predicate: {kind: semantic_ref, target: not_test}}]
+            source_text: [{text: "sum(amount) / count(distinct order_id)"}]
+            calculation:
+              kind: formula
+              expression:
+                kind: arithmetic
+                op: div
+                operands:
+                  - {kind: aggregate_call, name: sum, args: [{kind: column_ref, column: amount}]}
+                  - {kind: aggregate_call, name: count, distinct: true, args: [{kind: column_ref, column: order_id}]}
+          - kind: derived_measure
+            name: paid_share
+            source_text: [{text: "[paid_orders] / [order_count]", language: hex_calc}]
+            inputs: [{measure: paid_orders, alias: p}, {measure: order_count, alias: n}]
+            calculation: {kind: ratio, numerator: p, denominator: n}
+      - name: balances
+        source: {sql: {text: "select * from fin.daily_balance where not is_test"}}
+        fields:
+          - {kind: entity, name: account_id, entity_type: foreign, expression: {kind: column_ref, column: account_id}}
+          - {kind: time_dimension, name: snapshot_date, data_type: {family: date}, expression: {kind: column_ref, column: snapshot_date}}
+          - kind: entity
+            name: row_key
+            entity_type: unique
+            source_text: [{text: "account_id || '-' || snapshot_date"}]
+          - {kind: fact, name: balance, expression: {kind: column_ref, column: balance}, extensions: {hex: {inline_in_measure: closing_balance}}}
+        measures:
+          - kind: base_measure
+            name: closing_balance
+            function: sum
+            value: {kind: semantic_ref, target: balance}
+            non_additive: [{dimension: snapshot_date, choose: last, within: [account_id]}]
+            extensions: {hex: {pick: max}}
+      - name: customers
+        source: {path: [analytics, mart, customers]}
+        fields:
+          - {kind: entity, name: id, entity_type: unique, expression: {kind: column_ref, column: id}}
+          - {kind: dimension, name: region, expression: {kind: column_ref, column: region}}
+          - {kind: dimension, name: segment, expression: {kind: column_ref, column: segment}}
+    relationships:
+      - name: buyer
+        from_model: orders
+        to_model: customers
+        cardinality: many_to_one
+        role: buyer
+        condition: {kind: comparison, op: eq, left: {kind: column_ref, column: customer_id}, right: {kind: column_ref, qualifier: [buyer], column: id}}
+      - name: seller
+        from_model: orders
+        to_model: customers
+        cardinality: many_to_one
+        role: seller
+        is_default: false
+        condition: {kind: comparison, op: eq, left: {kind: column_ref, column: seller_id}, right: {kind: column_ref, qualifier: [seller], column: id}}
+        extensions: {hex: {visibility: internal}}
+    views:
+      - name: sales_view
+        description: Orders for the sales team
+        base_model: orders
+        include_all_from: [orders]
+        exclude: [orders.seller_id]
+        members:
+          - {target: hex.orders.order_count, label: Orders placed}
+          - {target: hex.customers.region, alias: buyer_region}
+          - {target: hex.customers.segment, alias: buyer_segment, description: Buyer segment}
+          - {target: hex.customers.region, alias: seller_region}
+        groups:
+          - {name: Orders, members: [revenue, order_count]}
+          - {name: Buyer, members: [buyer_region, buyer_segment]}
+          - {name: Seller, members: [seller_region]}

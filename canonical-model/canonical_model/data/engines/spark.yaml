@@ -1,0 +1,26 @@
+# Apache Spark SQL engine profile: inherits Databricks, overrides what differs.
+id: spark
+title: Apache Spark SQL
+based_on: databricks
+version_tested: "4.0"
+verified_against:
+  - {url: "https://spark.apache.org/docs/latest/sql-ref-datatypes.html", checked_on: 2026-12-12, method: recalled, covers: ['type list']}
+unverified:
+  - "all cells: no page read on the check date"
+docs:
+  types: https://spark.apache.org/docs/latest/sql-ref-datatypes.html
+  formats: https://spark.apache.org/docs/latest/sql-ref-datetime-pattern.html
+  null_ordering: https://spark.apache.org/docs/latest/sql-ref-syntax-qry-select-orderby.html
+dialect: {sqlglot: spark}
+time_zone: {session_default: JVM default zone, session_setting: spark.sql.session.timeZone, plain_timestamp_means: timestamp with local time zone, current_timestamp_type: timestamp with local time zone}
+types:
+  geometry: {quality: none, fallback: bytes, reason: "Apache Spark 4.0 has no spatial type (Databricks GEOMETRY is a Databricks Runtime 17.1 feature); stored as well-known binary"}
+  geography: {quality: none, fallback: bytes, reason: "Apache Spark 4.0 has no spatial type; stored as well-known binary"}
+capabilities:
+  qualify: no
+  time_travel: {support: partial, note: "only with Delta or Iceberg tables"}
+  materialized_view: no
+  recursive_cte: no
+connection_properties:
+  - {name: master, description: "Cluster master URL, e.g. spark://host:7077 or yarn"}
+  - {name: thrift_host, description: "Thrift server host for JDBC/ODBC"}

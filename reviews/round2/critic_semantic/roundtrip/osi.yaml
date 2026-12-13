@@ -1,0 +1,26 @@
+# OSI written back from osi.cam.yaml, canonical fields only.
+version: 0.3.0.dev0        # from Versioned.version: conflates spec version with object version
+name: ecommerce_analytics
+ai_context: {instructions: Use for sales trends, synonyms: [shop model]}   # LOST: examples (strings; AIContext.examples are refs to VerifiedExample)
+datasets:
+  - name: orders
+    source: sales.public.orders
+    primary_key: [order_id]
+    unique_keys: [[order_number, store_id]]   # recovered only from a RowConstructor entity
+    fields:
+      - {name: order_id, expression: {sql: order_id}, extended_metadata: {default_aggregation: none}}
+      - {name: customer_id, expression: {sql: customer_id}}            # LOST: label keys
+      - {name: order_date, expression: {sql: order_date, nonportable_dialects: [{dialect: SNOWFLAKE, expression: "TO_DATE(order_ts)"}]}, datatype: Date, dimension: {is_time: true}, display_name: Order Date, extended_metadata: {default_time_granularity: auto}}
+      - {name: amount, expression: {sql: amount}, datatype: Decimal, extended_metadata: {default_aggregation: sum, group_labels: [Revenue/Financial Metrics]}}   # WRONG: two labels became one folder path
+      - {name: refund_amount, expression: {sql: refund_amount}, extended_metadata: {hidden: true}}
+    metrics:
+      - {name: total_amount, expression: {sql: SUM(amount)}, datatype: Decimal, ai_context: {synonyms: [sales]}}
+      - {name: net_per_order, expression: {sql: "SUM(source.net) / COUNT(DISTINCT order_id)"}}   # AGG rules hold only by convention (qualifier 'source')
+    nonportable_extensions: [{vendor_name: DBT, data: {model: fct_orders, tags: [a, null]}}]
+relationships:
+  - {name: orders_to_customers, from: orders, to: customers, from_columns: [customer_id], to_columns: [id], cardinality: ManyToOne}   # LOST: ai_context (moved to description)
+metrics:
+  - {name: revenue_per_customer, expression: {sql: "AGG(orders.total_amount) / COUNT(DISTINCT customers.id)"}}
+nonportable_extensions:
+  - {vendor_name: SNOWFLAKE, data: {warehouse: ANALYTICS_WH}}
+  # LOST unless adapter knows the critic's workaround key: second SNOWFLAKE entry (dict keyed by vendor merges entries)

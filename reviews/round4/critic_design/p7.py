@@ -1,0 +1,10 @@
+import sys, json; sys.path.insert(0, "/root/rounds/r4/canonical-model")
+from canonical_model.physical import Schema, LayerKind
+s = Schema(name="x", layer="platinum")
+print(s.layer, s.layer_native)
+print(json.loads(s.model_dump_json(exclude_defaults=True)))
+S = json.load(open("/root/rounds/r4/canonical-model/canonical-model.schema.json"))
+defs = S.get("$defs") or S.get("definitions")
+print(len(defs), list(S.keys())[:8])
+print(json.dumps(defs["Schema"]["properties"]["layer"])[:400])
+print(json.dumps(defs.get("LayerKind"))[:400])

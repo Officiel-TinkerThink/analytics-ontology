@@ -1,0 +1,42 @@
+# Power BI / Analysis Services import model (VertiPaq) profile (CAM v3). Used by derived extracts.
+id: powerbi
+title: Power BI import model (VertiPaq)
+version_tested: "2025"
+verified_against:
+  - {url: "https://learn.microsoft.com/en-us/power-bi/connect-data/desktop-data-types", checked_on: 2026-12-12, method: recalled, covers: ['data types']}
+unverified:
+  - "all cells: no page read on the check date"
+docs:
+  types: https://learn.microsoft.com/en-us/power-bi/connect-data/desktop-data-types
+  dax_types: https://learn.microsoft.com/en-us/dax/data-types-in-dax
+dialect: {sqlglot: null, limit_style: top, concat_operator: "&"}
+storage_model: columnar
+identifiers: {quote_start: "'", quote_end: "'", unquoted_folding: insensitive, quoted_case_sensitive: false, note: "tables 'Name', columns [Name]"}
+null_ordering: nulls_low
+strings: {case_sensitive: false, accent_sensitive: true, note: "text comparisons are case-insensitive"}
+time_zone: {session_default: none (values are wall clock), plain_timestamp_means: timestamp, current_timestamp_type: timestamp,
+  note: "Date/Time/Timezone values are converted to local time on load"}
+max_decimal_precision: 19
+types:
+  boolean: True/False
+  int8: {native: Whole Number, quality: widened, reason: "one 64-bit integer type"}
+  int16: {native: Whole Number, quality: widened, reason: "one 64-bit integer type"}
+  int32: {native: Whole Number, quality: widened, reason: "one 64-bit integer type"}
+  int64: Whole Number
+  decimal:
+    - {when: scale <= 4 and integer_digits <= 15, native: Fixed Decimal Number, quality: widened, reason: "fixed 4 decimal places (currency)", canonical_reading: "decimal(19,4)"}
+    - {native: Decimal Number, quality: lossy, reason: "Decimal Number is a 64-bit binary float"}
+  float32: {native: Decimal Number, quality: widened, reason: "64-bit float"}
+  float64: Decimal Number
+  string: Text
+  varchar: {native: Text, quality: widened, reason: "no length limit"}
+  bytes: {native: Binary, quality: emulated, reason: "binary columns cannot be used in visuals"}
+  date: Date
+  time: {native: Time, quality: lossy, reason: "precision to the second (fraction kept internally as a day fraction)"}
+  timestamp: {native: Date/Time, quality: lossy, reason: "stored as a double; about millisecond precision"}
+  timestamp_tz: {native: Date/Time/Timezone, quality: lossy, reason: "converted to local Date/Time on load"}
+capabilities:
+  window_functions: {support: partial, note: "DAX WINDOW/OFFSET/INDEX, not SQL"}
+connection_properties:
+  - {name: workspace, description: "Power BI workspace name or id", required: true}
+  - {name: dataset, description: "Semantic model name or id", required: true}

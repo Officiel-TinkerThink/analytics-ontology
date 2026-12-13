@@ -1,0 +1,80 @@
+model_version: "2.0.0"
+access_policies:
+  - name: pii_marking
+    policy_kind: column_mask
+    applies_to: [ontology.employee.salary]
+    extensions: {palantir: {marking: pii}}
+projects:
+  - name: ontology
+    shared_properties:
+      - {name: personName, label: Name, data_type: {family: string}}
+    interfaces:
+      - {name: Person, label: Person, properties: [personName]}
+      - {name: Worker, extends: [Person], extensions: {palantir: {link_types: [{api_name: worksAt, target: Site, cardinality: single}]}}}
+    models:
+      - name: employee
+        label: Employee
+        certification: certified
+        implements: [Worker]
+        primary_entity: employeeId
+        source: {path: [ri.foundry.dataset.employees]}
+        extensions:
+          palantir: {plural_display_name: Employees, icon: {name: person, color: blue}, status: active, visibility: prominent, title_key: fullName,
+                     backing_datasources: [ri.foundry.dataset.employees, ri.foundry.dataset.employees_hr]}
+        fields:
+          - {kind: entity, name: employeeId, entity_type: primary, data_type: {family: string}, expression: {kind: column_ref, column: employeeId}}
+          - {kind: dimension, name: fullName, shared_property: personName, data_type: {family: string}, expression: {kind: column_ref, column: fullName}}
+          - kind: dimension
+            name: email
+            data_type: {family: string}
+            expression: {kind: column_ref, column: email}
+            value_domain: {domain_kind: pattern, pattern: "^[^@]+@[^@]+$"}
+            extensions: {palantir: {value_type: emailAddress}}
+          - {kind: entity, name: managerId, entity_type: foreign, data_type: {family: string}, expression: {kind: column_ref, column: managerId}}
+          - {kind: time_dimension, name: hiredOn, data_type: {family: date}, expression: {kind: column_ref, column: hiredOn}}
+          - {kind: fact, name: salary, data_type: {family: decimal}, sensitivity: restricted, presentation: {hidden: true}, expression: {kind: column_ref, column: salary}}
+          - {kind: dimension, name: location, dimension_type: geographic, data_type: {family: geography, native_name: Geopoint}, expression: {kind: column_ref, column: location}}
+          - {kind: fact, name: heartRate, data_type: {family: unknown, native_name: TimeSeries}, expression: {kind: column_ref, column: heartRate}}
+          - {kind: fact, name: profileEmbedding, data_type: {family: array, native_name: Vector, element: {family: float}}, expression: {kind: column_ref, column: profileEmbedding}}
+          - kind: dimension
+            name: address
+            data_type: {family: struct, members: [{name: street, data_type: {family: string}}, {name: city, data_type: {family: string}}]}
+            expression: {kind: column_ref, column: address}
+          - {kind: dimension, name: reportCount, dimension_type: numeric, from_measure: ontology.employee.employee_count, per_entity: managerId}
+        measures:
+          - {kind: base_measure, name: employee_count, function: count}
+      - name: project
+        primary_entity: projectId
+        source: {path: [ri.foundry.dataset.projects]}
+        extensions: {palantir: {title_key: name}}
+        fields:
+          - {kind: entity, name: projectId, entity_type: primary, expression: {kind: column_ref, column: projectId}}
+          - {kind: dimension, name: name, expression: {kind: column_ref, column: name}}
+      - name: staffing
+        description: Join table dataset behind the many-to-many link
+        source: {path: [ri.foundry.dataset.staffing]}
+        fields:
+          - {kind: entity, name: employeeId, entity_type: foreign, expression: {kind: column_ref, column: employeeId}}
+          - {kind: entity, name: projectId, entity_type: foreign, expression: {kind: column_ref, column: projectId}}
+    relationships:
+      - name: manager
+        from_model: employee
+        to_model: employee
+        cardinality: many_to_one
+        role: manager
+        keys: [{from_key: {kind: semantic_ref, target: ontology.employee.managerId}, to_key: {kind: semantic_ref, target: ontology.employee.employeeId}}]
+        extensions: {palantir: {a_side_api_name: directReports, b_side_api_name: manager}}
+      - name: staffing
+        from_model: employee
+        to_model: project
+        cardinality: many_to_many
+        bridge: ontology.staffing
+        extensions: {palantir: {a_side_api_name: projects, b_side_api_name: staff}}
+    action_types:
+      - name: changeManager
+        target_model: employee
+        parameters: [{name: employee, data_type: {family: string, native_name: object_reference Employee}}, {name: newManager, required: false}]
+        rules: ["modify_object employee set managerId = newManager.employeeId"]
+        submission_criteria:
+          - {kind: not, operand: {kind: comparison, op: eq, left: {kind: column_ref, column: newManager}, right: {kind: column_ref, column: employee}}}
+        extensions: {palantir: {failure_message: Cannot manage yourself}}

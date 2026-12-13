@@ -1,0 +1,75 @@
+# LookML rendered as YAML for the critique (the real syntax is LookML; keys are the documented parameters).
+model:
+  name: ecommerce
+  connection: warehouse
+  datagroups:
+    - {name: nightly, sql_trigger: "SELECT CURRENT_DATE", max_cache_age: 24 hours}
+  persist_with: nightly
+  access_grants:
+    - {name: can_see_pii, user_attribute: department, allowed_values: [finance, legal]}
+  explores:
+    - name: orders
+      label: Orders
+      sql_always_where: "${orders.is_test} = no"
+      sql_always_having: "${orders.count} > 0"
+      always_filter: {filters: [orders.created_date: "last 7 days"]}
+      conditionally_filter: {filters: [orders.created_date: "1 year"], unless: [orders.id]}
+      access_filter: [{field: customers.region, user_attribute: sales_region}]
+      required_access_grants: []
+      joins:
+        - {name: customers, sql_on: "${orders.customer_id} = ${customers.id}", relationship: many_to_one, type: left_outer}
+        - {name: ship_to, from: addresses, sql_on: "${orders.ship_to_id} = ${ship_to.id}", relationship: many_to_one, view_label: Ship to}
+        - {name: bill_to, from: addresses, sql_on: "${orders.bill_to_id} = ${bill_to.id}", relationship: many_to_one, fields: [bill_to.country]}
+        - {name: line_items, sql_on: "${orders.id} = ${line_items.order_id}", relationship: one_to_many}
+      aggregate_table:
+        - name: monthly_revenue
+          query: {dimensions: [orders.created_month, customers.region], measures: [orders.total_revenue, orders.count]}
+          materialization: {datagroup_trigger: nightly}
+views:
+  - name: orders
+    sql_table_name: mart.orders ;;
+    dimensions:
+      - {name: id, type: number, primary_key: true, sql: "${TABLE}.id"}
+      - {name: customer_id, type: number, hidden: true, sql: "${TABLE}.customer_id"}
+      - {name: is_test, type: yesno, sql: "${TABLE}.is_test"}
+      - {name: amount, type: number, sql: "${TABLE}.amount", value_format_name: usd}
+      - {name: amount_tier, type: tier, tiers: [0, 10, 50, 100], style: integer, sql: "${amount}"}
+      - {name: status, type: string, sql: "${TABLE}.status", allowed_value: [{label: Paid, value: p}], group_label: Status}
+      - {name: currency, type: string, sql: "${TABLE}.currency_code"}
+    dimension_groups:
+      - {name: created, type: time, timeframes: [raw, date, week, month, fiscal_quarter], sql: "${TABLE}.created_at", convert_tz: yes, datatype: timestamp}
+      - {name: to_ship, type: duration, intervals: [day, hour], sql_start: "${created_raw}", sql_end: "${TABLE}.shipped_at"}
+    measures:
+      - {name: count, type: count, drill_fields: [id, status]}
+      - {name: total_revenue, type: sum, sql: "${amount}", value_format_name: usd}
+      - {name: paid_revenue, type: sum, sql: "${amount}", filters: [status: "p"]}
+      - {name: buyers, type: count_distinct, sql: "${customer_id}"}
+      - {name: revenue_dedup, type: sum_distinct, sql: "${amount}", sql_distinct_key: "${id}"}
+      - {name: median_amount, type: median, sql: "${amount}"}
+      - {name: p90_amount, type: percentile, percentile: 90, sql: "${amount}"}
+      - {name: status_list, type: list, list_field: status}
+      - {name: aov, type: number, sql: "${total_revenue} / NULLIF(${count}, 0)"}
+      - {name: revenue_share, type: percent_of_total, sql: "${total_revenue}"}
+      - {name: revenue_running, type: running_total, sql: "${total_revenue}"}
+      - {name: revenue_vs_prev, type: percent_of_previous, sql: "${total_revenue}"}
+      - {name: revenue_last_year, type: period_over_period, based_on: total_revenue, based_on_time: created_year, period: year, kind: previous}
+      - {name: last_order, type: date, sql: "MAX(${created_raw})"}
+    parameters:
+      - {name: target_currency, type: unquoted, allowed_value: [{value: USD}, {value: EUR}], default_value: USD}
+    filters:
+      - {name: date_filter, type: date}
+    sets:
+      - {name: detail, fields: [id, status, amount]}
+  - name: addresses
+    extends: [base_address]
+    dimensions:
+      - {name: id, type: number, primary_key: true}
+      - {name: country, type: string}
+  - name: customers
+    derived_table:
+      explore_source: {name: orders, columns: [{column: id, field: customers.id}, {column: ltv, field: orders.total_revenue}]}
+    dimensions:
+      - {name: id, primary_key: true, type: number}
+      - {name: region, type: string}
+      - {name: ltv, type: number}
+      - {name: ltv_bucket, type: tier, tiers: [0, 100, 1000], sql: "${ltv}"}

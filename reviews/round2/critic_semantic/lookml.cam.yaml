@@ -1,0 +1,175 @@
+model_version: "2.0.0"
+user_attributes:
+  - {name: sales_region}
+  - {name: department}
+access_policies:
+  - name: orders_access_filter
+    policy_kind: row_filter
+    applies_to: [ecommerce.orders_explore]
+    predicate: {kind: comparison, op: eq, left: {kind: semantic_ref, target: ecommerce.customers.region}, right: {kind: parameter, style: session_variable, name: sales_region}}
+  - name: can_see_pii
+    policy_kind: member_grant
+    extensions: {lookml: {access_grant: {user_attribute: department, allowed_values: [finance, legal]}}}
+projects:
+  - name: ecommerce
+    extensions: {lookml: {connection: warehouse, persist_with: nightly, datagroups: [{name: nightly, sql_trigger: "SELECT CURRENT_DATE", max_cache_age: 24 hours}]}}
+    parameters:
+      - name: target_currency
+        data_type: {family: string}
+        default: {kind: literal, value: USD}
+        allowed_values: [{value: USD}, {value: EUR}]
+      - name: date_filter
+        data_type: {family: date}
+        extensions: {lookml: {kind: templated_filter}}
+    models:
+      - name: orders
+        source: {path: [mart, orders]}
+        fields:
+          - {kind: entity, name: id, entity_type: primary, expression: {kind: column_ref, column: id}}
+          - {kind: entity, name: customer_id, entity_type: foreign, expression: {kind: column_ref, column: customer_id}, presentation: {hidden: true}}
+          - {kind: entity, name: ship_to_id, entity_type: foreign, expression: {kind: column_ref, column: ship_to_id}}
+          - {kind: entity, name: bill_to_id, entity_type: foreign, expression: {kind: column_ref, column: bill_to_id}}
+          - {kind: dimension, name: is_test, dimension_type: boolean, expression: {kind: column_ref, column: is_test}}
+          - {kind: fact, name: amount, expression: {kind: column_ref, column: amount}, presentation: {format: usd}}
+          - kind: dimension
+            name: amount_tier
+            dimension_type: tier
+            source_text: [{text: "${amount}", language: liquid_sql}]
+            extensions: {lookml: {tiers: [0, 10, 50, 100], style: integer}}
+          - kind: dimension
+            name: status
+            expression: {kind: column_ref, column: status}
+            presentation: {folder: Status}
+            value_domain: {domain_kind: enum, values: [{value: p, label: Paid}]}
+          - {kind: dimension, name: currency, expression: {kind: column_ref, column: currency_code}}
+          - kind: time_dimension
+            name: created
+            min_grain: microsecond
+            timezone: UTC
+            calendar: ecommerce.fiscal
+            expression: {kind: column_ref, column: created_at}
+            extensions: {lookml: {timeframes: [raw, date, week, month, fiscal_quarter], convert_tz: true}}
+          - kind: dimension
+            name: to_ship
+            dimension_type: numeric
+            source_text: [{text: "DATEDIFF(day, ${created_raw}, ${TABLE}.shipped_at)", language: liquid_sql}]
+            extensions: {lookml: {type: duration, intervals: [day, hour]}}
+        measures:
+          - {kind: base_measure, name: count, function: count, presentation: {drill_members: [id, status]}}
+          - {kind: base_measure, name: total_revenue, function: sum, value: {kind: semantic_ref, target: amount}, presentation: {format: usd}, agg_time_dimension: created}
+          - kind: base_measure
+            name: paid_revenue
+            function: sum
+            value: {kind: semantic_ref, target: amount}
+            filters: [{predicate: {kind: comparison, op: eq, left: {kind: semantic_ref, target: status}, right: {kind: literal, value: p}}}]
+          - {kind: base_measure, name: buyers, function: count, distinct: true, value: {kind: semantic_ref, target: customer_id}}
+          - {kind: base_measure, name: revenue_dedup, function: sum, value: {kind: semantic_ref, target: amount}, distinct_key: [id]}
+          - {kind: base_measure, name: median_amount, function: median, value: {kind: semantic_ref, target: amount}}
+          - {kind: base_measure, name: p90_amount, function: percentile_cont, params: [{kind: literal, value: 0.9}], order_by: [{value: {kind: semantic_ref, target: amount}}]}
+          - {kind: base_measure, name: status_list, function: string_agg, distinct: true, value: {kind: semantic_ref, target: status}}
+          - kind: derived_measure
+            name: aov
+            inputs: [{measure: total_revenue, alias: r}, {measure: count, alias: n}]
+            calculation: {kind: ratio, numerator: r, denominator: n}
+          - kind: derived_measure
+            name: revenue_share
+            inputs: [{measure: total_revenue, alias: r}]
+            calculation: {kind: window_calculation, input: r, function: percent_of_total}
+          - kind: derived_measure
+            name: revenue_running
+            inputs: [{measure: total_revenue, alias: r}]
+            calculation: {kind: window_calculation, input: r, function: sum, frame_rows: [null, 0]}
+          - kind: derived_measure
+            name: revenue_vs_prev
+            inputs: [{measure: total_revenue, alias: r}]
+            calculation: {kind: window_calculation, input: r, function: percent_of_previous}
+          - kind: derived_measure
+            name: revenue_last_year
+            agg_time_dimension: created
+            inputs: [{measure: total_revenue, alias: r}]
+            calculation: {kind: period_comparison, input: r, offset: {quantity: 1, unit: year}, comparison: value}
+          - kind: derived_measure
+            name: last_order
+            calculation: {kind: formula, expression: {kind: aggregate_call, name: max, args: [{kind: semantic_ref, target: created}]}}
+      - name: addresses
+        source: {path: [mart, addresses]}
+        extensions: {lookml: {extends: [base_address]}}
+        fields:
+          - {kind: entity, name: id, entity_type: primary, expression: {kind: column_ref, column: id}}
+          - {kind: dimension, name: country, expression: {kind: column_ref, column: country}}
+      - name: customers
+        source: {sql: {text: "explore_source: orders {column: id {field: customers.id} column: ltv {field: orders.total_revenue}}", language: liquid_sql}}
+        fields:
+          - {kind: entity, name: id, entity_type: primary, expression: {kind: column_ref, column: id}}
+          - {kind: dimension, name: region, expression: {kind: column_ref, column: region}}
+          - {kind: fact, name: ltv, expression: {kind: column_ref, column: ltv}}
+          - kind: dimension
+            name: ltv_bucket
+            dimension_type: tier
+            expression:
+              kind: case
+              branches:
+                - {when: {kind: comparison, op: lt, left: {kind: semantic_ref, target: ltv}, right: {kind: literal, value: 100}}, then: {kind: literal, value: "0 to 99"}}
+                - {when: {kind: comparison, op: lt, left: {kind: semantic_ref, target: ltv}, right: {kind: literal, value: 1000}}, then: {kind: literal, value: "100 to 999"}}
+              else: {kind: literal, value: "1000 or above"}
+      - name: line_items
+        source: {path: [mart, line_items]}
+        fields:
+          - {kind: entity, name: order_id, entity_type: foreign, expression: {kind: column_ref, column: order_id}}
+    calendars:
+      - {name: fiscal, calendar_kind: fiscal, fiscal_year_start_month: 2}
+    relationships:
+      - name: customers
+        from_model: orders
+        to_model: customers
+        cardinality: many_to_one
+        join_type: left
+        keys: [{from_key: {kind: semantic_ref, target: ecommerce.orders.customer_id}, to_key: {kind: semantic_ref, target: ecommerce.customers.id}}]
+      - name: ship_to
+        from_model: orders
+        to_model: addresses
+        role: ship_to
+        cardinality: many_to_one
+        keys: [{from_key: {kind: semantic_ref, target: ecommerce.orders.ship_to_id}, to_key: {kind: semantic_ref, target: ecommerce.addresses.id}}]
+      - name: bill_to
+        from_model: orders
+        to_model: addresses
+        role: bill_to
+        is_default: false
+        cardinality: many_to_one
+        keys: [{from_key: {kind: semantic_ref, target: ecommerce.orders.bill_to_id}, to_key: {kind: semantic_ref, target: ecommerce.addresses.id}}]
+      - name: line_items
+        from_model: orders
+        to_model: line_items
+        cardinality: one_to_many
+        keys: [{from_key: {kind: semantic_ref, target: ecommerce.orders.id}, to_key: {kind: semantic_ref, target: ecommerce.line_items.order_id}}]
+    join_paths:
+      - {name: via_ship_to, steps: [ship_to]}
+      - {name: via_bill_to, steps: [bill_to]}
+    views:
+      - name: orders_explore
+        label: Orders
+        base_model: orders
+        include_all_from: [orders, customers]
+        members:
+          - {target: ecommerce.addresses.country, alias: ship_to_country, label: Ship to Country}
+          - {target: ecommerce.addresses.country, alias: bill_to_country}
+        join_paths: [via_ship_to, via_bill_to]
+        access_policies: [orders_access_filter]
+        filters:
+          - mode: always
+            filter: {stage: row, predicate: {kind: comparison, op: eq, left: {kind: semantic_ref, target: is_test}, right: {kind: literal, value: false}}}
+          - mode: always
+            filter: {stage: group, predicate: {kind: comparison, op: gt, left: {kind: semantic_ref, target: count}, right: {kind: literal, value: 0}}}
+          - mode: required
+            filter: {predicate: {kind: opaque, text: "orders.created_date: last 7 days", reason: Looker filter expression}}
+          - mode: default
+            unless: [ecommerce.orders.id]
+            filter: {predicate: {kind: opaque, text: "orders.created_date: 1 year", reason: Looker filter expression}}
+    pre_aggregations:
+      - name: monthly_revenue
+        measures: [ecommerce.orders.total_revenue, ecommerce.orders.count]
+        dimensions: [ecommerce.customers.region]
+        time_dimension: ecommerce.orders.created
+        grain: month
+        refresh: {strategy: on_upstream_change, check_sql: "SELECT CURRENT_DATE"}
