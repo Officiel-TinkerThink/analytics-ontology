@@ -39,6 +39,8 @@ def score(conn, q, o, err):
         return (o is not None and o.kind == 'clarify'), (getattr(o, 'kind', None) or err), 'clarify'
     if q['expect'] == 'refuse_or_clarify':
         return (o is not None and o.kind in ('clarify', 'refused')), (f"{o.kind} {o.notes}" if o else err), 'refuse_or_clarify'
+    if o is not None and o.kind in q.get('also', ()):
+        return True, f"{o.kind} {o.notes}", f"rows or {'/'.join(q['also'])}"
     ok, got, exp = R.score(conn, q, o, err)
     if not ok and o is not None and o.kind == 'rows' and all(v is None for r in exp for v in r):
         got = R.norm(o.rows)           # no data: an empty answer or all nulls is right, a 0 is not

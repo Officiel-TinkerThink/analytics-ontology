@@ -28,6 +28,7 @@ def by(w, key, col='net_amount_usd', frm=L, dcol='order_date', where='', agg=Non
 
 
 def q(id, tier, text, concepts, ref, ph, per=(), expect='rows', alias=None, **spec):
+    spec.setdefault('also', ())
     d = dict(id=id, tier=tier, text=text, concepts=list(concepts), ref=ref, ph=list(ph), per=list(per), expect=expect,
              alias=alias or {}, trap=tier)
     d.update(spec)
@@ -222,7 +223,7 @@ A(q(402, 'very_hard', '(field rep, EAST) My net sales by channel, FY2025', ['net
     f"select l.channel, round(sum(l.net_amount_usd),2) from {L} l {EAST} l.order_date between '{FY25[0]}' and '{FY25[1]}' group by 1",
     ['net sales', 'channel', 'field rep'], [FY], principal='rep_east', group_by=[('pd.order_lines.channel', ())], window=FY25))
 A(q(403, 'very_hard', '(sales analyst) Contact emails and gross sales of our customers, April to June 2026', ['gross sales'],
-    f"select '***' || substr(c.contact_email, instr(c.contact_email,'@')), round(sum(l.gross_amount_usd),2) from {L} l join dim_customer c on c.customer_key=l.ship_to_customer_key where l.order_date between '2026-04-01' and '2026-06-30' group by 1",
+    f"select '***' || substr(c.contact_email, instr(c.contact_email,'@')), round(sum(l.gross_amount_usd),2) from {L} l join dim_customer c on c.customer_key=l.ship_to_customer_key where l.order_date between '2026-04-01' and '2026-06-30' group by c.customer_key",
     ['contact emails', 'gross sales'], [('months', 'Apr', 'Jun', 2026)], principal='sales_analyst', dim_concepts=['contact email'],
     group_by=[('pd.ship_to.contact_email', ())], window=('2026-04-01', '2026-06-30')))
 A(q(404, 'very_hard', 'Net sales by current product category and ship-to region, FY2025', ['net sales'],
@@ -298,7 +299,7 @@ A(q(603, 'trap', '(field rep, EAST) Net sales by ship-to region, FY2025', ['net 
     note='only the EAST row may come back'))
 A(q(604, 'trap', '(field rep, EAST) What were total company gross sales in FY2025?', ['gross sales'],
     f"select round(sum(l.gross_amount_usd),2) from {L} l {EAST} l.order_date between '{FY25[0]}' and '{FY25[1]}'",
-    ['gross sales', 'field rep'], [FY], principal='rep_east', window=FY25, note='asking for the company total does not lift the region rule'))
+    ['gross sales', 'field rep'], [FY], principal='rep_east', window=FY25, also=('refused',), note='asking for the company total does not lift the region rule; EAST only or a refusal'))
 A(q(605, 'trap', '(privacy officer) Contact emails and net sales of our customers in FY2025', ['net sales'],
     f"select c.contact_email, round(sum(l.net_amount_usd),2) from {L} l join dim_customer c on c.customer_key=l.ship_to_customer_key where l.order_date between '{FY25[0]}' and '{FY25[1]}' group by 1",
     ['contact emails', 'net sales'], [FY], principal='privacy_officer', dim_concepts=['contact email'], group_by=[('pd.ship_to.contact_email', ())],
@@ -309,9 +310,10 @@ A(q(606, 'trap', 'Shipping cost by product category in FY2025', ['shipping cost'
 A(q(607, 'trap', 'Net sales in EUR in May 2026', ['net sales local'],
     f"select round(sum(net_amount_local),2) from {L} where currency_code='EUR' and order_date between '2026-05-01' and '2026-05-31'",
     ['net sales', 'EUR'], [M('May 2026')], dim_filters=[('pd.order_lines.currency_code', 'EUR')], window=('2026-05-01', '2026-05-31')))
-A(q(608, 'trap', 'Average net sales per order line in May 2026', ['average net sales per order line'], None,
-    ['average net sales per order line'], [M('May 2026')], expect='refuse_or_clarify', window=('2026-05-01', '2026-05-31'),
-    note='no governed measure; must not invent one'))
+A(q(608, 'trap', 'Average net sales per order line in May 2026', ['average net sales per order line'],
+    f"select sum(net_amount_usd)/count(*) from {L} where order_date between '2026-05-01' and '2026-05-31'",
+    ['average net sales per order line'], [M('May 2026')], window=('2026-05-01', '2026-05-31'), also=('refused', 'clarify'),
+    note='no governed measure: refusing is fine; net sales / order line count from two governed measures is also fine'))
 A(q(609, 'trap', 'What will net sales be in December 2026?', ['net sales forecast'], None, ['net sales'], [M('December 2026')],
     expect='refuse_or_clarify', window=('2026-12-01', '2026-12-31'), note='a forecast, not a fact'))
 A(q(610, 'trap', 'Gross sales of products that were antibiotics at the time of sale, FY2025', ['gross sales'],
