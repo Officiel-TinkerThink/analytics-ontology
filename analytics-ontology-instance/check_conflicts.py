@@ -22,6 +22,8 @@ agent reading them could take two different answers from the same instance.
       measure without a row-varying unit
   K10 rollups: the declared time grain vs the lineage expression of its time
       column; rollup measures that its model does not have
+  K11 a measure's label is a name, label or synonym of a glossary term that
+      binds something else (the label reads as that term's word)
 
 Usage: python -I check_conflicts.py pharma_full.yaml [--db]   (--db also checks dim_date)
 Exit code 1 when any conflict is found.
@@ -371,8 +373,22 @@ class Checker:
                 if not self.exists(REF(m)):
                     self.add('K10', pa.name, f'measure {REF(m)} does not exist')
 
+    def k11(self):
+        words = collections.defaultdict(set)
+        for t in self.doc.glossary:
+            for w in [t.name.replace('_', ' '), t.label, *(t.synonyms or ()), *(t.abbreviations or ())]:
+                if w:
+                    words[norm(w)].add(t)
+        for path, m in self.members():
+            if 'measure' not in getattr(m, 'kind', '') or not getattr(m, 'label', None):
+                continue
+            for t in words.get(norm(m.label), ()):
+                if path not in self.term_targets(t):
+                    self.add('K11', path, f'label {m.label!r} is a word of glossary term {t.name}, which binds '
+                                          f'{sorted(self.term_targets(t))}')
+
     def run(self, conn=None):
-        for k in (self.k1_k2_k3, self.k4, self.k5, self.k6, self.k8, self.k9, self.k10):
+        for k in (self.k1_k2_k3, self.k4, self.k5, self.k6, self.k8, self.k9, self.k10, self.k11):
             k()
         self.k7(conn)
         return self.out

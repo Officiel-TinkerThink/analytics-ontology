@@ -14,6 +14,7 @@ Status: **version 4 (model 4.0.0), paused for review.** All data in this reposit
 | `reviews/round1` to `round4` | The critique and test rounds: reports from separate reviewer agents and the scripts they used |
 | `reviews/round4/e2e/` | The end-to-end test: a synthetic pharma-distribution dataset (`gen.py`), the semantic model filled in from the model's own guidance (`pharma.yaml`), 31 questions with hand-written reference SQL (`questions.py`), the test agent (`agent.py`), and results (28 of 31 right) |
 | `analytics-ontology-instance/` | A full, explicit instance of the v4 model for the pharma case (every table, column, glossary term, rule and access policy described), a graph layer an agent can walk (`ontology_graph.py`), an agent that answers only from graph facts (`graph_agent.py`), and a before/after rerun of the 31 questions (31 of 31 right and clear, up from 1 clear). The v4 classes are unchanged |
+| `heldout/` | A graded test set: 95 questions plus 30 fresh ones in six tiers (easy, medium, hard, very hard, tricky, trap), written and checked by a separate critic before scoring. It holds the scores per tier for each critique round and where each gap was (instance, class model or agent). Fresh questions, before fixes: 25 of 30 right; after: 30 of 30, and 95 of 95 |
 | `notes/` | Working notes from the v3 and v4 builds: ownership contracts, decision logs, findings status, the type matrix. `v5-plan-not-started.md` is the planned next round, which has not been run |
 | `history/` | Earlier drafts (v0 and v1, YAML) |
 
@@ -60,6 +61,14 @@ To rebuild the full instance, check it, and rerun the before/after test:
 python analytics-ontology-instance/build_instance.py
 python analytics-ontology-instance/validate.py analytics-ontology-instance/pharma_full.yaml
 python analytics-ontology-instance/run_compare.py
+```
+
+To run the graded test set and the conflict check:
+
+```
+python -I heldout/run_heldout.py -v
+python -I heldout/run_heldout.py --questions questions_round2 -v
+python -I analytics-ontology-instance/check_conflicts.py analytics-ontology-instance/pharma_full.yaml --db
 ```
 
 To walk the graph from Python, run from the repository root:

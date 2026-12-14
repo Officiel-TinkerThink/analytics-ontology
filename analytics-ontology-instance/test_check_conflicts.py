@@ -105,6 +105,10 @@ def test_k9_usd_on_local():
     assert 'K9' in plant(lambda d: measure(d, 'order_lines', 'net_sales').update(value={'kind': 'column_ref', 'column': 'net_amount_local'}))
 
 
+def test_k11_measure_label_is_another_terms_word():
+    assert 'K11' in plant(lambda d: measure(d, 'returns', 'return_count').update(label='Returns'))
+
+
 def test_k10_rollup_lineage_grain():
     def f(d):
         e = next(e for e in d['lineage'] if e['target'].endswith('agg_net_sales_monthly.order_month'))

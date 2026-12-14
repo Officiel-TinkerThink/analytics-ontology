@@ -23,6 +23,18 @@ Round 1 of the held-out set added (agent gaps, not instance gaps):
                                reached without fan-out, or refused
   * custom grains           -> signed month offsets (periods before the origin)
 
+Round 2 (30 fresh questions) added:
+  * rules that say ask      -> a question phrase owned by an ask_user rule, with
+                               no candidate picked, is asked back
+  * future periods          -> a period that starts after now is refused (no
+                               data, no forecast measure)
+  * values at period ends   -> a cumulative measure asked per period gives one
+                               as-of value at each period end (dim_date + grain)
+  * multi-hop join paths    -> each hop of an explicit via chain joins from the
+                               previous hop's alias (via_chain_fix)
+  * row filters fail closed -> a filter that applies to the user but cannot be
+                               reached from the fact without fan-out is refused
+
 Every decision appends (decision, evidence) to self.evidence. Anything it still
 has to infer goes to self.guesses, exactly like the old agent.
 """
@@ -40,6 +52,10 @@ sys.path.insert(0, str(HERE))
 from agent import Answerer, Outcome, _lit, NOW  # noqa: E402
 from canonical_model.functions import fanout_safe  # noqa: E402
 from ontology_graph import OntologyGraph  # noqa: E402
+
+
+class _AccessUnchecked(Exception):
+    """A row filter that applies to the user cannot be reached from the fact."""
 
 
 class _CatProxy:
@@ -99,11 +115,49 @@ class GraphAnswerer(Answerer):
         self._fixed: set = set()
         self._qf: list[dict] = []
         self.mask_keeps_grain = True
+        self.via_chain_fix = True
 
     def answer(self, conn, q):
         self.evidence, self._rf, self._q, self._fixed, self._qf = [], [], q, set(), []
         self.guesses = []
         q = dict(q)
+        # a period that has not happened yet: nothing to report, and no forecast measure is governed
+        win = q.get('window')
+        start = win[0] if win else q.get('as_of')
+        if start and dt.date.fromisoformat(start) > NOW.date():
+            return Outcome('refused', notes=[f'period starting {start} is after now ({NOW.date()}): no data yet, and no '
+                                             'forecast measure is defined'])
+        # a phrase owned by a rule that says ask, with no candidate chosen by the question
+        sp = self.phrases.get(q.get('id'), {})
+        chosen = {(q.get('rule') or sp.get('rule') or (None,))[0]}
+        for ph in sp.get('ph', ()):
+            keys = {ph.lower(), sp.get('concept_alias', {}).get(ph, ph).lower()}
+            for r in self.doc.disambiguation_rules:
+                how = getattr(r.on_ambiguity, 'value', r.on_ambiguity)
+                if how == 'ask_user' and r.name not in chosen and keys & {x.lower() for x in r.phrases}:
+                    opts = '; '.join(f'{c.alias}: {c.when}' for c in r.candidates)
+                    return Outcome('clarify', clarify=f'{ph!r} is ambiguous (rule {r.name}): {opts}',
+                                   notes=[f'rule {r.name} says ask_user and the question picks no candidate'])
+        # a running or windowed measure asked "at each period end": one as-of answer per period end
+        if q.get('time_grain') and win and not q.get('as_of') and q.get('concepts'):
+            r0 = self._real.resolve_concept(q['concepts'][0], principal=q.get('principal'), now=NOW)
+            o0 = self.obj(r0.answer) if r0.answer and r0.tier == 'semantic_layer' else None
+            if o0 is not None and type(getattr(o0, 'calculation', None)).__name__ == 'Cumulative':
+                g = self.grain_expr('date_day', q['time_grain'])
+                ends = [e for (e,) in conn.execute(f"SELECT MAX(date_day) FROM dim_date WHERE date_day BETWEEN ? AND ? "
+                                                   f"GROUP BY {g} ORDER BY 1", (win[0], win[1]))]
+                rows, outs = [], []
+                for e in ends:
+                    o = self.answer(conn, dict(q, as_of=e, time_grain=None, window=None))
+                    if o.kind != 'rows':
+                        return o
+                    outs.append(o)
+                    rows += [tuple(r[:-1]) + (e, r[-1]) for r in o.rows]
+                ev = (f'{r0.answer} is cumulative: one as-of value per {q["time_grain"]} end',
+                      f'period ends {ends[0]}..{ends[-1]} from dim_date grouped by the grain')
+                self.evidence = [ev]
+                return Outcome('rows', rows=rows, sql=';\n'.join(o.sql for o in outs), path='as-of per period end',
+                               notes=list(outs[-1].notes or []) + [ev[0]])
         # question filters: the value must be one of the member's values
         for path, val in q.get('dim_filters', ()):
             mem = self.obj(path)
@@ -157,7 +211,10 @@ class GraphAnswerer(Answerer):
             return Outcome('refused', notes=[f'FANOUT: {sorted(set(bad))} rows repeat for every {dm} row and no binding or '
                                              f'allocation avoids it; grouping {d} would double count'])
         q['group_by'] = new_gb
-        return super().answer(conn, q)
+        try:
+            return super().answer(conn, q)
+        except _AccessUnchecked as e:            # fail closed: never show unfiltered rows
+            return Outcome('refused', notes=[f'ACCESS: {e}'])
 
     def grain_expr(self, colsql, grain):
         out = super().grain_expr(colsql, grain)
@@ -215,7 +272,17 @@ class GraphAnswerer(Answerer):
                 for mp in used_paths:
                     for b in self._real._base_measures(self.obj(mp)):
                         home = self.model_of(self.cat.path_of(b))
-                        steps = self.path_between(home, model)
+                        try:
+                            steps = self.path_between(home, model)
+                        except LookupError:
+                            raise _AccessUnchecked(f'row filter {pol.name} applies to {model}, and {home} has no '
+                                                   f'relationship path to it, so the filter cannot be checked')
+                        many = [r['path'] for r, d in steps if (d == 'fwd' and r['obj'].cardinality.value in
+                                ('one_to_many', 'many_to_many')) or (d == 'back' and r['obj'].cardinality.value in
+                                ('many_to_one', 'many_to_many'))]
+                        if many:
+                            raise _AccessUnchecked(f'row filter {pol.name}: {home} reaches {model} only through '
+                                                   f'to-many joins {many}, which would repeat rows')
                         bad = [r['path'] for r, _d in steps if not r['obj'].is_default]
                         if bad:
                             self.guesses.append(f'row filter reaches {model} through non-default joins {bad}')

@@ -173,17 +173,19 @@ class Agent:
 
         def add_path(model, via):
             cur = home
+            fix = getattr(self, 'via_chain_fix', False)   # off in v4: keeps the v4 run unchanged
+            cur_a = aliases[home]
             for r, d in self.path_between(home, model, via):
                 nxt = r['to'] if d == 'fwd' else r['frm']
                 key = nxt if not via else nxt + '@' + r['path']
                 if key in aliases:
-                    cur = nxt
+                    cur, cur_a = nxt, aliases[key]
                     continue
                 n[0] += 1
                 a = f"j{n[0]}"
                 obj = r['obj']
                 if obj.bridge is not None:      # M:N through bridge hops, weight on the hop rows
-                    prev = aliases[cur]
+                    prev = cur_a if fix else aliases[cur]
                     for hop in obj.bridge.hops:
                         n[0] += 1
                         ha = f"b{n[0]}"
@@ -194,7 +196,7 @@ class Agent:
                     joins.append(f"JOIN {self.table(nxt)} {a} ON {exit_conds}")
                     nonlocal_weight[0] = weight
                 else:
-                    pa = aliases[cur]
+                    pa = cur_a if fix else aliases[cur]
                     conds = []
                     for kp in obj.keys:
                         fc, tc = self._keycols(kp)
@@ -217,7 +219,9 @@ class Agent:
                 aliases[key] = a
                 if not via:
                     aliases[nxt] = a
-                cur = nxt
+                cur, cur_a = nxt, a
+            if fix and via:
+                return cur_a
             return aliases.get(model + ('@' + '/'.join(via) if via else ''), aliases.get(model))
 
         nonlocal_weight = [None]

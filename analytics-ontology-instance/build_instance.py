@@ -172,8 +172,8 @@ relations = [
         c("is_internal", "boolean", "True for the company's own internal accounts (3 accounts); they are excluded from active customers; buying customers and every sales total include them."),
         c("contact_email", "string", "Buyer contact email. Personal data: masked to its domain for everyone except the privacy office."),
     ], [pk("dim_customer", "customer_key")], synonyms=["customers", "accounts"]),
-    table("dim_product", "Product history, slowly changing (type 2): one row per product per version. Three products "
-          "changed category on 2025-10-01, so they have two versions. product_key identifies a version; product_id "
+    table("dim_product", "Product history, slowly changing (type 2): one row per product per version. Four products "
+          "(P03, P06, P09 and P12) changed category on 2025-10-01, so they have two versions. product_key identifies a version; product_id "
           "identifies the product.", [
         c("product_key", "int64", "Surrogate key of one product version. Primary key. Order lines store the version valid on the order date.", nullable=False),
         c("product_id", "string", "Business identifier of the product, e.g. 'P03'. Same for every version."),
@@ -316,9 +316,12 @@ order_lines_measures = [
          agg_time_dimension="pd.order_lines.order_date"),
     base("units_shipped", "Units shipped", "Units shipped against order lines, reported on the order date.", "sum",
          "qty_shipped", "units", synonyms=["shipped quantity"], agg_time_dimension="pd.order_lines.order_date"),
-    base("order_count", "Orders", "Distinct orders.", "count", "order_id", "orders", distinct_=True,
+    base("order_count", "Order count", "Distinct orders.", "count", "order_id", "orders", distinct_=True,
          synonyms=["number of orders"], agg_time_dimension="pd.order_lines.order_date"),
-    base("order_line_count", "Order lines", "Order lines.", "count", "order_line_id", "lines",
+    base("order_line_count", "Order line count", "Order lines.", "count", "order_line_id", "lines",
+         agg_time_dimension="pd.order_lines.order_date"),
+    base("billed_customers", "Billed customers", "Distinct bill-to accounts invoiced for at least one order line in the "
+         "period (internal accounts included).", "count", "bill_to_customer_key", "customers", distinct_=True,
          agg_time_dimension="pd.order_lines.order_date"),
     base("buying_customers", "Buying customers", "Distinct ship-to accounts with at least one order line in the period "
          "(internal accounts included; see active customers for the governed customer count).", "count",
@@ -364,7 +367,7 @@ models = [
      "measures": [
         base("shipping_cost", "Shipping cost", "Freight cost, in USD, on the ship date.", "sum", "shipping_cost_usd", USD_M,
              synonyms=["freight cost", "freight"], agg_time_dimension="pd.shipments.ship_date"),
-        base("shipment_count", "Shipments", "Number of shipments.", "count", "shipment_id", "shipments",
+        base("shipment_count", "Shipment count", "Number of shipments.", "count", "shipment_id", "shipments",
              agg_time_dimension="pd.shipments.ship_date")]},
     {"name": "order_carriers", "label": "Order carrier", "description": "The carrier of each order (one per order). Use it to "
      "split order or order-line measures by carrier; shipment measures use the shipment's own carrier.",
@@ -380,7 +383,7 @@ models = [
      "measures": [
         base("returns_value", "Returns value", "Value credited back to customers, in USD, on the return date.", "sum",
              "return_amount_usd", USD_M, synonyms=["returns", "credit notes"], agg_time_dimension="pd.returns.return_date"),
-        base("return_count", "Returns", "Number of returns.", "count", "return_id", "returns",
+        base("return_count", "Return count", "Number of returns.", "count", "return_id", "returns",
              agg_time_dimension="pd.returns.return_date")]},
     {"name": "inventory", "label": "Inventory", "description": "Daily stock snapshot per product.",
      "source": {"kind": "relation_source", "relation": T + "fct_inventory_daily"},
@@ -468,6 +471,12 @@ relationships = [
     {"name": "line_to_product", "description": "Order line to the product's current attributes (today's category).",
      "from_model": "pd.order_lines", "to_model": "pd.products", "cardinality": "many_to_one",
      "keys": [keypair("pd.order_lines.product", "pd.products.product")]},
+    {"name": "order_to_ship_to", "description": "Order header to the account the goods go to (one per order). The path "
+     "shipments use to reach ship-to customers.", "from_model": "pd.orders", "to_model": "pd.ship_to", "cardinality": "many_to_one",
+     "role": "ship_to", "is_default": True, "keys": [keypair("pd.orders.ship_to_customer", "pd.ship_to.customer")]},
+    {"name": "order_to_bill_to", "description": "Order header to the account that pays (one per order).", "from_model": "pd.orders",
+     "to_model": "pd.bill_to", "cardinality": "many_to_one", "role": "bill_to",
+     "keys": [keypair("pd.orders.bill_to_customer", "pd.bill_to.customer")]},
     {"name": "line_to_order", "description": "Order line to its order header.", "from_model": "pd.order_lines", "to_model": "pd.orders",
      "cardinality": "many_to_one", "keys": [keypair("pd.order_lines.order", "pd.orders.order")]},
     {"name": "line_to_order_carrier", "description": "Order line to its order's carrier (one per order): no fan-out.",
@@ -602,7 +611,9 @@ region_in = {"kind": "in", "value": cref("region"),
              "items": [{"kind": "parameter", "style": "session_variable", "name": "sales_region", "binds": "sales_region"}]}
 access = [
     {"name": "reps_see_own_region", "description": "Field reps see only ship-to customers in their regions, and so only the "
-     "facts that reach those customers through their default ship-to relationship (order lines through line_to_ship_to).",
+     "facts that reach those customers through default relationships without fan-out: order lines (line_to_ship_to), "
+     "returns (return_to_line, then line_to_ship_to) and shipments (to their order, then order_to_ship_to). A fact with no "
+     "such path, such as stock, is refused to field reps: the rule cannot be checked on it.",
      "principals": ["field_reps"], "applies_to": ["pd.ship_to"],
      "rule": {"kind": "row_filter_rule", "binds": ["sales_region"], "predicate": region_in}},
     {"name": "mask_contact_email", "description": "Contact emails are personal data; only the domain is shown (as ***@domain) "
@@ -687,7 +698,9 @@ glossary = [
          synonyms=["orders placed", "number of orders"]),
     term("order_frequency", "Order frequency", "Number of distinct orders a ship-to customer (or region) places in a calendar month. "
          "Kept in the certified monthly activity tables; the deprecated legacy table counted shipments instead.",
-         related=["order_count"]),
+         related=["order_count"],
+         scope_note="No governed measure: read it from the certified gold tables (customer or region per month), never from "
+                    "the deprecated legacy table. A glossary term cannot bind a physical column yet (class model gap)."),
     term("units_ordered", "Units ordered", "Units customers ordered.", binds=["pd.order_lines.units_ordered"], synonyms=["ordered units", "quantity ordered"]),
     term("units_shipped", "Units shipped", "Units shipped against order lines, reported on the order date.",
          binds=["pd.order_lines.units_shipped"], synonyms=["shipped units", "quantity shipped"]),
@@ -711,8 +724,9 @@ glossary = [
          confused=[("average_on_hand", "Average on hand averages the daily totals over the period.")]),
     term("average_on_hand", "Average daily units on hand", "Average over the days of the period of the daily total units in stock.",
          binds=["pd.inventory.avg_on_hand_units"], broader=["inventory"], synonyms=["average daily units on hand", "average stock"]),
-    term("days_of_supply", "Days of supply", "How many days current stock lasts at the average daily shipment rate of the "
-         "trailing 28 days: units on hand on the as-of date divided by (units shipped in the 28 days ending that day / 28).",
+    term("days_of_supply", "Days of supply", "How many days current stock lasts at the average daily units shipped over the "
+         "trailing 28 days: units on hand on the as-of date divided by (units shipped in the 28 days ending that day / 28). "
+         "Units shipped are reported on the order date, so the 28 days are order dates.",
          binds=["pd.measures.days_of_supply"], abbreviations=["DOS"], lookback={"quantity": 28, "unit": "day"},
          synonyms=["stock cover", "days of cover"]),
     term("customer", "Customer", "A customer account (hospital, pharmacy or clinic). Every sale has two customer roles: ship-to "
@@ -733,6 +747,9 @@ glossary = [
     term("internal_account", "Internal account", "The company's own accounts (3). They are excluded from active customers; "
          "buying customers and every sales total include them.",
          binds=["pd.ship_to.internal_customers"], synonyms=["internal customer", "internal accounts"]),
+    term("billed_customer", "Billed customer", "A bill-to account invoiced for at least one order line in the period, internal accounts included.",
+         binds=["pd.order_lines.billed_customers"], broader=["customer"], synonyms=["invoiced accounts", "billed accounts", "bill-to customer count"],
+         confused=[("buying_customer", "Buying customers count ship-to accounts: the accounts the goods go to.")]),
     term("buying_customer", "Buying customer", "A ship-to account with at least one order line in the period, internal accounts included.",
          binds=["pd.order_lines.buying_customers"], broader=["customer"], synonyms=["customers who bought", "distinct customers who bought", "purchasing customer"],
          confused=[("active_customer", "Active customers exclude internal accounts and use a 90-day window ending on the as-of date.")]),
@@ -740,13 +757,16 @@ glossary = [
          binds=["pd.measures.active_customers"], broader=["customer"], lookback={"quantity": 90, "unit": "day"},
          exclusions=["internal accounts"], synonyms=["active customers", "active accounts"]),
     term("contact_email", "Contact email", "Buyer's email at the customer account. Personal data, shown masked to its domain.",
-         binds=["pd.ship_to.contact_email"], synonyms=["email", "contact emails", "buyer email"], scheme="privacy"),
+         binds=[{"target": "pd.ship_to.contact_email", "match": "exact", "note": "default: the account the goods go to"},
+                {"target": "pd.bill_to.contact_email", "match": "exact", "note": "the account that pays"}],
+         synonyms=["email", "contact emails", "buyer email"], scheme="privacy",
+         scope_note="Masked to its domain for both roles except for the privacy office."),
     term("channel", "Channel", f"Sales channel: {', '.join(CHN)}.", binds=["pd.order_lines.channel"], synonyms=["sales channel"]),
     term("product_name", "Product name", "The product's name; it is the same in every version of the product.",
          binds=["pd.products.product_name"], synonyms=["product names"]),
     term("product", "Product", "A product the company sells; it can change category over time.", binds=["pd.products"], synonyms=["products", "item", "SKU"]),
-    term("product_category", "Product category", f"Therapeutic category of a product: {', '.join(CAT)}. Three products changed "
-         "category on 2025-10-01, so ask or say whether today's or the one recorded at the time of sale.",
+    term("product_category", "Product category", f"Therapeutic category of a product: {', '.join(CAT)}. Four products (P03, P06, "
+         "P09 and P12) changed category on 2025-10-01, so ask or say whether today's or the one recorded at the time of sale.",
          synonyms=["category", "therapeutic area"], related=["current_category", "category_at_sale"]),
     term("current_category", "Current product category", "The category a product has today.", binds=["pd.products.category"],
          broader=["product_category"], synonyms=["current product category", "today's category", "current category"]),
@@ -776,6 +796,10 @@ glossary = [
     term("fiscal_quarter", "Fiscal quarter", "A quarter of the fiscal year: Q1 April to June, Q2 July to September, Q3 October "
          "to December, Q4 January to March.", binds=["pd.dates.fiscal_quarter_label"], abbreviations=["FQ"],
          synonyms=["quarter", "by fiscal quarter"], scheme="time", examples=["FY2026 Q1 = 2026-04-01 to 2026-06-30"]),
+    term("calendar_quarter", "Calendar quarter", "Three calendar months: Q1 January to March, Q2 April to June, Q3 July to "
+         "September, Q4 October to December, named by the calendar year. Used only when the question says calendar quarter; "
+         "a bare quarter is fiscal.", synonyms=["calendar quarter"], scheme="time",
+         examples=["calendar Q4 2025 = 2025-10-01 to 2025-12-31"], related=["fiscal_quarter"]),
     term("month_end", "Month end", "The last day of a calendar month; month-end stock is the snapshot on that day.",
          binds=["pd.dates.is_month_end"], synonyms=["end of month", "month-end", "at the end of"], scheme="time"),
     term("as_of_date", "As-of date", "The day a point-in-time or trailing figure is taken on; trailing windows end on it, both ends included.",
@@ -815,7 +839,7 @@ disambiguation = [
      "default": "order", "on_ambiguity": "use_default_and_state"},
     {"kind": "disambiguation_rule", "name": "quarter_means", "phrases": ["quarter", "Q1", "Q2", "Q3", "Q4"],
      "candidates": [{"alias": "fiscal", "target": "fiscal_quarter", "when": "By default: the company reports in fiscal quarters."},
-                    {"alias": "calendar", "target": "month", "when": "The question says calendar quarter (three calendar months)."}],
+                    {"alias": "calendar", "target": "calendar_quarter", "when": "The question says calendar quarter (January to March, and so on)."}],
      "default": "fiscal", "on_ambiguity": "use_default_and_state"},
 ]
 

@@ -6,7 +6,7 @@ run B = full instance (analytics-ontology-instance/pharma_full.yaml) + GraphAnsw
 right  = the answer matches the reference (rows), or the agent asked back
          (clarify), or asked back / refused (refuse_or_clarify)
 clear  = right, no guesses logged, and every phrase and period grounded in the graph
-Usage: python -I run_heldout.py [--instance PATH] [--out FILE] [--label TEXT]
+Usage: python -I run_heldout.py [--questions MODULE] [--instance PATH] [--out FILE] [--label TEXT]
 """
 import argparse, collections, hashlib, json, pathlib, sys
 
@@ -23,7 +23,8 @@ from ontology_graph import OntologyGraph  # noqa: E402
 from graph_agent import GraphAnswerer  # noqa: E402
 import run_lib as R  # noqa: E402
 import run_compare as C  # noqa: E402
-from questions_heldout import Q, TIERS  # noqa: E402
+import importlib  # noqa: E402
+Q, TIERS = [], []
 
 
 def spec_of(q):
@@ -83,8 +84,8 @@ def run(label, cat, conn, agent):
     return dict(label=label, tiers=tiers, total=tot), res
 
 
-def qhash():
-    return hashlib.sha256((HERE / 'questions_heldout.py').read_bytes()).hexdigest()
+def qhash(mod='questions_heldout'):
+    return hashlib.sha256((HERE / f'{mod}.py').read_bytes()).hexdigest()
 
 
 def table(s):
@@ -100,13 +101,18 @@ if __name__ == '__main__':
     ap.add_argument('--out', default=str(HERE / 'results_round0.json'))
     ap.add_argument('--label', default='round 0 (baseline)')
     ap.add_argument('--skip-v4', action='store_true')
+    ap.add_argument('--questions', default='questions_heldout')
     ap.add_argument('-v', action='store_true')
     a = ap.parse_args()
-    out = dict(questions_sha256=qhash(), label=a.label)
+    _m = importlib.import_module(a.questions)
+    Q[:] = _m.Q
+    TIERS[:] = _m.TIERS
+    out = dict(questions=a.questions, questions_sha256=qhash(a.questions), label=a.label)
     runs = []
     if not a.skip_v4:
         cat = Catalog(load_document(open(E2E / 'pharma.yaml').read()))
-        runs.append(('v4', *run('A: v4 instance + v4 agent', cat, gen.build(), Answerer(cat))))
+        # v4 data plus dim_date and v_order_carrier, which the v4 agent never reads; the references need dim_date
+        runs.append(('v4', *run('A: v4 instance + v4 agent', cat, gen_full.build(), Answerer(cat))))
     cat = Catalog(load_document(open(a.instance).read()))
     conn = gen_full.build()
     runs.append(('full', *run('B: full instance + graph agent', cat, conn,

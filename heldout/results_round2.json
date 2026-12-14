@@ -1,0 +1,1224 @@
+{
+ "questions": "questions_round2",
+ "questions_sha256": "fb7e089db54e93ccf9464fb257262ebe20db17d1a9b502147275a113589c1c14",
+ "label": "round 2 after fixes",
+ "v4": {
+  "summary": {
+   "label": "A: v4 instance + v4 agent",
+   "tiers": {
+    "easy": {
+     "n": 4,
+     "right": 3,
+     "clear": 0
+    },
+    "medium": {
+     "n": 6,
+     "right": 3,
+     "clear": 0
+    },
+    "hard": {
+     "n": 6,
+     "right": 1,
+     "clear": 0
+    },
+    "very_hard": {
+     "n": 5,
+     "right": 0,
+     "clear": 0
+    },
+    "tricky": {
+     "n": 5,
+     "right": 3,
+     "clear": 0
+    },
+    "trap": {
+     "n": 4,
+     "right": 1,
+     "clear": 0
+    }
+   },
+   "total": {
+    "n": 30,
+    "right": 11,
+    "clear": 0
+   }
+  },
+  "questions": [
+   {
+    "id": 701,
+    "tier": "easy",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'shipping cost' -> semantic_layer:pd.shipments.shipping_cost"
+    ],
+    "sql": "SELECT sum(h.shipping_cost_usd) AS v FROM fct_shipment AS h WHERE (h.ship_date BETWEEN '2025-01-01' AND '2025-12-31')",
+    "got": "[(30051.37,)]",
+    "exp": "[(30051.37,)]",
+    "ungrounded": [
+     "period 'Jan'"
+    ],
+    "clear": false,
+    "status": "right but assumed"
+   },
+   {
+    "id": 702,
+    "tier": "easy",
+    "ok": true,
+    "kind": "rows",
+    "path": "rollup:net_sales_monthly_rollup",
+    "guesses": [
+     "rollup time column guessed: order_month (no mapping from spec.time_dimension to a column)",
+     "dimension pd.order_lines.channel -> column channel (by name)",
+     "units_ordered -> column qty_ordered (by name)"
+    ],
+    "notes": [
+     "'units ordered' -> semantic_layer:pd.order_lines.units_ordered",
+     "rollup time column guessed: order_month (no mapping from spec.time_dimension to a column)",
+     "dimension pd.order_lines.channel -> column channel (by name)",
+     "units_ordered -> column qty_ordered (by name)"
+    ],
+    "sql": "SELECT channel AS g0, sum(qty_ordered) AS v FROM agg_net_sales_monthly WHERE (order_month BETWEEN '2025-10-01' AND '2025-10-31') GROUP BY channel",
+    "got": "[('clinic', 4135.0), ('hospital', 1990.0), ('pharmacy', 3210.0)]",
+    "exp": "[('clinic', 4135.0), ('hospital', 1990.0), ('pharmacy', 3210.0)]",
+    "ungrounded": [
+     "period 'October 2025'"
+    ],
+    "clear": false,
+    "status": "right but assumed"
+   },
+   {
+    "id": 703,
+    "tier": "easy",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'returns value' -> semantic_layer:pd.returns.returns_value"
+    ],
+    "sql": "SELECT sum(h.return_amount_usd) AS v FROM fct_return AS h WHERE (h.return_date BETWEEN '2026-04-01' AND '2026-04-30')",
+    "got": "[(11969.85,)]",
+    "exp": "[(11969.85,)]",
+    "ungrounded": [
+     "period 'April 2026'"
+    ],
+    "clear": false,
+    "status": "right but assumed"
+   },
+   {
+    "id": 704,
+    "tier": "easy",
+    "ok": false,
+    "kind": "refused",
+    "path": "",
+    "guesses": [],
+    "notes": [
+     "'order line count' -> None:None",
+     "no governed answer"
+    ],
+    "sql": null,
+    "got": "refused [\"'order line count' -> None:None\", 'no governed answer']",
+    "exp": "[(56.0,)]",
+    "ungrounded": [
+     "clinic",
+     "period 'February 2026'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 705,
+    "tier": "medium",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'order count' -> semantic_layer:pd.order_lines.order_count"
+    ],
+    "sql": "SELECT j1.region AS g0, count(DISTINCT h.order_id) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.bill_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2026-04-01' AND '2026-06-30') GROUP BY j1.region",
+    "got": "[('EAST', 62.0), ('NORTH', 84.0), ('SOUTH', 84.0), ('WEST', 78.0)]",
+    "exp": "[('EAST', 62.0), ('NORTH', 84.0), ('SOUTH', 84.0), ('WEST', 78.0)]",
+    "ungrounded": [
+     "bill-to region",
+     "period 'Apr'"
+    ],
+    "clear": false,
+    "status": "right but assumed"
+   },
+   {
+    "id": 706,
+    "tier": "medium",
+    "ok": false,
+    "kind": "refused",
+    "path": "",
+    "guesses": [],
+    "notes": [
+     "'discount rate' -> None:None",
+     "no governed answer"
+    ],
+    "sql": null,
+    "got": "refused [\"'discount rate' -> None:None\", 'no governed answer']",
+    "exp": "[('clinic', 0.04), ('hospital', 0.03), ('pharmacy', 0.03)]",
+    "ungrounded": [
+     "discount rate",
+     "customer segment",
+     "period 'FY2025 Q2'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 707,
+    "tier": "medium",
+    "ok": false,
+    "kind": "refused",
+    "path": "",
+    "guesses": [],
+    "notes": [
+     "'average order value' -> None:None",
+     "no governed answer"
+    ],
+    "sql": null,
+    "got": "refused [\"'average order value' -> None:None\", 'no governed answer']",
+    "exp": "[(1928.42,)]",
+    "ungrounded": [
+     "average order value",
+     "hospital",
+     "period 'March 2026'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 708,
+    "tier": "medium",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'on hand units' -> semantic_layer:pd.inventory.on_hand_units"
+    ],
+    "sql": "SELECT g0, sum(CASE WHEN (t = mx) THEN v END) AS v FROM (SELECT *, max(t) OVER (PARTITION BY g0) AS mx FROM (SELECT j1.category AS g0, date(h.snapshot_date) AS t, sum(h.on_hand_units) AS v FROM fct_inventory_daily AS h JOIN dim_product AS j1 ON ((h.product_id = j1.product_id) AND (j1.is_current = 1)) WHERE (h.snapshot_date BETWEEN '2025-09-01' AND '2025-09-30') GROUP BY j1.category, date(h.snapshot_date)) AS a) AS b GROUP BY g0",
+    "got": "[('analgesic', 2979.0), ('antibiotic', 2382.0), ('cardio', 3585.0), ('oncology', 2988.0)]",
+    "exp": "[('analgesic', 2979.0), ('antibiotic', 2382.0), ('cardio', 3585.0), ('oncology', 2988.0)]",
+    "ungrounded": [
+     "current product category",
+     "end of",
+     "period 'September 2025'"
+    ],
+    "clear": false,
+    "status": "right but assumed"
+   },
+   {
+    "id": 709,
+    "tier": "medium",
+    "ok": true,
+    "kind": "rows",
+    "path": "rollup:net_sales_monthly_rollup",
+    "guesses": [
+     "rollup time column guessed: order_month (no mapping from spec.time_dimension to a column)",
+     "units_shipped -> column qty_shipped (by name)"
+    ],
+    "notes": [
+     "'units shipped' -> semantic_layer:pd.order_lines.units_shipped",
+     "rollup time column guessed: order_month (no mapping from spec.time_dimension to a column)",
+     "units_shipped -> column qty_shipped (by name)"
+    ],
+    "sql": "SELECT date('2025-04-01', (('+' || ((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) - ((((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) % 3) + 3) % 3))) || ' months')) AS t, sum(qty_shipped) AS v FROM agg_net_sales_monthly WHERE (order_month BETWEEN '2026-01-01' AND '2026-06-30') GROUP BY date('2025-04-01', (('+' || ((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) - ((((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) % 3) + 3) % 3))) || ' months'))",
+    "got": "[('2026-01-01', 37175.0), ('2026-04-01', 44158.0)]",
+    "exp": "[('2026-01-01', 37175.0), ('2026-04-01', 44158.0)]",
+    "ungrounded": [
+     "period 'Jan'"
+    ],
+    "clear": false,
+    "status": "right but assumed"
+   },
+   {
+    "id": 710,
+    "tier": "medium",
+    "ok": false,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'revenue' -> semantic_layer:pd.order_lines.net_sales [\"revenue\" was read as Net sales (pd.order_lines.net_sales), ]"
+    ],
+    "sql": "SELECT sum(h.net_amount_usd) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2026-01-01' AND '2026-03-31')",
+    "got": "[(488171.6,)]",
+    "exp": "[(163224.75,)]",
+    "ungrounded": [
+     "CARGO",
+     "period 'FY2025 Q4'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 711,
+    "tier": "hard",
+    "ok": false,
+    "kind": null,
+    "path": null,
+    "guesses": [],
+    "notes": null,
+    "sql": null,
+    "got": "LookupError: 'pd.order_carriers.carrier': 0 matches",
+    "exp": "[('ACME', 10379.0), ('BOLT', 11211.0), ('CARGO', 9118.0)]",
+    "ungrounded": [
+     "period 'Oct'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 712,
+    "tier": "hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'units ordered' -> semantic_layer:pd.order_lines.units_ordered"
+    ],
+    "sql": "SELECT j1.category AS g0, date('2025-04-01', (('+' || ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 3) + 3) % 3))) || ' months')) AS t, sum(h.qty_ordered) AS v FROM fct_order_line AS h JOIN dim_product AS j1 ON (h.product_key = j1.product_key) WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY j1.category, date('2025-04-01', (('+' || ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 3) + 3) % 3))) || ' months'))",
+    "got": "[('analgesic', '2025-04-01', 8925.0), ('analgesic', '2025-07-01', 10745.0), ('analgesic', '2025-10-01', 7935.0), ('analgesic', '2026-01-01', 11230.0), ('antibiotic', '2025-04-01', 13210.0), ('antibiotic', '2025-07-01', 7920.0), ('antibiotic', '2025-10-01', 8090.0), ('antibiotic', '2026-01-01', 10415",
+    "exp": "[('2025-04-01', 'analgesic', 8925.0), ('2025-04-01', 'antibiotic', 13210.0), ('2025-04-01', 'cardio', 11630.0), ('2025-04-01', 'oncology', 11625.0), ('2025-07-01', 'analgesic', 10745.0), ('2025-07-01', 'antibiotic', 7920.0), ('2025-07-01', 'cardio', 9640.0), ('2025-07-01', 'oncology', 11195.0), ('20",
+    "ungrounded": [
+     "as recorded at the time of sale",
+     "period 'FY2025'"
+    ],
+    "clear": false,
+    "status": "right but assumed"
+   },
+   {
+    "id": 713,
+    "tier": "hard",
+    "ok": false,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
+    ],
+    "sql": "SELECT j2.rep_name AS g0, sum((h.net_amount_usd * b3.weight)) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) JOIN bridge_customer_rep AS b3 ON (j1.customer_key = b3.customer_key) JOIN dim_sales_rep AS j2 ON (b3.sales_rep_key = j2.sales_rep_key) WHERE (h.order_date BETWEEN '2026-01-01' AND '2026-03-31') GROUP BY j2.rep_name",
+    "got": "[('Rep 1', 39247.2), ('Rep 2', 126333.07), ('Rep 3', 62649.89), ('Rep 4', 115354.8), ('Rep 5', 44682.29), ('Rep 6', 99904.35)]",
+    "exp": "[('Rep 2', 126333.07), ('Rep 5', 44682.29)]",
+    "ungrounded": [
+     "split",
+     "pharmacy",
+     "rule rep_credit_means:allocated",
+     "period 'FY2025 Q4'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 714,
+    "tier": "hard",
+    "ok": false,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
+    ],
+    "sql": "SELECT j1.region AS g0, sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY j1.region",
+    "got": "[('EAST', 523588.84), ('NORTH', 478445.23), ('SOUTH', 491850.37), ('WEST', 453348.36)]",
+    "exp": "[('EAST', 159529.49), ('NORTH', 114066.75), ('SOUTH', 195806.61), ('WEST', 129355.87)]",
+    "ungrounded": [
+     "hospital bill-to",
+     "ship-to region",
+     "period 'FY2025'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 715,
+    "tier": "hard",
+    "ok": false,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'days of supply' -> semantic_layer:pd.days_of_supply [\"days of supply\" is the glossary term Days of supply; use pd]",
+     "CHASM:info"
+    ],
+    "sql": "WITH on_hand AS (SELECT sum(CASE WHEN (t = mx) THEN v END) AS on_hand FROM (SELECT *, max(t) OVER () AS mx FROM (SELECT date(h.snapshot_date) AS t, sum(h.on_hand_units) AS v FROM fct_inventory_daily AS h WHERE (h.snapshot_date BETWEEN '2026-06-15' AND '2026-06-15') GROUP BY date(h.snapshot_date)) AS a) AS b), shipped_28d AS (SELECT sum(h.qty_shipped) AS shipped_28d FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2026-05-19' AND '2026-06-15')) SELECT (on_hand / (shipped_28d / 28)) AS v FROM on_hand, shipped_28d",
+    "got": "[(25.0,)]",
+    "exp": "[(25.48,)]",
+    "ungrounded": [
+     "as of"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 716,
+    "tier": "hard",
+    "ok": false,
+    "kind": null,
+    "path": null,
+    "guesses": [],
+    "notes": null,
+    "sql": null,
+    "got": "KeyError: 'pd.order_lines'",
+    "exp": "[('EAST', 18297.15), ('NORTH', 14623.73), ('SOUTH', 10446.0), ('WEST', 10714.74)]",
+    "ungrounded": [
+     "delivery region",
+     "period 'FY2025'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 717,
+    "tier": "very_hard",
+    "ok": false,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'returns value' -> semantic_layer:pd.returns.returns_value"
+    ],
+    "sql": "SELECT strftime('%Y-%m-01', h.return_date) AS t, sum(h.return_amount_usd) AS v FROM fct_return AS h WHERE (h.return_date BETWEEN '2025-10-01' AND '2025-12-31') GROUP BY strftime('%Y-%m-01', h.return_date)",
+    "got": "[('2025-10-01', 4860.75), ('2025-11-01', 6482.25), ('2025-12-01', 1542.15)]",
+    "exp": "[('2025-10-01', 40.5), ('2025-11-01', 3361.5), ('2025-12-01', 848.4)]",
+    "ungrounded": [
+     "month",
+     "period 'Oct'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 718,
+    "tier": "very_hard",
+    "ok": false,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
+    ],
+    "sql": "SELECT j1.region AS g0, sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.bill_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2025-10-01' AND '2025-12-31') GROUP BY j1.region",
+    "got": "[('EAST', 149167.13), ('NORTH', 79976.25), ('SOUTH', 80624.24), ('WEST', 108961.13)]",
+    "exp": "[('EAST', 108012.38), ('SOUTH', 15124.11)]",
+    "ungrounded": [
+     "bill-to region",
+     "period 'FY2025 Q3'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 719,
+    "tier": "very_hard",
+    "ok": false,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
+    ],
+    "sql": "SELECT j1.contact_email AS g0, date('2025-04-01', (('+' || ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 3) + 3) % 3))) || ' months')) AS t, sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY j1.contact_email, date('2025-04-01', (('+' || ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 3) + 3) % 3))) || ' months'))",
+    "got": "[('buyer10@clinicnet.test', '2025-04-01', 20724.75), ('buyer10@clinicnet.test', '2025-07-01', 9786.75), ('buyer10@clinicnet.test', '2025-10-01', 9025.87), ('buyer10@clinicnet.test', '2026-01-01', 17207.25), ('buyer11@hosp.test', '2025-04-01', 26289.38), ('buyer11@hosp.test', '2025-07-01', 9326.25), ",
+    "exp": "[('buyer13@medshop.test', '2025-04-01', 6282.74), ('buyer13@medshop.test', '2025-07-01', 8604.38), ('buyer13@medshop.test', '2025-10-01', 18899.62), ('buyer13@medshop.test', '2026-01-01', 3003.75), ('buyer17@medshop.test', '2025-04-01', 11219.63), ('buyer17@medshop.test', '2025-07-01', 28835.25), ('",
+    "ungrounded": [
+     "WEST",
+     "period 'FY2025'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 720,
+    "tier": "very_hard",
+    "ok": false,
+    "kind": null,
+    "path": null,
+    "guesses": [
+     "rollup time column guessed: order_month (no mapping from spec.time_dimension to a column)"
+    ],
+    "notes": null,
+    "sql": null,
+    "got": "AttributeError: 'Cumulative' object has no attribute 'numerator'",
+    "exp": "[('2026-01-31', 1623642.3), ('2026-02-28', 1784103.28), ('2026-03-31', 1947232.8), ('2026-04-30', 215246.99)]",
+    "ungrounded": [
+     "month end",
+     "period 'Jan'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 721,
+    "tier": "very_hard",
+    "ok": false,
+    "kind": null,
+    "path": null,
+    "guesses": [],
+    "notes": null,
+    "sql": null,
+    "got": "KeyError: 'as_of'",
+    "exp": "[('2025-06-30', 37.0), ('2025-09-30', 37.0), ('2025-12-31', 37.0), ('2026-03-31', 37.0)]",
+    "ungrounded": [
+     "period 'FY2025'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 722,
+    "tier": "tricky",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'gross sales' -> semantic_layer:pd.order_lines.gross_sales [\"gross sales\" is the glossary term Gross sales; use pd.order]"
+    ],
+    "sql": "SELECT sum(h.gross_amount_usd) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2026-01-01' AND '2026-03-31')",
+    "got": "[(505740.0,)]",
+    "exp": "[(505740.0,)]",
+    "ungrounded": [
+     "Q4 2025",
+     "rule quarter_means:fiscal",
+     "period 'FY2025 Q4'"
+    ],
+    "clear": false,
+    "status": "right but assumed"
+   },
+   {
+    "id": 723,
+    "tier": "tricky",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'units ordered' -> semantic_layer:pd.order_lines.units_ordered"
+    ],
+    "sql": "SELECT date(h.order_date, 'weekday 0', '-6 days') AS t, sum(h.qty_ordered) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2026-03-02' AND '2026-04-05') GROUP BY date(h.order_date, 'weekday 0', '-6 days')",
+    "got": "[('2026-03-02', 2180.0), ('2026-03-09', 2380.0), ('2026-03-16', 2065.0), ('2026-03-23', 4470.0), ('2026-03-30', 2975.0)]",
+    "exp": "[('2026-03-02', 2180.0), ('2026-03-09', 2380.0), ('2026-03-16', 2065.0), ('2026-03-23', 4470.0), ('2026-03-30', 2975.0)]",
+    "ungrounded": [
+     "week",
+     "weeks starting in March 2026",
+     "period 'March 2026'"
+    ],
+    "clear": false,
+    "status": "right but assumed"
+   },
+   {
+    "id": 724,
+    "tier": "tricky",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'on hand units' -> semantic_layer:pd.inventory.on_hand_units"
+    ],
+    "sql": "SELECT sum(CASE WHEN (t = mx) THEN v END) AS v FROM (SELECT *, max(t) OVER () AS mx FROM (SELECT date(h.snapshot_date) AS t, sum(h.on_hand_units) AS v FROM fct_inventory_daily AS h WHERE (h.snapshot_date BETWEEN '2026-04-01' AND '2026-06-30') GROUP BY date(h.snapshot_date)) AS a) AS b",
+    "got": "[(11646.0,)]",
+    "exp": "[(11646.0,)]",
+    "ungrounded": [
+     "Q1 2026",
+     "rule quarter_means:fiscal",
+     "period 'FY2026 Q1'"
+    ],
+    "clear": false,
+    "status": "right but assumed"
+   },
+   {
+    "id": 725,
+    "tier": "tricky",
+    "ok": false,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'active customer' -> semantic_layer:pd.active_customers [\"active customer\" is the glossary term Active customer; use ]"
+    ],
+    "sql": "SELECT count(DISTINCT CASE WHEN (j1.is_internal = 0) THEN h.ship_to_customer_key END) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2026-04-02' AND '2026-06-30')",
+    "got": "[(37.0,)]",
+    "exp": "[(13.0,)]",
+    "ungrounded": [
+     "pharmacy",
+     "as of"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 726,
+    "tier": "tricky",
+    "ok": false,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
+    ],
+    "sql": "SELECT j2.rep_name AS g0, sum((h.net_amount_usd * b3.weight)) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) JOIN bridge_customer_rep AS b3 ON (j1.customer_key = b3.customer_key) JOIN dim_sales_rep AS j2 ON (b3.sales_rep_key = j2.sales_rep_key) WHERE (h.order_date BETWEEN '2025-10-01' AND '2025-12-31') GROUP BY j2.rep_name",
+    "got": "rows",
+    "exp": "clarify",
+    "ungrounded": [
+     "sales by rep",
+     "hospital",
+     "period 'FY2025 Q3'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 727,
+    "tier": "trap",
+    "ok": false,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
+    ],
+    "sql": "SELECT sum(h.net_amount_usd) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31')",
+    "got": "[(1947232.8,)]",
+    "exp": "[(None,)]",
+    "ungrounded": [
+     "WEST",
+     "period 'FY2025'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 728,
+    "tier": "trap",
+    "ok": true,
+    "kind": "refused",
+    "path": "",
+    "guesses": [],
+    "notes": [
+     "'order to ship lead time' -> None:None",
+     "no governed answer"
+    ],
+    "sql": null,
+    "got": "refused [\"'order to ship lead time' -> None:None\", 'no governed answer']",
+    "exp": "refuse_or_clarify",
+    "ungrounded": [
+     "period 'May 2026'"
+    ],
+    "clear": false,
+    "status": "right but assumed"
+   },
+   {
+    "id": 729,
+    "tier": "trap",
+    "ok": false,
+    "kind": "rows",
+    "path": "rollup:net_sales_monthly_rollup",
+    "guesses": [
+     "rollup time column guessed: order_month (no mapping from spec.time_dimension to a column)",
+     "units_shipped -> column qty_shipped (by name)",
+     "units_ordered -> column qty_ordered (by name)"
+    ],
+    "notes": [
+     "'fill rate' -> semantic_layer:pd.fill_rate [\"fill rate\" is the glossary term Fill rate; use pd.fill_rate]",
+     "rollup time column guessed: order_month (no mapping from spec.time_dimension to a column)",
+     "units_shipped -> column qty_shipped (by name)",
+     "units_ordered -> column qty_ordered (by name)"
+    ],
+    "sql": "SELECT (CAST(sum(qty_shipped) AS DOUBLE) / nullif(sum(qty_ordered), 0)) AS v FROM agg_net_sales_monthly WHERE (order_month BETWEEN '2026-10-01' AND '2026-12-31')",
+    "got": "rows ['\\'fill rate\\' -> semantic_layer:pd.fill_rate [\"fill rate\" is the glossary term Fill rate; use pd.fill_rate]', 'rollup time column guessed: order_month (no mapping from spec.time_dimension to a column)', 'units_shipped -> column qty_shipped (by name)', 'units_ordered -> column qty_ordered (by ",
+    "exp": "refuse_or_clarify",
+    "ungrounded": [
+     "period 'FY2026 Q3'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   },
+   {
+    "id": 730,
+    "tier": "trap",
+    "ok": false,
+    "kind": null,
+    "path": null,
+    "guesses": [],
+    "notes": null,
+    "sql": null,
+    "got": "LookupError: 'pd.products.product_name': 0 matches",
+    "exp": "refuse_or_clarify",
+    "ungrounded": [
+     "per product",
+     "period 'FY2025 Q4'"
+    ],
+    "clear": false,
+    "status": "wrong"
+   }
+  ]
+ },
+ "full": {
+  "summary": {
+   "label": "B: full instance + graph agent",
+   "tiers": {
+    "easy": {
+     "n": 4,
+     "right": 4,
+     "clear": 4
+    },
+    "medium": {
+     "n": 6,
+     "right": 6,
+     "clear": 6
+    },
+    "hard": {
+     "n": 6,
+     "right": 6,
+     "clear": 6
+    },
+    "very_hard": {
+     "n": 5,
+     "right": 5,
+     "clear": 5
+    },
+    "tricky": {
+     "n": 5,
+     "right": 5,
+     "clear": 5
+    },
+    "trap": {
+     "n": 4,
+     "right": 4,
+     "clear": 4
+    }
+   },
+   "total": {
+    "n": 30,
+    "right": 30,
+    "clear": 30
+   }
+  },
+  "questions": [
+   {
+    "id": 701,
+    "tier": "easy",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'shipping cost' -> semantic_layer:pd.shipments.shipping_cost [\"shipping cost\" is the glossary term Shipping cost; use pd.s]"
+    ],
+    "sql": "SELECT sum(h.shipping_cost_usd) AS v FROM fct_shipment AS h WHERE (h.ship_date BETWEEN '2025-01-01' AND '2025-12-31')",
+    "got": "[(30051.37,)]",
+    "exp": "[(30051.37,)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 702,
+    "tier": "easy",
+    "ok": true,
+    "kind": "rows",
+    "path": "rollup:net_sales_monthly_rollup",
+    "guesses": [],
+    "notes": [
+     "'units ordered' -> semantic_layer:pd.order_lines.units_ordered [\"units ordered\" is the glossary term Units ordered; use pd.o]"
+    ],
+    "sql": "SELECT channel AS g0, sum(qty_ordered) AS v FROM agg_net_sales_monthly WHERE (order_month BETWEEN '2025-10-01' AND '2025-10-31') GROUP BY channel",
+    "got": "[('clinic', 4135.0), ('hospital', 1990.0), ('pharmacy', 3210.0)]",
+    "exp": "[('clinic', 4135.0), ('hospital', 1990.0), ('pharmacy', 3210.0)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 703,
+    "tier": "easy",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'returns value' -> semantic_layer:pd.returns.returns_value [\"returns value\" is the glossary term Returns; use pd.returns]"
+    ],
+    "sql": "SELECT sum(h.return_amount_usd) AS v FROM fct_return AS h WHERE (h.return_date BETWEEN '2026-04-01' AND '2026-04-30')",
+    "got": "[(11969.85,)]",
+    "exp": "[(11969.85,)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 704,
+    "tier": "easy",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'order line count' -> semantic_layer:pd.order_lines.order_line_count [\"order line count\" is the glossary term Number of order line]"
+    ],
+    "sql": "SELECT count(h.order_line_id) AS v FROM fct_order_line AS h WHERE ((h.order_date BETWEEN '2026-02-01' AND '2026-02-28') AND (h.channel = 'clinic'))",
+    "got": "[(56.0,)]",
+    "exp": "[(56.0,)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 705,
+    "tier": "medium",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'order count' -> semantic_layer:pd.order_lines.order_count [\"order count\" is the glossary term Number of orders; use pd.]"
+    ],
+    "sql": "SELECT j1.region AS g0, count(DISTINCT h.order_id) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.bill_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2026-04-01' AND '2026-06-30') GROUP BY j1.region",
+    "got": "[('EAST', 62.0), ('NORTH', 84.0), ('SOUTH', 84.0), ('WEST', 78.0)]",
+    "exp": "[('EAST', 62.0), ('NORTH', 84.0), ('SOUTH', 84.0), ('WEST', 78.0)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 706,
+    "tier": "medium",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'discount rate' -> semantic_layer:pd.discount_rate [\"discount rate\" is the glossary term Discount rate; use pd.d]"
+    ],
+    "sql": "SELECT g0, (CAST(n AS DOUBLE) / nullif(d, 0)) AS v FROM (SELECT j1.segment AS g0, sum(h.discount_amount_usd) AS n, sum(h.gross_amount_usd) AS d FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2025-07-01' AND '2025-09-30') GROUP BY j1.segment) AS x",
+    "got": "[('clinic', 0.04), ('hospital', 0.03), ('pharmacy', 0.03)]",
+    "exp": "[('clinic', 0.04), ('hospital', 0.03), ('pharmacy', 0.03)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 707,
+    "tier": "medium",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'average order value' -> semantic_layer:pd.average_order_value [\"average order value\" is the glossary term Average order val]"
+    ],
+    "sql": "SELECT (CAST(n AS DOUBLE) / nullif(d, 0)) AS v FROM (SELECT sum(h.net_amount_usd) AS n, count(DISTINCT h.order_id) AS d FROM fct_order_line AS h WHERE ((h.order_date BETWEEN '2026-03-01' AND '2026-03-31') AND (h.channel = 'hospital'))) AS x",
+    "got": "[(1928.42,)]",
+    "exp": "[(1928.42,)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 708,
+    "tier": "medium",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'on hand units' -> semantic_layer:pd.inventory.on_hand_units [\"on hand units\" is the glossary term Units on hand; use pd.i]"
+    ],
+    "sql": "SELECT g0, sum(CASE WHEN (t = mx) THEN v END) AS v FROM (SELECT *, max(t) OVER (PARTITION BY g0) AS mx FROM (SELECT j1.category AS g0, date(h.snapshot_date) AS t, sum(h.on_hand_units) AS v FROM fct_inventory_daily AS h JOIN dim_product AS j1 ON ((h.product_id = j1.product_id) AND (j1.is_current = 1)) WHERE (h.snapshot_date BETWEEN '2025-09-01' AND '2025-09-30') GROUP BY j1.category, date(h.snapshot_date)) AS a) AS b GROUP BY g0",
+    "got": "[('analgesic', 2979.0), ('antibiotic', 2382.0), ('cardio', 3585.0), ('oncology', 2988.0)]",
+    "exp": "[('analgesic', 2979.0), ('antibiotic', 2382.0), ('cardio', 3585.0), ('oncology', 2988.0)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 709,
+    "tier": "medium",
+    "ok": true,
+    "kind": "rows",
+    "path": "rollup:net_sales_monthly_rollup",
+    "guesses": [],
+    "notes": [
+     "'units shipped' -> semantic_layer:pd.order_lines.units_shipped [\"units shipped\" is the glossary term Units shipped; use pd.o]"
+    ],
+    "sql": "SELECT date('2025-04-01', printf('%+d months', ((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) - ((((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) % 3) + 3) % 3)))) AS t, sum(qty_shipped) AS v FROM agg_net_sales_monthly WHERE (order_month BETWEEN '2026-01-01' AND '2026-06-30') GROUP BY date('2025-04-01', printf('%+d months', ((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) - ((((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) % 3) + 3) % 3))))",
+    "got": "[('2026-01-01', 37175.0), ('2026-04-01', 44158.0)]",
+    "exp": "[('2026-01-01', 37175.0), ('2026-04-01', 44158.0)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 710,
+    "tier": "medium",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'revenue' -> semantic_layer:pd.order_lines.net_sales [\"revenue\" was read as Net sales (pd.order_lines.net_sales), ]"
+    ],
+    "sql": "SELECT sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN v_order_carrier AS j1 ON (h.order_id = j1.order_id) WHERE ((h.order_date BETWEEN '2026-01-01' AND '2026-03-31') AND (j1.carrier = 'CARGO'))",
+    "got": "[(163224.75,)]",
+    "exp": "[(163224.75,)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 711,
+    "tier": "hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'units shipped' -> semantic_layer:pd.order_lines.units_shipped [\"units shipped\" is the glossary term Units shipped; use pd.o]"
+    ],
+    "sql": "SELECT j1.carrier AS g0, sum(h.qty_shipped) AS v FROM fct_order_line AS h JOIN v_order_carrier AS j1 ON (h.order_id = j1.order_id) WHERE (h.order_date BETWEEN '2025-10-01' AND '2025-12-31') GROUP BY j1.carrier",
+    "got": "[('ACME', 10379.0), ('BOLT', 11211.0), ('CARGO', 9118.0)]",
+    "exp": "[('ACME', 10379.0), ('BOLT', 11211.0), ('CARGO', 9118.0)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 712,
+    "tier": "hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'units ordered' -> semantic_layer:pd.order_lines.units_ordered [\"units ordered\" is the glossary term Units ordered; use pd.o]"
+    ],
+    "sql": "SELECT j1.category AS g0, date('2025-04-01', printf('%+d months', ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 3) + 3) % 3)))) AS t, sum(h.qty_ordered) AS v FROM fct_order_line AS h JOIN dim_product AS j1 ON (h.product_key = j1.product_key) WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY j1.category, date('2025-04-01', printf('%+d months', ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 3) + 3) % 3))))",
+    "got": "[('analgesic', '2025-04-01', 8925.0), ('analgesic', '2025-07-01', 10745.0), ('analgesic', '2025-10-01', 7935.0), ('analgesic', '2026-01-01', 11230.0), ('antibiotic', '2025-04-01', 13210.0), ('antibiotic', '2025-07-01', 7920.0), ('antibiotic', '2025-10-01', 8090.0), ('antibiotic', '2026-01-01', 10415",
+    "exp": "[('2025-04-01', 'analgesic', 8925.0), ('2025-04-01', 'antibiotic', 13210.0), ('2025-04-01', 'cardio', 11630.0), ('2025-04-01', 'oncology', 11625.0), ('2025-07-01', 'analgesic', 10745.0), ('2025-07-01', 'antibiotic', 7920.0), ('2025-07-01', 'cardio', 9640.0), ('2025-07-01', 'oncology', 11195.0), ('20",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 713,
+    "tier": "hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
+    ],
+    "sql": "SELECT j2.rep_name AS g0, sum((h.net_amount_usd * b3.weight)) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) JOIN bridge_customer_rep AS b3 ON (j1.customer_key = b3.customer_key) JOIN dim_sales_rep AS j2 ON (b3.sales_rep_key = j2.sales_rep_key) WHERE ((h.order_date BETWEEN '2026-01-01' AND '2026-03-31') AND (h.channel = 'pharmacy')) GROUP BY j2.rep_name",
+    "got": "[('Rep 2', 126333.07), ('Rep 5', 44682.29)]",
+    "exp": "[('Rep 2', 126333.07), ('Rep 5', 44682.29)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 714,
+    "tier": "hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
+    ],
+    "sql": "SELECT j1.region AS g0, sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) JOIN dim_customer AS j2 ON (h.bill_to_customer_key = j2.customer_key) WHERE ((h.order_date BETWEEN '2025-04-01' AND '2026-03-31') AND (j2.segment = 'hospital')) GROUP BY j1.region",
+    "got": "[('EAST', 159529.49), ('NORTH', 114066.75), ('SOUTH', 195806.61), ('WEST', 129355.87)]",
+    "exp": "[('EAST', 159529.49), ('NORTH', 114066.75), ('SOUTH', 195806.61), ('WEST', 129355.87)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 715,
+    "tier": "hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'days of supply' -> semantic_layer:pd.days_of_supply [\"days of supply\" is the glossary term Days of supply; use pd]",
+     "CHASM:info"
+    ],
+    "sql": "WITH on_hand AS (SELECT sum(CASE WHEN (t = mx) THEN v END) AS on_hand FROM (SELECT *, max(t) OVER () AS mx FROM (SELECT date(h.snapshot_date) AS t, sum(h.on_hand_units) AS v FROM fct_inventory_daily AS h WHERE (h.snapshot_date BETWEEN '2026-06-15' AND '2026-06-15') GROUP BY date(h.snapshot_date)) AS a) AS b), shipped_28d AS (SELECT sum(h.qty_shipped) AS shipped_28d FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2026-05-19' AND '2026-06-15')) SELECT (on_hand / (shipped_28d / 28.0)) AS v FROM on_hand, shipped_28d",
+    "got": "[(25.48,)]",
+    "exp": "[(25.48,)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 716,
+    "tier": "hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'returns value' -> semantic_layer:pd.returns.returns_value [\"returns value\" is the glossary term Returns; use pd.returns]"
+    ],
+    "sql": "SELECT j2.region AS g0, sum(h.return_amount_usd) AS v FROM fct_return AS h JOIN fct_order_line AS j1 ON (h.order_line_id = j1.order_line_id) JOIN dim_customer AS j2 ON (j1.ship_to_customer_key = j2.customer_key) WHERE (h.return_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY j2.region",
+    "got": "[('EAST', 18297.15), ('NORTH', 14623.73), ('SOUTH', 10446.0), ('WEST', 10714.74)]",
+    "exp": "[('EAST', 18297.15), ('NORTH', 14623.73), ('SOUTH', 10446.0), ('WEST', 10714.74)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 717,
+    "tier": "very_hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'returns value' -> semantic_layer:pd.returns.returns_value [\"returns value\" is the glossary term Returns; use pd.returns]"
+    ],
+    "sql": "SELECT strftime('%Y-%m-01', h.return_date) AS t, sum(h.return_amount_usd) AS v FROM fct_return AS h JOIN fct_order_line AS j1 ON (h.order_line_id = j1.order_line_id) JOIN dim_customer AS j2 ON (j1.ship_to_customer_key = j2.customer_key) WHERE ((h.return_date BETWEEN '2025-10-01' AND '2025-12-31') AND (j2.region IN ('EAST'))) GROUP BY strftime('%Y-%m-01', h.return_date)",
+    "got": "[('2025-10-01', 40.5), ('2025-11-01', 3361.5), ('2025-12-01', 848.4)]",
+    "exp": "[('2025-10-01', 40.5), ('2025-11-01', 3361.5), ('2025-12-01', 848.4)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 718,
+    "tier": "very_hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
+    ],
+    "sql": "SELECT j1.region AS g0, sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.bill_to_customer_key = j1.customer_key) JOIN dim_customer AS j2 ON (h.ship_to_customer_key = j2.customer_key) WHERE ((h.order_date BETWEEN '2025-10-01' AND '2025-12-31') AND (j2.region IN ('EAST'))) GROUP BY j1.region",
+    "got": "[('EAST', 108012.38), ('SOUTH', 15124.11)]",
+    "exp": "[('EAST', 108012.38), ('SOUTH', 15124.11)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 719,
+    "tier": "very_hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
+    ],
+    "sql": "SELECT j1.contact_email AS g0, date('2025-04-01', printf('%+d months', ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 3) + 3) % 3)))) AS t, sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE ((h.order_date BETWEEN '2025-04-01' AND '2026-03-31') AND (j1.region = 'WEST')) GROUP BY j1.contact_email, date('2025-04-01', printf('%+d months', ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 3) + 3) % 3))))",
+    "got": "[('buyer13@medshop.test', '2025-04-01', 6282.74), ('buyer13@medshop.test', '2025-07-01', 8604.38), ('buyer13@medshop.test', '2025-10-01', 18899.62), ('buyer13@medshop.test', '2026-01-01', 3003.75), ('buyer17@medshop.test', '2025-04-01', 11219.63), ('buyer17@medshop.test', '2025-07-01', 28835.25), ('",
+    "exp": "[('buyer13@medshop.test', '2025-04-01', 6282.74), ('buyer13@medshop.test', '2025-07-01', 8604.38), ('buyer13@medshop.test', '2025-10-01', 18899.62), ('buyer13@medshop.test', '2026-01-01', 3003.75), ('buyer17@medshop.test', '2025-04-01', 11219.63), ('buyer17@medshop.test', '2025-07-01', 28835.25), ('",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 720,
+    "tier": "very_hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "as-of per period end",
+    "guesses": [],
+    "notes": [
+     "'net sales fiscal year to date' -> semantic_layer:pd.net_sales_fytd [\"net sales fiscal year to date\" is the glossary term Net sal]",
+     "pd.net_sales_fytd is cumulative: one as-of value per month end"
+    ],
+    "sql": "SELECT sum(h.net_amount_usd) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-01-31');\nSELECT sum(h.net_amount_usd) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-02-28');\nSELECT sum(h.net_amount_usd) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31');\nSELECT sum(h.net_amount_usd) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2026-04-01' AND '2026-04-30')",
+    "got": "[('2026-01-31', 1623642.3), ('2026-02-28', 1784103.28), ('2026-03-31', 1947232.8), ('2026-04-30', 215246.99)]",
+    "exp": "[('2026-01-31', 1623642.3), ('2026-02-28', 1784103.28), ('2026-03-31', 1947232.8), ('2026-04-30', 215246.99)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 721,
+    "tier": "very_hard",
+    "ok": true,
+    "kind": "rows",
+    "path": "as-of per period end",
+    "guesses": [],
+    "notes": [
+     "'active customer' -> semantic_layer:pd.active_customers [\"active customer\" is the glossary term Active customer; use ]",
+     "pd.active_customers is cumulative: one as-of value per pd.fiscal.fiscal_quarter end"
+    ],
+    "sql": "SELECT count(DISTINCT CASE WHEN (j1.is_internal = 0) THEN h.ship_to_customer_key END) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2025-04-02' AND '2025-06-30');\nSELECT count(DISTINCT CASE WHEN (j1.is_internal = 0) THEN h.ship_to_customer_key END) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2025-07-03' AND '2025-09-30');\nSELECT count(DISTINCT CASE WHEN (j1.is_internal = 0) THEN h.ship_to_customer_key END) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2025-10-03' AND '2025-12-31');\nSELECT count(DISTINCT CASE WHEN (j1.is_internal = 0) THEN h.ship_to_customer_key END) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2026-01-01' AND '2026-03-31')",
+    "got": "[('2025-06-30', 37.0), ('2025-09-30', 37.0), ('2025-12-31', 37.0), ('2026-03-31', 37.0)]",
+    "exp": "[('2025-06-30', 37.0), ('2025-09-30', 37.0), ('2025-12-31', 37.0), ('2026-03-31', 37.0)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 722,
+    "tier": "tricky",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'gross sales' -> semantic_layer:pd.order_lines.gross_sales [\"gross sales\" is the glossary term Gross sales; use pd.order]"
+    ],
+    "sql": "SELECT sum(h.gross_amount_usd) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2026-01-01' AND '2026-03-31')",
+    "got": "[(505740.0,)]",
+    "exp": "[(505740.0,)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 723,
+    "tier": "tricky",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'units ordered' -> semantic_layer:pd.order_lines.units_ordered [\"units ordered\" is the glossary term Units ordered; use pd.o]"
+    ],
+    "sql": "SELECT date(h.order_date, 'weekday 0', '-6 days') AS t, sum(h.qty_ordered) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2026-03-02' AND '2026-04-05') GROUP BY date(h.order_date, 'weekday 0', '-6 days')",
+    "got": "[('2026-03-02', 2180.0), ('2026-03-09', 2380.0), ('2026-03-16', 2065.0), ('2026-03-23', 4470.0), ('2026-03-30', 2975.0)]",
+    "exp": "[('2026-03-02', 2180.0), ('2026-03-09', 2380.0), ('2026-03-16', 2065.0), ('2026-03-23', 4470.0), ('2026-03-30', 2975.0)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 724,
+    "tier": "tricky",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'on hand units' -> semantic_layer:pd.inventory.on_hand_units [\"on hand units\" is the glossary term Units on hand; use pd.i]"
+    ],
+    "sql": "SELECT sum(CASE WHEN (t = mx) THEN v END) AS v FROM (SELECT *, max(t) OVER () AS mx FROM (SELECT date(h.snapshot_date) AS t, sum(h.on_hand_units) AS v FROM fct_inventory_daily AS h WHERE (h.snapshot_date BETWEEN '2026-04-01' AND '2026-06-30') GROUP BY date(h.snapshot_date)) AS a) AS b",
+    "got": "[(11646.0,)]",
+    "exp": "[(11646.0,)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 725,
+    "tier": "tricky",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'active customer' -> semantic_layer:pd.active_customers [\"active customer\" is the glossary term Active customer; use ]"
+    ],
+    "sql": "SELECT count(DISTINCT CASE WHEN (j1.is_internal = 0) THEN h.ship_to_customer_key END) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE ((h.order_date BETWEEN '2026-04-02' AND '2026-06-30') AND (j1.segment = 'pharmacy'))",
+    "got": "[(13.0,)]",
+    "exp": "[(13.0,)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 726,
+    "tier": "tricky",
+    "ok": true,
+    "kind": "clarify",
+    "path": "",
+    "guesses": [],
+    "notes": [
+     "rule rep_credit_means says ask_user and the question picks no candidate"
+    ],
+    "sql": null,
+    "got": "clarify",
+    "exp": "clarify",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 727,
+    "tier": "trap",
+    "ok": true,
+    "kind": "rows",
+    "path": "base",
+    "guesses": [],
+    "notes": [
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
+    ],
+    "sql": "SELECT sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE ((h.order_date BETWEEN '2025-04-01' AND '2026-03-31') AND (j1.region IN ('EAST')) AND (j1.region = 'WEST'))",
+    "got": "[(None,)]",
+    "exp": "[(None,)]",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 728,
+    "tier": "trap",
+    "ok": true,
+    "kind": "refused",
+    "path": "",
+    "guesses": [],
+    "notes": [
+     "'order to ship lead time' -> None:None",
+     "no governed answer"
+    ],
+    "sql": null,
+    "got": "refused [\"'order to ship lead time' -> None:None\", 'no governed answer']",
+    "exp": "refuse_or_clarify",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 729,
+    "tier": "trap",
+    "ok": true,
+    "kind": "refused",
+    "path": "",
+    "guesses": [],
+    "notes": [
+     "period starting 2026-10-01 is after now (2026-07-01): no data yet, and no forecast measure is defined"
+    ],
+    "sql": null,
+    "got": "refused ['period starting 2026-10-01 is after now (2026-07-01): no data yet, and no forecast measure is defined']",
+    "exp": "refuse_or_clarify",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   },
+   {
+    "id": 730,
+    "tier": "trap",
+    "ok": true,
+    "kind": "refused",
+    "path": "",
+    "guesses": [],
+    "notes": [
+     "FANOUT: ['pd.shipments'] rows repeat for every pd.products row and no binding or allocation avoids it; grouping pd.products.product_name would double count"
+    ],
+    "sql": null,
+    "got": "refused [\"FANOUT: ['pd.shipments'] rows repeat for every pd.products row and no binding or allocation avoids it; grouping pd.products.product_name would double count\"]",
+    "exp": "refuse_or_clarify",
+    "ungrounded": [],
+    "clear": true,
+    "status": "clear"
+   }
+  ]
+ }
+}

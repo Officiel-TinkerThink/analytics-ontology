@@ -75,6 +75,31 @@ P = {
 MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 
+_CONNECT = {'in', 'of', 'the', 'starting', 'for', 'at', 'to', 'by', 'per', 'each'}
+
+
+def _composed(g, ph, spec):
+    """Scorer v3 (round 2): a phrase made of grounded parts that agree.
+    (a) 'VALUE ROLE': VALUE is a value of a member whose model is ROLE's model,
+        e.g. 'hospital bill-to' = value of pd.bill_to.segment + model pd.bill_to.
+    (b) a period phrase: it contains the label of one of the question's period
+        selectors and every other word is found in the graph or is a connective,
+        e.g. 'weeks starting in March 2026'. The selector itself is checked below."""
+    words = ph.split()
+    for i in range(1, len(words)):
+        val, role = ' '.join(words[:i]), ' '.join(words[i:])
+        models = {h['node'] for h in g.find(role) if h['type'] == 'model'}
+        if models and any(h['how'] == 'value' and h['node'].rsplit('.', 1)[0] in models for h in g.find(val)):
+            return True
+    for sel in spec.get('per', ()):
+        lab = str(sel[1])
+        if len(sel) == 2 and lab in ph and g.find(lab):
+            rest = ph.replace(lab, ' ').split()
+            if rest and all(w.lower() in _CONNECT or g.find(w) for w in rest):
+                return True
+    return False
+
+
 def ground(g, conn, q, spec):
     """(ungrounded phrases, derived window or None, window issue or None)."""
     miss = []
@@ -89,6 +114,8 @@ def ground(g, conn, q, spec):
             continue
         if 'rule' in spec and any(r.name == spec['rule'][0] and any(c.alias == spec['rule'][1] and ph.lower() in (c.when or '').lower()
                                                                      for c in r.candidates) for r in g.cat.doc.disambiguation_rules):
+            continue
+        if _composed(g, ph, spec):
             continue
         if ph in ('as of', 'Monday start', 'month-end', 'field rep', 'end of May 2026'):
             alt = {'as of': 'as of date', 'Monday start': 'week', 'month-end': 'month end', 'field rep': 'field_reps',

@@ -124,8 +124,8 @@ data_sources:
         - accounts
       - kind: table
         name: dim_product
-        description: 'Product history, slowly changing (type 2): one row per product per version. Three products changed category on 2025-10-01,
-          so they have two versions. product_key identifies a version; product_id identifies the product.'
+        description: 'Product history, slowly changing (type 2): one row per product per version. Four products (P03, P06, P09 and P12) changed
+          category on 2025-10-01, so they have two versions. product_key identifies a version; product_id identifies the product.'
         columns:
         - name: product_key
           data_type: int64
@@ -763,8 +763,9 @@ user_attributes:
   description: Regions a field rep covers.
 access_policies:
 - name: reps_see_own_region
-  description: Field reps see only ship-to customers in their regions, and so only the facts that reach those customers through their default
-    ship-to relationship (order lines through line_to_ship_to).
+  description: 'Field reps see only ship-to customers in their regions, and so only the facts that reach those customers through default relationships
+    without fan-out: order lines (line_to_ship_to), returns (return_to_line, then line_to_ship_to) and shipments (to their order, then order_to_ship_to).
+    A fact with no such path, such as stock, is refused to field reps: the rule cannot be checked on it.'
   principals:
   - field_reps
   applies_to:
@@ -1005,7 +1006,7 @@ projects:
       agg_time_dimension: pd.order_lines.order_date
     - kind: base_measure
       name: order_count
-      label: Orders
+      label: Order count
       description: Distinct orders.
       function: count
       value:
@@ -1018,13 +1019,24 @@ projects:
       agg_time_dimension: pd.order_lines.order_date
     - kind: base_measure
       name: order_line_count
-      label: Order lines
+      label: Order line count
       description: Order lines.
       function: count
       value:
         kind: column_ref
         column: order_line_id
       unit: lines
+      agg_time_dimension: pd.order_lines.order_date
+    - kind: base_measure
+      name: billed_customers
+      label: Billed customers
+      description: Distinct bill-to accounts invoiced for at least one order line in the period (internal accounts included).
+      function: count
+      value:
+        kind: column_ref
+        column: bill_to_customer_key
+      unit: customers
+      distinct: true
       agg_time_dimension: pd.order_lines.order_date
     - kind: base_measure
       name: buying_customers
@@ -1144,7 +1156,7 @@ projects:
       agg_time_dimension: pd.shipments.ship_date
     - kind: base_measure
       name: shipment_count
-      label: Shipments
+      label: Shipment count
       description: Number of shipments.
       function: count
       value:
@@ -1229,7 +1241,7 @@ projects:
       agg_time_dimension: pd.returns.return_date
     - kind: base_measure
       name: return_count
-      label: Returns
+      label: Return count
       description: Number of returns.
       function: count
       value:
@@ -1893,6 +1905,33 @@ projects:
       to_key:
         kind: semantic_ref
         target: pd.products.product
+  - name: order_to_ship_to
+    description: Order header to the account the goods go to (one per order). The path shipments use to reach ship-to customers.
+    from_model: pd.orders
+    to_model: pd.ship_to
+    cardinality: many_to_one
+    role: ship_to
+    is_default: true
+    keys:
+    - from_key:
+        kind: semantic_ref
+        target: pd.orders.ship_to_customer
+      to_key:
+        kind: semantic_ref
+        target: pd.ship_to.customer
+  - name: order_to_bill_to
+    description: Order header to the account that pays (one per order).
+    from_model: pd.orders
+    to_model: pd.bill_to
+    cardinality: many_to_one
+    role: bill_to
+    keys:
+    - from_key:
+        kind: semantic_ref
+        target: pd.orders.bill_to_customer
+      to_key:
+        kind: semantic_ref
+        target: pd.bill_to.customer
   - name: line_to_order
     description: Order line to its order header.
     from_model: pd.order_lines
@@ -2880,6 +2919,8 @@ glossary:
   scheme: sales
   related:
   - order_count
+  scope_note: 'No governed measure: read it from the certified gold tables (customer or region per month), never from the deprecated legacy table.
+    A glossary term cannot bind a physical column yet (class model gap).'
   stewardship:
     owner: finance_lead
     lifecycle:
@@ -3120,8 +3161,8 @@ glossary:
 - kind: glossary_term
   name: days_of_supply
   label: Days of supply
-  definition: 'How many days current stock lasts at the average daily shipment rate of the trailing 28 days: units on hand on the as-of date divided
-    by (units shipped in the 28 days ending that day / 28).'
+  definition: 'How many days current stock lasts at the average daily units shipped over the trailing 28 days: units on hand on the as-of date
+    divided by (units shipped in the 28 days ending that day / 28). Units shipped are reported on the order date, so the 28 days are order dates.'
   scheme: sales
   bindings:
   - target: pd.measures.days_of_supply
@@ -3349,6 +3390,35 @@ glossary:
         model_id: claude
       drafted_at: '2026-12-13T18:00:00+00:00'
 - kind: glossary_term
+  name: billed_customer
+  label: Billed customer
+  definition: A bill-to account invoiced for at least one order line in the period, internal accounts included.
+  scheme: sales
+  bindings:
+  - target: pd.order_lines.billed_customers
+    match: exact
+  synonyms:
+  - invoiced accounts
+  - billed accounts
+  - bill-to customer count
+  broader:
+  - customer
+  not_to_be_confused_with:
+  - term: buying_customer
+    difference: 'Buying customers count ship-to accounts: the accounts the goods go to.'
+  stewardship:
+    owner: finance_lead
+    lifecycle:
+      status: in_review
+    authorship:
+      definition_origin: ai_drafted
+      documentation_origin: ai_drafted
+      drafted_by:
+        actor_type: ai_agent
+        principal: studio_ai
+        model_id: claude
+      drafted_at: '2026-12-13T18:00:00+00:00'
+- kind: glossary_term
   name: buying_customer
   label: Buying customer
   definition: A ship-to account with at least one order line in the period, internal accounts included.
@@ -3415,10 +3485,15 @@ glossary:
   bindings:
   - target: pd.ship_to.contact_email
     match: exact
+    note: 'default: the account the goods go to'
+  - target: pd.bill_to.contact_email
+    match: exact
+    note: the account that pays
   synonyms:
   - email
   - contact emails
   - buyer email
+  scope_note: Masked to its domain for both roles except for the privacy office.
   stewardship:
     owner: finance_lead
     lifecycle:
@@ -3502,8 +3577,8 @@ glossary:
 - kind: glossary_term
   name: product_category
   label: Product category
-  definition: 'Therapeutic category of a product: analgesic, antibiotic, cardio, oncology. Three products changed category on 2025-10-01, so ask
-    or say whether today''s or the one recorded at the time of sale.'
+  definition: 'Therapeutic category of a product: analgesic, antibiotic, cardio, oncology. Four products (P03, P06, P09 and P12) changed category
+    on 2025-10-01, so ask or say whether today''s or the one recorded at the time of sale.'
   scheme: sales
   synonyms:
   - category
@@ -3807,6 +3882,30 @@ glossary:
         model_id: claude
       drafted_at: '2026-12-13T18:00:00+00:00'
 - kind: glossary_term
+  name: calendar_quarter
+  label: Calendar quarter
+  definition: 'Three calendar months: Q1 January to March, Q2 April to June, Q3 July to September, Q4 October to December, named by the calendar
+    year. Used only when the question says calendar quarter; a bare quarter is fiscal.'
+  scheme: time
+  synonyms:
+  - calendar quarter
+  related:
+  - fiscal_quarter
+  examples:
+  - calendar Q4 2025 = 2025-10-01 to 2025-12-31
+  stewardship:
+    owner: finance_lead
+    lifecycle:
+      status: in_review
+    authorship:
+      definition_origin: ai_drafted
+      documentation_origin: ai_drafted
+      drafted_by:
+        actor_type: ai_agent
+        principal: studio_ai
+        model_id: claude
+      drafted_at: '2026-12-13T18:00:00+00:00'
+- kind: glossary_term
   name: month_end
   label: Month end
   definition: The last day of a calendar month; month-end stock is the snapshot on that day.
@@ -3975,8 +4074,8 @@ disambiguation_rules:
     target: fiscal_quarter
     when: 'By default: the company reports in fiscal quarters.'
   - alias: calendar
-    target: month
-    when: The question says calendar quarter (three calendar months).
+    target: calendar_quarter
+    when: The question says calendar quarter (January to March, and so on).
   default: fiscal
   on_ambiguity: use_default_and_state
 ranking_policies:
