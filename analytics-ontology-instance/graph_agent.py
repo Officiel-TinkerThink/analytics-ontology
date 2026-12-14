@@ -11,6 +11,18 @@ and overrides only the places that used to guess:
   * fallback filters        -> question phrases grounded as lookup values, then
                                walked to the gold table's columns by lineage edges
 
+Round 1 of the held-out set added (agent gaps, not instance gaps):
+  * question filters        -> dim_filters values checked against the member's
+                               column, applied like row filters (skip a rollup
+                               that does not store the column); a filter that
+                               fixes a row-varying unit to one value removes the
+                               need to split by it
+  * masks keep the grain    -> group by the raw value, show the masked one
+  * fan-out                 -> a grouping that would repeat measure rows is
+                               re-bound through the glossary term to a binding
+                               reached without fan-out, or refused
+  * custom grains           -> signed month offsets (periods before the origin)
+
 Every decision appends (decision, evidence) to self.evidence. Anything it still
 has to infer goes to self.guesses, exactly like the old agent.
 """
@@ -25,7 +37,8 @@ import pathlib
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'reviews' / 'round4' / 'e2e'))
 sys.path.insert(0, str(HERE))
-from agent import Answerer, Outcome, _lit  # noqa: E402
+from agent import Answerer, Outcome, _lit, NOW  # noqa: E402
+from canonical_model.functions import fanout_safe  # noqa: E402
 from ontology_graph import OntologyGraph  # noqa: E402
 
 
@@ -37,6 +50,16 @@ class _CatProxy:
 
     def __getattr__(self, name):
         return getattr(self._cat, name)
+
+    def check_semantic_query(self, qr):
+        out = []
+        for f in self._cat.check_semantic_query(qr):
+            fixed = [m for m in self._agent._fixed if m in f.message]
+            if f.rule == 'UNIT' and fixed:
+                self._agent.evidence.append(('no split by unit', f'question filter fixes {fixed[0]} to one value'))
+                continue
+            out.append(f)
+        return out
 
     def choose_rollup(self, qr):
         ch = self._cat.choose_rollup(qr)
@@ -73,10 +96,76 @@ class GraphAnswerer(Answerer):
         self.evidence: list[tuple[str, str]] = []
         self._rf: list[dict] = []
         self._q: dict = {}
+        self._fixed: set = set()
+        self._qf: list[dict] = []
+        self.mask_keeps_grain = True
 
     def answer(self, conn, q):
-        self.evidence, self._rf, self._q = [], [], q
+        self.evidence, self._rf, self._q, self._fixed, self._qf = [], [], q, set(), []
+        self.guesses = []
+        q = dict(q)
+        # question filters: the value must be one of the member's values
+        for path, val in q.get('dim_filters', ()):
+            mem = self.obj(path)
+            col = mem.expression.column
+            model = self.model_of(path)
+            tbl = self.table(model)
+            if not conn.execute(f"SELECT 1 FROM {tbl} WHERE {col} = ? LIMIT 1", (val,)).fetchone():
+                return Outcome('clarify', clarify=f'{val!r} is not a value of {path}', notes=[f'filter value {val!r} not found'])
+            self._qf.append(dict(model=model, column=col, member=path.rsplit('.', 1)[1], sql=f"{col} = {_lit(val)}",
+                                 policy='question filter'))
+            self._fixed.add(path)
+            self.evidence.append((f'filter {path} = {val!r}', f'value present in {tbl}.{col}'))
+        # fan-out: re-bind a grouping through its glossary term, or refuse
+        gb = list(q.get('group_by', ()))
+        homes = []
+        for c in q.get('concepts', ()):
+            r = self._real.resolve_concept(c, principal=q.get('principal'), grain=q.get('ask_grain'),
+                                           entities=tuple(q.get("ask_entities", ())), now=NOW, ranking=q.get("ranking"))
+            if r.answer and r.tier == 'semantic_layer':
+                o = self.obj(r.answer)
+                if 'measure' in getattr(o, 'kind', ''):
+                    homes += [(self._real.path_of(b), b) for b in self._real._base_measures(o)]
+        new_gb = []
+        for d, via in gb:
+            dm = self.model_of(d)
+            bad = []
+            for bp, b in homes:
+                home = self.model_of(bp)
+                if home == dm or not self._real._reachable(home, dm):
+                    continue
+                many, weighted = self._real._fans_out(home, dm)
+                fn = self._real._function(b)
+                if many and not weighted and not (fn and fanout_safe(fn, b.distinct)):
+                    bad.append(home)
+            if not bad:
+                new_gb.append((d, via))
+                continue
+            alt = []
+            for t in self.doc.glossary:
+                tg = [b.target.ref for b in t.bindings or ()]
+                if d in tg:
+                    for x in tg:
+                        xm = self.model_of(x)
+                        if x != d and all(h == xm or (self._real._reachable(h, xm) and not self._real._fans_out(h, xm)[0]) for h in bad):
+                            alt.append((t.name, x))
+            if len(alt) == 1:
+                self.evidence.append((f'group by {alt[0][1]} instead of {d}',
+                                      f'{d} is on a to-many side of {sorted(set(bad))}; glossary term {alt[0][0]} also binds {alt[0][1]}, reached without fan-out'))
+                new_gb.append((alt[0][1], ()))
+                continue
+            return Outcome('refused', notes=[f'FANOUT: {sorted(set(bad))} rows repeat for every {dm} row and no binding or '
+                                             f'allocation avoids it; grouping {d} would double count'])
+        q['group_by'] = new_gb
         return super().answer(conn, q)
+
+    def grain_expr(self, colsql, grain):
+        out = super().grain_expr(colsql, grain)
+        if "'+' || " in out:                          # signed offset: periods before the origin too
+            head, n = out.split("'+' || ", 1)
+            n = n.rsplit(" || ' months')", 1)[0]
+            out = f"{head}printf('%+d months', {n}))"
+        return out
 
     # ------------------------------------------------------------ principals
     def _groups(self, principal):
@@ -150,6 +239,7 @@ class GraphAnswerer(Answerer):
                         return re.sub(rf'\b{re.escape(col)}\b', x, text)
                     masks.append(dict(member=p, sql=mk))
                     self.evidence.append((f'mask {p}', f'{pol.name}: expression_mask ({st.expression.dialect}) {text}'))
+        rfs = rfs + self._qf
         self._rf = rfs
         return rfs, masks
 

@@ -68,6 +68,10 @@ def run(label, cat, conn, agent):
     res = run_all(agent, conn)
     for r, q in zip(res, Q):
         miss, days, issue = C.ground(g, conn, q, spec_of(q))
+        if r['ok'] and r['kind'] in ('refused', 'clarify'):
+            # asking back or refusing about a thing the instance does not have: the
+            # missing phrase is the reason, not a gap (scorer v2, applied to every round)
+            miss = [m for m in miss if m.startswith('period ') or m.startswith('rule ')]
         r['ungrounded'] = miss + ([issue] if issue else [])
         r['clear'] = bool(r['ok'] and not r['guesses'] and not r['ungrounded'])
         r['status'] = 'clear' if r['clear'] else ('right but assumed' if r['ok'] else 'wrong')

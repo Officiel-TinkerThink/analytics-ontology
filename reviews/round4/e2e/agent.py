@@ -230,12 +230,12 @@ class Agent:
         for i, (d, via) in enumerate(dims):
             m = self.model_of(d)
             a = 'h' if m == home else (add_path(m, via) if via else alias_of(m))
-            expr = f"{a}.{self.col(d)}"
+            expr = raw = f"{a}.{self.col(d)}"
             for mk in masks:
                 if mk['member'] == d:
                     expr = mk['sql'](expr)
             sel.append(f"{expr} AS g{i}")
-            grp.append(expr)
+            grp.append(raw if getattr(self, 'mask_keeps_grain', False) else expr)
         if time is not None:
             tcol, grain = time
             texpr = self.grain_expr(f"h.{tcol}", grain)

@@ -105,7 +105,8 @@ data_sources:
         - name: is_internal
           data_type: boolean
           nullable: true
-          description: True for the company's own internal accounts (3 accounts); they are excluded from customer counts such as active customers.
+          description: True for the company's own internal accounts (3 accounts); they are excluded from active customers; buying customers and
+            every sales total include them.
         - name: contact_email
           data_type: string
           nullable: true
@@ -462,6 +463,36 @@ data_sources:
         synonyms:
         - shipments
         - deliveries
+      - kind: view
+        name: v_order_carrier
+        description: 'One row per order: the carrier that moved it. Every shipment of an order uses the same carrier, so this is a property of
+          the order, and order lines join to it without fan-out.'
+        definition_sql: select distinct order_id, carrier from fct_shipment
+        columns:
+        - name: order_id
+          data_type: int64
+          nullable: false
+          description: The order. Unique in this view.
+        - name: carrier
+          data_type: string
+          nullable: true
+          description: Carrier of the order. One of ACME, BOLT, CARGO.
+        keys:
+        - name: pk_v_order_carrier
+          key_kind: primary
+          columns:
+          - order_id
+          enforced: false
+          rely: true
+        - name: fk_order_carrier_order
+          key_kind: foreign
+          columns:
+          - order_id
+          referenced_relation: warehouse.dw.mart.fct_order
+          referenced_columns:
+          - order_id
+          enforced: false
+          rely: true
       - kind: table
         name: fct_return
         description: One row per customer return against an order line.
@@ -1121,6 +1152,36 @@ projects:
         column: shipment_id
       unit: shipments
       agg_time_dimension: pd.shipments.ship_date
+  - name: order_carriers
+    label: Order carrier
+    description: The carrier of each order (one per order). Use it to split order or order-line measures by carrier; shipment measures use the
+      shipment's own carrier.
+    source:
+      kind: relation_source
+      relation: warehouse.dw.mart.v_order_carrier
+    primary_entity: pd.order_carriers.order
+    fields:
+    - kind: entity
+      name: order
+      entity_type: primary
+      description: One order.
+      expression:
+        kind: column_ref
+        column: order_id
+    - kind: dimension
+      name: carrier
+      description: Carrier of the order.
+      expression:
+        kind: column_ref
+        column: carrier
+      label: Order carrier
+      value_domain:
+        kind: enum_domain
+        is_complete: true
+        values:
+        - value: ACME
+        - value: BOLT
+        - value: CARGO
   - name: returns
     label: Returns
     description: Customer returns against order lines.
@@ -1310,7 +1371,7 @@ projects:
         kind: column_ref
         column: customer_name
       synonyms:
-      - customer
+      - account name
       value_domain:
         kind: lookup_domain
         relation: warehouse.dw.mart.dim_customer
@@ -1435,7 +1496,7 @@ projects:
         kind: column_ref
         column: customer_name
       synonyms:
-      - customer
+      - account name
       value_domain:
         kind: lookup_domain
         relation: warehouse.dw.mart.dim_customer
@@ -1583,7 +1644,6 @@ projects:
         - value: oncology
       synonyms:
       - current category
-      - product category
     - kind: dimension
       name: product_name
       description: Product name.
@@ -1845,6 +1905,18 @@ projects:
       to_key:
         kind: semantic_ref
         target: pd.orders.order
+  - name: line_to_order_carrier
+    description: 'Order line to its order''s carrier (one per order): no fan-out.'
+    from_model: pd.order_lines
+    to_model: pd.order_carriers
+    cardinality: many_to_one
+    keys:
+    - from_key:
+        kind: semantic_ref
+        target: pd.order_lines.order
+      to_key:
+        kind: semantic_ref
+        target: pd.order_carriers.order
   - name: order_to_shipments
     description: 'Order to its shipments (one or two): joining repeats order lines.'
     from_model: pd.orders
@@ -2194,6 +2266,16 @@ lineage:
     text: strftime('%Y-%m-01', order_date)
     dialect: sqlite
 - kind: lineage_edge
+  source: warehouse.dw.mart.fct_shipment.order_id
+  target: warehouse.dw.mart.v_order_carrier.order_id
+  transformation: identity
+  origin: declared
+- kind: lineage_edge
+  source: warehouse.dw.mart.fct_shipment.carrier
+  target: warehouse.dw.mart.v_order_carrier.carrier
+  transformation: identity
+  origin: declared
+- kind: lineage_edge
   source: warehouse.dw.mart.fct_shipment.shipment_id
   target: warehouse.dw.mart.legacy_customer_activity.order_frequency
   transformation: aggregation
@@ -2397,7 +2479,7 @@ glossary:
 - kind: glossary_term
   name: gross_sales
   label: Gross sales
-  definition: Invoiced value at list price before discounts and returns, in USD.
+  definition: Invoiced value at list price before discounts, in USD. No sales measure subtracts returns; returns have their own measure.
   scheme: sales
   bindings:
   - target: pd.order_lines.gross_sales
@@ -2912,8 +2994,12 @@ glossary:
   definition: The logistics company that moved a shipment; all shipments of an order use the same carrier.
   scheme: sales
   bindings:
+  - target: pd.order_carriers.carrier
+    match: exact
+    note: 'per order: for order and order-line measures'
   - target: pd.shipments.carrier
     match: exact
+    note: 'per shipment: for shipment measures'
   synonyms:
   - shipper
   scope_note: 'Sales by carrier: credit each order''s net sales once to its carrier, never once per shipment.'
@@ -2940,7 +3026,8 @@ glossary:
   synonyms:
   - freight cost
   - freight
-  scope_note: 'Reported on ship date, sales on order date: combine per period, each on its own date.'
+  scope_note: 'Reported on ship date, sales on order date: combine per period, each on its own date. It belongs to the whole shipment: there is
+    no rule to split it across order lines or products, so shipping cost by order line or by product is not answerable.'
   stewardship:
     owner: finance_lead
     lifecycle:
@@ -3241,7 +3328,7 @@ glossary:
 - kind: glossary_term
   name: internal_account
   label: Internal account
-  definition: The company's own accounts (3); excluded from governed customer counts.
+  definition: The company's own accounts (3). They are excluded from active customers; buying customers and every sales total include them.
   scheme: sales
   bindings:
   - target: pd.ship_to.internal_customers
@@ -3354,6 +3441,28 @@ glossary:
     match: exact
   synonyms:
   - sales channel
+  stewardship:
+    owner: finance_lead
+    lifecycle:
+      status: in_review
+    authorship:
+      definition_origin: ai_drafted
+      documentation_origin: ai_drafted
+      drafted_by:
+        actor_type: ai_agent
+        principal: studio_ai
+        model_id: claude
+      drafted_at: '2026-12-13T18:00:00+00:00'
+- kind: glossary_term
+  name: product_name
+  label: Product name
+  definition: The product's name; it is the same in every version of the product.
+  scheme: sales
+  bindings:
+  - target: pd.products.product_name
+    match: exact
+  synonyms:
+  - product names
   stewardship:
     owner: finance_lead
     lifecycle:
@@ -3780,6 +3889,8 @@ disambiguation_rules:
   on_ambiguity: use_default_and_state
 - kind: disambiguation_rule
   name: customer_means
+  description: 'The bare word customer(s). A longer phrase owned by another rule or term wins: ''our customers'' (customer_sales_role), ''customers
+    who bought'' (buying customer), ''active customers'' (active customer).'
   phrases:
   - customer
   - customers

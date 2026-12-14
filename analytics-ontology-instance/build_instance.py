@@ -169,7 +169,7 @@ relations = [
         c("customer_name", "string", "Display name of the account."),
         c("region", "string", f"Sales region the account belongs to. One of {', '.join(REG)}.", synonyms=["sales region", "territory"]),
         c("segment", "string", f"Kind of account. One of {', '.join(SEG)}.", synonyms=["customer type"]),
-        c("is_internal", "boolean", "True for the company's own internal accounts (3 accounts); they are excluded from customer counts such as active customers."),
+        c("is_internal", "boolean", "True for the company's own internal accounts (3 accounts); they are excluded from active customers; buying customers and every sales total include them."),
         c("contact_email", "string", "Buyer contact email. Personal data: masked to its domain for everyone except the privacy office."),
     ], [pk("dim_customer", "customer_key")], synonyms=["customers", "accounts"]),
     table("dim_product", "Product history, slowly changing (type 2): one row per product per version. Three products "
@@ -234,6 +234,12 @@ relations = [
         c("carrier", "string", f"Carrier that moved the shipment. One of {', '.join(CAR)}; every shipment of an order uses the same carrier."),
         c("shipping_cost_usd", "decimal(18,2)", "Freight cost of the shipment, in USD.", unit=USD),
     ], [pk("fct_shipment", "shipment_id"), fk("fk_shipment_order", ["order_id"], "fct_order", ["order_id"])], synonyms=["shipments", "deliveries"]),
+    {"kind": "view", "name": "v_order_carrier", "description": "One row per order: the carrier that moved it. Every shipment "
+     "of an order uses the same carrier, so this is a property of the order, and order lines join to it without fan-out.",
+     "definition_sql": "select distinct order_id, carrier from fct_shipment",
+     "columns": [c("order_id", "int64", "The order. Unique in this view.", nullable=False),
+                 c("carrier", "string", f"Carrier of the order. One of {', '.join(CAR)}.")],
+     "keys": [pk("v_order_carrier", "order_id"), fk("fk_order_carrier_order", ["order_id"], "fct_order", ["order_id"])]},
     table("fct_return", "One row per customer return against an order line.", [
         c("return_id", "int64", "Return number. Primary key.", nullable=False),
         c("order_line_id", "int64", "The order line returned against."),
@@ -329,7 +335,7 @@ customer_fields = lambda role: [  # noqa: E731
     dim("region", "region", f"Sales region of the {role} account.", domain=enum(REG, LBL), synonyms=[f"{role} region", "territory"],
         dimension_type="geographic"),
     dim("segment", "segment", f"Kind of {role} account.", domain=enum(SEG), synonyms=["customer type", "account type"]),
-    dim("customer_name", "customer_name", f"Name of the {role} account, e.g. 'Customer 7'.", synonyms=["customer"],
+    dim("customer_name", "customer_name", f"Name of the {role} account, e.g. 'Customer 7'.", synonyms=["account name"],
         value_domain={"kind": "lookup_domain", "relation": T + "dim_customer", "value_column": "customer_name"}),
     dim("is_internal", "is_internal", "True for the company's own internal accounts.", dimension_type="boolean",
         domain=enum([True, False])),
@@ -360,6 +366,11 @@ models = [
              synonyms=["freight cost", "freight"], agg_time_dimension="pd.shipments.ship_date"),
         base("shipment_count", "Shipments", "Number of shipments.", "count", "shipment_id", "shipments",
              agg_time_dimension="pd.shipments.ship_date")]},
+    {"name": "order_carriers", "label": "Order carrier", "description": "The carrier of each order (one per order). Use it to "
+     "split order or order-line measures by carrier; shipment measures use the shipment's own carrier.",
+     "source": {"kind": "relation_source", "relation": T + "v_order_carrier"}, "primary_entity": "pd.order_carriers.order",
+     "fields": [ent("order", "order_id", "primary", "One order."),
+                dim("carrier", "carrier", "Carrier of the order.", domain=enum(CAR), label="Order carrier")]},
     {"name": "returns", "label": "Returns", "description": "Customer returns against order lines.",
      "source": {"kind": "relation_source", "relation": T + "fct_return"}, "primary_entity": "pd.returns.return",
      "default_time_dimension": "pd.returns.return_date", "fields": [
@@ -412,7 +423,7 @@ models = [
      "filters": [{"predicate": eq(cref("is_current"), lit(True))}],
      "fields": [
         ent("product", "product_id", "primary", "One product."),
-        dim("category", "category", "Today's category of the product.", domain=enum(CAT), synonyms=["current category", "product category"]),
+        dim("category", "category", "Today's category of the product.", domain=enum(CAT), synonyms=["current category"]),
         dim("product_name", "product_name", "Product name.", synonyms=["product"], samples=["Product 1", "Product 12"])]},
     {"name": "sales_reps", "label": "Sales reps", "description": "Sales representatives.",
      "source": {"kind": "relation_source", "relation": T + "dim_sales_rep"}, "primary_entity": "pd.sales_reps.sales_rep",
@@ -459,6 +470,9 @@ relationships = [
      "keys": [keypair("pd.order_lines.product", "pd.products.product")]},
     {"name": "line_to_order", "description": "Order line to its order header.", "from_model": "pd.order_lines", "to_model": "pd.orders",
      "cardinality": "many_to_one", "keys": [keypair("pd.order_lines.order", "pd.orders.order")]},
+    {"name": "line_to_order_carrier", "description": "Order line to its order's carrier (one per order): no fan-out.",
+     "from_model": "pd.order_lines", "to_model": "pd.order_carriers", "cardinality": "many_to_one",
+     "keys": [keypair("pd.order_lines.order", "pd.order_carriers.order")]},
     {"name": "order_to_shipments", "description": "Order to its shipments (one or two): joining repeats order lines.",
      "from_model": "pd.orders", "to_model": "pd.shipments", "cardinality": "one_to_many",
      "keys": [keypair("pd.orders.order", "pd.shipments.order")]},
@@ -555,6 +569,8 @@ lineage = [
     le(OL + "net_amount_usd", GR + "net_sales_usd", "aggregation", "round(sum(net_amount_usd), 2)"),
     le(T + "fct_order.ship_to_customer_key", LG + "customer_key", "rename"),
     le(T + "fct_order.order_date", LG + "activity_month", "expression", "strftime('%Y-%m-01', order_date)"),
+    le(T + "fct_shipment.order_id", T + "v_order_carrier.order_id", "identity"),
+    le(T + "fct_shipment.carrier", T + "v_order_carrier.carrier", "identity"),
     le(T + "fct_shipment.shipment_id", LG + "order_frequency", "aggregation", "count(shipment_id)  -- counts shipments, not orders"),
 ]
 # The same mapping one level up: which canonical MEMBER each stored rollup column holds.
@@ -635,7 +651,7 @@ def term(name, label, definition, *, binds=(), match="exact", synonyms=(), abbre
 glossary = [
     term("revenue", "Revenue", "An umbrella word for sales value. In finance reporting it means net sales.",
          synonyms=["sales", "turnover", "sales value"], scope_note="Never answer revenue without saying which measure was used."),
-    term("gross_sales", "Gross sales", "Invoiced value at list price before discounts and returns, in USD.",
+    term("gross_sales", "Gross sales", "Invoiced value at list price before discounts, in USD. No sales measure subtracts returns; returns have their own measure.",
          binds=["pd.order_lines.gross_sales"], broader=["revenue"], synonyms=["gross revenue"],
          confused=[("net_sales", "Net sales subtract discounts.")]),
     term("discount", "Discount", "Invoice discounts given on order lines, in USD.", binds=["pd.order_lines.discount_amount"],
@@ -681,10 +697,14 @@ glossary = [
     term("shipment", "Shipment", "One physical delivery of (part of) an order. An order may ship in two parts.", binds=["pd.shipments"],
          synonyms=["shipments", "delivery"]),
     term("carrier", "Carrier", "The logistics company that moved a shipment; all shipments of an order use the same carrier.",
-         binds=["pd.shipments.carrier"], synonyms=["shipper"],
+         binds=[{"target": "pd.order_carriers.carrier", "match": "exact", "note": "per order: for order and order-line measures"},
+                {"target": "pd.shipments.carrier", "match": "exact", "note": "per shipment: for shipment measures"}],
+         synonyms=["shipper"],
          scope_note="Sales by carrier: credit each order's net sales once to its carrier, never once per shipment."),
     term("shipping_cost", "Shipping cost", "Freight paid for shipments, in USD, reported on the ship date.",
-         binds=["pd.shipments.shipping_cost"], synonyms=["freight cost", "freight"], scope_note="Reported on ship date, sales on order date: combine per period, each on its own date."),
+         binds=["pd.shipments.shipping_cost"], synonyms=["freight cost", "freight"], scope_note="Reported on ship date, sales on order date: combine per period, each on its own date. It belongs to the "
+         "whole shipment: there is no rule to split it across order lines or products, so shipping cost by order line or by "
+         "product is not answerable."),
     term("inventory", "Inventory", "Stock held, snapshot daily per product.", binds=["pd.inventory"], synonyms=["stock"]),
     term("on_hand_units", "Units on hand", "Units in stock at the end of a period: the last day's snapshot, summed over products.",
          binds=["pd.inventory.on_hand_units"], broader=["inventory"], synonyms=["units on hand", "stock on hand", "month-end units on hand", "closing stock"],
@@ -710,7 +730,8 @@ glossary = [
     term("region", "Region", f"Sales region: {', '.join(REG)}. A sale's region is its ship-to customer's region unless the question says bill-to.",
          binds=[{"target": "pd.ship_to.region", "match": "exact", "note": "default role"}], synonyms=["sales region", "territory"]),
     term("customer_segment", "Customer segment", f"Kind of account: {', '.join(SEG)}.", binds=["pd.ship_to.segment"], synonyms=["segment", "customer type"]),
-    term("internal_account", "Internal account", "The company's own accounts (3); excluded from governed customer counts.",
+    term("internal_account", "Internal account", "The company's own accounts (3). They are excluded from active customers; "
+         "buying customers and every sales total include them.",
          binds=["pd.ship_to.internal_customers"], synonyms=["internal customer", "internal accounts"]),
     term("buying_customer", "Buying customer", "A ship-to account with at least one order line in the period, internal accounts included.",
          binds=["pd.order_lines.buying_customers"], broader=["customer"], synonyms=["customers who bought", "distinct customers who bought", "purchasing customer"],
@@ -721,6 +742,8 @@ glossary = [
     term("contact_email", "Contact email", "Buyer's email at the customer account. Personal data, shown masked to its domain.",
          binds=["pd.ship_to.contact_email"], synonyms=["email", "contact emails", "buyer email"], scheme="privacy"),
     term("channel", "Channel", f"Sales channel: {', '.join(CHN)}.", binds=["pd.order_lines.channel"], synonyms=["sales channel"]),
+    term("product_name", "Product name", "The product's name; it is the same in every version of the product.",
+         binds=["pd.products.product_name"], synonyms=["product names"]),
     term("product", "Product", "A product the company sells; it can change category over time.", binds=["pd.products"], synonyms=["products", "item", "SKU"]),
     term("product_category", "Product category", f"Therapeutic category of a product: {', '.join(CAT)}. Three products changed "
          "category on 2025-10-01, so ask or say whether today's or the one recorded at the time of sale.",
@@ -766,7 +789,9 @@ disambiguation = [
      "candidates": [{"alias": "net", "target": "net_sales", "when": "By default and whenever the question is about finance."},
                     {"alias": "gross", "target": "gross_sales", "when": "The question says gross or before discounts."}],
      "default": "net", "on_ambiguity": "use_default_and_state"},
-    {"kind": "disambiguation_rule", "name": "customer_means", "phrases": ["customer", "customers"],
+    {"kind": "disambiguation_rule", "name": "customer_means", "description": "The bare word customer(s). A longer phrase "
+     "owned by another rule or term wins: 'our customers' (customer_sales_role), 'customers who bought' (buying customer), "
+     "'active customers' (active customer).", "phrases": ["customer", "customers"],
      "candidates": [{"alias": "ship_to", "target": "pd.ship_to", "when": "The question is about deliveries, regions served, activity or sales by customer."},
                     {"alias": "bill_to", "target": "pd.bill_to", "when": "The question is about invoicing, credit or payment."}],
      "on_ambiguity": "ask_user"},

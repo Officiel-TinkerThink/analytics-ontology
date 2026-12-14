@@ -2,10 +2,10 @@
  "before": {
   "summary": {
    "label": "v4 instance + v4 agent",
-   "right": 28,
+   "right": 27,
    "clear": 1,
-   "assumed": 27,
-   "wrong": 3,
+   "assumed": 26,
+   "wrong": 4,
    "graph": {
     "nodes": 199,
     "edges": 384,
@@ -682,7 +682,7 @@
    },
    {
     "id": 29,
-    "ok": true,
+    "ok": false,
     "path": "base",
     "guesses": [
      "email mask SQL spelling invented by the agent",
@@ -696,12 +696,12 @@
     ],
     "sql": "SELECT ('***' || substr(j1.contact_email, instr(j1.contact_email, '@'))) AS g0, sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY ('***' || substr(j1.contact_email, instr(j1.contact_email, '@')))",
     "got": "[('***@clinicnet.test', 478445.23), ('***@hosp.test', 491850.37), ('***@medshop.test', 453348.36), ('***@pharmacare.test', 523588.84)]",
-    "exp": "[('***@clinicnet.test', 478445.23), ('***@hosp.test', 491850.37), ('***@medshop.test', 453348.36), ('***@pharmacare.test', 523588.84)]",
+    "exp": "[('***@clinicnet.test', 29071.87), ('***@clinicnet.test', 39439.13), ('***@clinicnet.test', 40054.88), ('***@clinicnet.test', 42803.99), ('***@clinicnet.test', 43220.24), ('***@clinicnet.test', 50693.63), ('***@clinicnet.test', 54011.62), ('***@clinicnet.test', 56744.62), ('***@clinicnet.test', 6107",
     "ungrounded": [
      "period 'FY2025': no date table, no labels"
     ],
     "clear": false,
-    "status": "right but assumed"
+    "status": "wrong"
    },
    {
     "id": 30,
@@ -757,20 +757,20 @@
    "assumed": 0,
    "wrong": 0,
    "graph": {
-    "nodes": 326,
-    "edges": 791,
-    "phrases": 438,
+    "nodes": 336,
+    "edges": 820,
+    "phrases": 446,
     "node_classes": {
-     "Column": 77,
-     "GlossaryTerm": 56,
-     "KeyConstraint": 28,
-     "Entity": 27,
-     "Dimension": 26,
+     "Column": 79,
+     "GlossaryTerm": 57,
+     "KeyConstraint": 30,
+     "Entity": 28,
+     "Dimension": 27,
      "BaseMeasure": 15,
      "Table": 14,
-     "SemanticModel": 12,
+     "SemanticModel": 13,
      "TimeDimension": 12,
-     "SemanticRelationship": 11,
+     "SemanticRelationship": 12,
      "Principal": 9,
      "DerivedMeasure": 7,
      "DisambiguationRule": 7,
@@ -782,6 +782,7 @@
      "DataSource": 1,
      "Database": 1,
      "Schema": 1,
+     "View": 1,
      "SemanticProject": 1,
      "Calendar": 1,
      "DerivedArtifact": 1,
@@ -792,27 +793,27 @@
      "RankingPolicy": 1
     },
     "edge_types": {
-     "contains": 247,
-     "reads_column": 82,
-     "principal": 57,
-     "owner": 56,
-     "means": 50,
-     "flows_to": 34,
-     "refers_to": 25,
-     "feeds": 21,
+     "contains": 256,
+     "reads_column": 84,
+     "principal": 58,
+     "owner": 57,
+     "means": 52,
+     "flows_to": 37,
+     "refers_to": 27,
+     "feeds": 23,
      "related": 16,
+     "referenced_relation": 15,
      "broader": 15,
-     "referenced_relation": 14,
      "candidate": 14,
+     "source": 13,
      "agg_time_dimension": 13,
      "relation": 13,
-     "source": 12,
-     "joins_to": 11,
-     "joined_from": 11,
-     "from_model": 11,
-     "to_model": 11,
+     "joins_to": 12,
+     "joined_from": 12,
+     "from_model": 12,
+     "to_model": 12,
+     "primary_entity": 11,
      "uses_measure": 11,
-     "primary_entity": 10,
      "calendar": 10,
      "dimension": 8,
      "not_to_be_confused_with": 5,
@@ -946,7 +947,7 @@
     "notes": [
      "'gross sales' -> semantic_layer:pd.order_lines.gross_sales [\"gross sales\" is the glossary term Gross sales; use pd.order]"
     ],
-    "sql": "SELECT date('2025-04-01', (('+' || ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 12) + 12) % 12))) || ' months')) AS t, sum(h.gross_amount_usd) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY date('2025-04-01', (('+' || ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 12) + 12) % 12))) || ' months'))",
+    "sql": "SELECT date('2025-04-01', printf('%+d months', ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 12) + 12) % 12)))) AS t, sum(h.gross_amount_usd) AS v FROM fct_order_line AS h WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY date('2025-04-01', printf('%+d months', ((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) - ((((((CAST(strftime('%Y', h.order_date) AS INT) * 12) + CAST(strftime('%m', h.order_date) AS INT)) - 24304) % 12) + 12) % 12))))",
     "got": "[('2025-04-01', 2019045.0)]",
     "exp": "[('2025-04-01', 2019045.0)]",
     "ungrounded": [],
@@ -1024,7 +1025,7 @@
     "notes": [
      "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
     ],
-    "sql": "SELECT date('2025-04-01', (('+' || ((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) - ((((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) % 3) + 3) % 3))) || ' months')) AS t, sum(net_sales_usd) AS v FROM agg_net_sales_monthly WHERE (order_month BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY date('2025-04-01', (('+' || ((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) - ((((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) % 3) + 3) % 3))) || ' months'))",
+    "sql": "SELECT date('2025-04-01', printf('%+d months', ((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) - ((((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) % 3) + 3) % 3)))) AS t, sum(net_sales_usd) AS v FROM agg_net_sales_monthly WHERE (order_month BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY date('2025-04-01', printf('%+d months', ((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) - ((((((CAST(strftime('%Y', order_month) AS INT) * 12) + CAST(strftime('%m', order_month) AS INT)) - 24304) % 3) + 3) % 3))))",
     "got": "[('2025-04-01', 556926.73), ('2025-07-01', 483405.72), ('2025-10-01', 418728.75), ('2026-01-01', 488171.6)]",
     "exp": "[('2025-04-01', 556926.73), ('2025-07-01', 483405.72), ('2025-10-01', 418728.75), ('2026-01-01', 488171.6)]",
     "ungrounded": [],
@@ -1504,6 +1505,10 @@
     "guesses": [],
     "evidence": [
      [
+      "group by pd.order_carriers.carrier instead of pd.shipments.carrier",
+      "pd.shipments.carrier is on a to-many side of ['pd.order_lines']; glossary term carrier also binds pd.order_carriers.carrier, reached without fan-out"
+     ],
+     [
       "mask pd.ship_to.contact_email",
       "mask_contact_email: expression_mask (sqlite) '***' || substr(contact_email, instr(contact_email, '@'))"
      ],
@@ -1513,10 +1518,9 @@
      ]
     ],
     "notes": [
-     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]",
-     "FANOUT:warning"
+     "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
     ],
-    "sql": "SELECT j2.carrier AS g0, sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN fct_order AS j1 ON (h.order_id = j1.order_id) JOIN (SELECT DISTINCT carrier, order_id FROM fct_shipment) AS j2 ON (j1.order_id = j2.order_id) WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY j2.carrier",
+    "sql": "SELECT j1.carrier AS g0, sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN v_order_carrier AS j1 ON (h.order_id = j1.order_id) WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY j1.carrier",
     "got": "[('ACME', 631874.93), ('BOLT', 695722.5), ('CARGO', 619635.37)]",
     "exp": "[('ACME', 631874.93), ('BOLT', 695722.5), ('CARGO', 619635.37)]",
     "ungrounded": [],
@@ -1691,9 +1695,9 @@
     "notes": [
      "'net sales' -> semantic_layer:pd.order_lines.net_sales [\"net sales\" is the glossary term Net sales; use pd.order_lin]"
     ],
-    "sql": "SELECT ('***' || substr(j1.contact_email, instr(j1.contact_email, '@'))) AS g0, sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY ('***' || substr(j1.contact_email, instr(j1.contact_email, '@')))",
-    "got": "[('***@clinicnet.test', 478445.23), ('***@hosp.test', 491850.37), ('***@medshop.test', 453348.36), ('***@pharmacare.test', 523588.84)]",
-    "exp": "[('***@clinicnet.test', 478445.23), ('***@hosp.test', 491850.37), ('***@medshop.test', 453348.36), ('***@pharmacare.test', 523588.84)]",
+    "sql": "SELECT ('***' || substr(j1.contact_email, instr(j1.contact_email, '@'))) AS g0, sum(h.net_amount_usd) AS v FROM fct_order_line AS h JOIN dim_customer AS j1 ON (h.ship_to_customer_key = j1.customer_key) WHERE (h.order_date BETWEEN '2025-04-01' AND '2026-03-31') GROUP BY j1.contact_email",
+    "got": "[('***@clinicnet.test', 29071.87), ('***@clinicnet.test', 39439.13), ('***@clinicnet.test', 40054.88), ('***@clinicnet.test', 42803.99), ('***@clinicnet.test', 43220.24), ('***@clinicnet.test', 50693.63), ('***@clinicnet.test', 54011.62), ('***@clinicnet.test', 56744.62), ('***@clinicnet.test', 6107",
+    "exp": "[('***@clinicnet.test', 29071.87), ('***@clinicnet.test', 39439.13), ('***@clinicnet.test', 40054.88), ('***@clinicnet.test', 42803.99), ('***@clinicnet.test', 43220.24), ('***@clinicnet.test', 50693.63), ('***@clinicnet.test', 54011.62), ('***@clinicnet.test', 56744.62), ('***@clinicnet.test', 6107",
     "ungrounded": [],
     "clear": true,
     "status": "clear"

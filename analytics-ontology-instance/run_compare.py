@@ -21,6 +21,14 @@ sys.path.insert(0, str(HERE.parent / 'canonical-model'))
 from canonical_model import load_document, Catalog  # noqa: E402
 from agent import Answerer  # noqa: E402
 from questions import Q  # noqa: E402
+
+# Decision from the held-out round (heldout/CRITIC_ROUND0.md): a mask changes what
+# is shown, not the grain. The round-4 reference for Q29 grouped by the masked
+# value and so folded 40 customers into 4 domains; here it keeps one row per
+# customer. reviews/round4 keeps its original file as history.
+Q = [dict(q) for q in Q]
+_q29 = next(q for q in Q if q['id'] == 29)
+_q29['ref'] = _q29['ref'].replace(' group by 1', ' group by c.customer_key')
 import gen  # noqa: E402
 import gen_full  # noqa: E402
 from ontology_graph import OntologyGraph  # noqa: E402

@@ -27,5 +27,7 @@ def build():
                      fy, f"FY{fy}", dt.date(fy, 4, 1).isoformat(), fq, f"FY{fy} Q{fq}", fq_start.isoformat(), 1 if nxt.day == 1 else 0))
         d = nxt
     c.executemany("insert into dim_date values (?,?,?,?,?,?,?,?,?,?,?)", rows)
+    # warehouse view: the carrier of each order (every shipment of an order uses one carrier)
+    c.execute("create view v_order_carrier as select distinct order_id, carrier from fct_shipment")
     c.commit()
     return c
