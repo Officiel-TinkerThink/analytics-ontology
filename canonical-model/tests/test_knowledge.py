@@ -470,22 +470,22 @@ def test_annotation_merge():
 
 # --------------------------------------------------------------------------- guidance
 
-def _concrete(mod):
+def _fillable(mod):
     return [c for _, c in inspect.getmembers(mod, inspect.isclass)
             if c.__module__ == mod.__name__ and "kind" in getattr(c, "model_fields", {})
-            and not c.__dict__.get("cam_abstract", False)]
+            and not c.__dict__.get("cam_base_class", False)]
 
 
 def test_every_class_has_docstring_and_guidance_line():
     for mod in (G, K):
-        for cls in _concrete(mod):
+        for cls in _fillable(mod):
             summary, guidance = K._doc_parts(cls)
             assert summary, f"{cls.__name__} lacks a plain-words summary"
             assert guidance, f"{cls.__name__} lacks an 'AI fill-in guidance' line"
 
 
 def test_kinds_are_unique():
-    kinds = [c.model_fields["kind"].default for mod in (G, K) for c in _concrete(mod)]
+    kinds = [c.model_fields["kind"].default for mod in (G, K) for c in _fillable(mod)]
     assert len(kinds) == len(set(kinds))
 
 

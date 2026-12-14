@@ -166,7 +166,7 @@ _MEMBER_ROLES = frozenset({"SemanticMember", "Securable", "GlossaryTarget", "Dis
 
 
 class SemanticField(NamedElement, Stewarded):
-    """Abstract: a named row-level expression on a SemanticModel.
+    """Base class: a named row-level expression on a SemanticModel.
 
     ``expression`` is the structured tree; ``source_text`` keeps the vendor
     text (one per dialect or template language). At least one is required
@@ -175,7 +175,7 @@ class SemanticField(NamedElement, Stewarded):
     AI fill-in guidance: write ``expression`` with ColumnRefs to the model's
     source columns; keep the vendor's own text in ``source_text``."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
     cam_roles: ClassVar[frozenset[str]] = _MEMBER_ROLES | {"SemanticField", "Field", "Maskable"}
 
     expression: Expression | None = None
@@ -366,13 +366,13 @@ class NonAdditiveSpec(ValueObject):
 
 
 class MeasureBase(NamedElement, Stewarded, Versioned):
-    """Abstract: a value computed for a group of rows.
+    """Base class: a value computed for a group of rows.
 
     ``unit`` is fixed (USD, %, units). ``unit_field`` is a row-varying unit
     (a currency column): such a measure is additive only within one unit, so
     queries must group by the unit field or convert first (M2-06)."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
     cam_roles: ClassVar[frozenset[str]] = _MEMBER_ROLES | {"Measure", "DerivationSource", "CanonicalMeasure"}
 
     data_type: DataType | None = None

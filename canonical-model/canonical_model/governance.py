@@ -125,10 +125,10 @@ class UserAttribute(NamedElement):
 
 
 class MaskStrategyBase(ValueObject):
-    """Abstract: how a masked value is shown. ``families`` lists the type
+    """Base class: how a masked value is shown. ``families`` lists the type
     families the strategy works on (checked against the target's type)."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
     families: ClassVar[frozenset[TypeFamily] | None] = None  # None: any family
 
     def accepts(self, family: TypeFamily) -> bool:

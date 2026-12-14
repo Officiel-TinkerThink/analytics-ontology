@@ -201,9 +201,9 @@ class VerifiedQuery(NamedElement, Stewarded):
 
 
 class AssertionBase(ValueObject):
-    """Abstract: one thing an answer must satisfy; each subclass checks one kind of thing."""
+    """Base class: one thing an answer must satisfy; each subclass checks one kind of thing."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
     needs_pin: ClassVar[bool] = False
 
 
@@ -530,7 +530,7 @@ class ReferenceDocument(NamedElement, Stewarded):
     cam_roles: ClassVar[frozenset[str]] = frozenset({"KnowledgeSubject"})
     skill_kind: SkillKind = SkillKind.domain_reference
     version: str = Field(default="1.0.0", pattern=_SEMVER)
-    use_when: str = Field(json_schema_extra=ai_hint("When an agent should open this document; concrete triggers."))
+    use_when: str = Field(json_schema_extra=ai_hint("When an agent should open this document; specific triggers."))
     do_not_use_when: str | None = None
     triggers: StrSet = Field(default=(), description="Phrases that should retrieve this document.")
     trigger_terms: RefSet = link("GlossaryTerm", default=())
@@ -2980,12 +2980,12 @@ def class_guidance(cls: type[BaseModel]) -> dict[str, Any]:
     return out
 
 
-def _concrete_classes(modules: Iterable[Any]) -> list[type[BaseModel]]:
+def _fillable_classes(modules: Iterable[Any]) -> list[type[BaseModel]]:
     seen: dict[str, type[BaseModel]] = {}
     for mod in modules:
         for _, obj in inspect.getmembers(mod, inspect.isclass):
             if (issubclass(obj, BaseModel) and "kind" in getattr(obj, "model_fields", {})
-                    and not obj.__dict__.get("cam_abstract", False) and obj.__module__ == mod.__name__):
+                    and not obj.__dict__.get("cam_base_class", False) and obj.__module__ == mod.__name__):
                 seen[obj.__name__] = obj
     return list(seen.values())
 
@@ -2994,14 +2994,14 @@ def guidance_pack(classes: Iterable[type[BaseModel]] | None = None, *, modules: 
     """Everything an AI in the studio needs to fill the model in: per-class
     guidance (from docstrings and field markers, the single source) plus
     the global rules (source routing, lifecycle, certification, disclosure).
-    Default classes: every concrete class of ``stewardship``, ``governance`` and ``knowledge``
+    Default classes: every fillable class of ``stewardship``, ``governance`` and ``knowledge``
     plus those of ``modules`` (pass ``semantic``, ``physical`` ... to cover
     the whole model). JSON-serialisable."""
     import sys
     if classes is None:
         from . import stewardship as _stew
         mods = [_stew, _gov, sys.modules[__name__], *modules]
-        classes = _concrete_classes(mods)
+        classes = _fillable_classes(mods)
     entries = sorted((class_guidance(c) for c in classes), key=lambda e: e["class"])
     return {
         "pack": "cam-fill-in-guidance",
@@ -3047,7 +3047,7 @@ def annotate_schema(schema: dict[str, Any], classes: Iterable[type[BaseModel]] |
     import copy
     import sys
     out = copy.deepcopy(schema)
-    classes = list(classes) if classes is not None else _concrete_classes([_gov, sys.modules[__name__]])
+    classes = list(classes) if classes is not None else _fillable_classes([_gov, sys.modules[__name__]])
     by_name = {c.__name__: c for c in classes}
     for name, d in out.get("$defs", {}).items():
         cls = by_name.get(name)

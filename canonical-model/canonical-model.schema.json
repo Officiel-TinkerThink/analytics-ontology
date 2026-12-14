@@ -22526,7 +22526,7 @@
   },
   "FillInGuidance": {
    "additionalProperties": false,
-   "description": "How a person or an AI in the studio should fill an element: what to\nfill, where to infer it from, which fields need a person's approval,\nexamples and things to avoid. Used at class level (emitted by\n``knowledge.guidance_pack``) and per instance (overrides).\n\nAI fill-in guidance: write instructions as imperatives a new analyst could\nfollow; name concrete warehouse signals in ``infer_from``.",
+   "description": "How a person or an AI in the studio should fill an element: what to\nfill, where to infer it from, which fields need a person's approval,\nexamples and things to avoid. Used at class level (emitted by\n``knowledge.guidance_pack``) and per instance (overrides).\n\nAI fill-in guidance: write instructions as imperatives a new analyst could\nfollow; name specific warehouse signals in ``infer_from``.",
    "properties": {
     "extensions": {
      "default": [],
@@ -22587,7 +22587,7 @@
    ],
    "title": "FillInGuidance",
    "type": "object",
-   "x-ai-guidance": "write instructions as imperatives a new analyst could follow; name concrete warehouse signals in ``infer_from``."
+   "x-ai-guidance": "write instructions as imperatives a new analyst could follow; name specific warehouse signals in ``infer_from``."
   },
   "Filter": {
    "additionalProperties": false,
@@ -38221,7 +38221,7 @@
   },
   "ParameterSpec": {
    "additionalProperties": false,
-   "description": "One formal parameter of a routine. ``families`` uses the TYPES family\ntree (``numeric`` accepts integer, decimal and float); ``data_type`` pins\na concrete type when the routine needs one (D-INT-TYPES).",
+   "description": "One formal parameter of a routine. ``families`` uses the TYPES family\ntree (``numeric`` accepts integer, decimal and float); ``data_type`` pins\na specific type when the routine needs one (D-INT-TYPES).",
    "properties": {
     "extensions": {
      "default": [],
@@ -38343,7 +38343,7 @@
       }
      ],
      "default": null,
-     "description": "A concrete required type, when a family is not enough.",
+     "description": "A specific required type, when a family is not enough.",
      "title": "Data Type"
     },
     "optional": {
@@ -45612,7 +45612,7 @@
     "use_when": {
      "title": "Use When",
      "type": "string",
-     "x-ai-guidance": "When an agent should open this document; concrete triggers."
+     "x-ai-guidance": "When an agent should open this document; specific triggers."
     },
     "do_not_use_when": {
      "anyOf": [

@@ -401,7 +401,7 @@ class FillInGuidance(ValueObject):
     ``knowledge.guidance_pack``) and per instance (overrides).
 
     AI fill-in guidance: write instructions as imperatives a new analyst could
-    follow; name concrete warehouse signals in ``infer_from``."""
+    follow; name specific warehouse signals in ``infer_from``."""
 
     kind: Literal["fill_in_guidance"] = "fill_in_guidance"
     fill: str = Field(description="What to fill, in one or two sentences.")

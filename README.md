@@ -17,6 +17,14 @@ Status: **version 4 (model 4.0.0), paused for review.** All data in this reposit
 | `notes/` | Working notes from the v3 and v4 builds: ownership contracts, decision logs, findings status, the type matrix. `v5-plan-not-started.md` is the planned next round, which has not been run |
 | `history/` | Earlier drafts (v0 and v1, YAML) |
 
+## Words used here
+
+- **Base class**: a shared parent nobody fills in directly, such as `Routine` or `MeasureBase`. Design-pattern books call it abstract.
+- **Fillable class**: a class you fill in, such as `Table` or `GlossaryTerm`. Design-pattern books call it concrete.
+- **Instance**: filled-in data. `analytics-ontology-instance/` holds the full pharma example.
+
+The old review reports in `reviews/` and the drafts in `history/` keep their original wording.
+
 ## The model in one paragraph
 
 The layers are:

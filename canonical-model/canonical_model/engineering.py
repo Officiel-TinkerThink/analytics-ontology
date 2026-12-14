@@ -615,7 +615,7 @@ class Ingestion(NamedElement, Stewarded, Versioned):
 
 
 class AssetBase(NamedElement, Stewarded, Versioned):
-    """Abstract: a registered data asset of a project (a source table, seed,
+    """Base class: a registered data asset of a project (a source table, seed,
     snapshot or transformation model). It ``produces`` a physical relation,
     may carry a contract, promise service levels and show its latest
     observed state.
@@ -634,7 +634,7 @@ class AssetBase(NamedElement, Stewarded, Versioned):
     stored relation (ephemeral models) or schemas no layer lists; ENG12
     reports a declared layer that disagrees with the derived one."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
     cam_roles: ClassVar[frozenset[str]] = frozenset(
         {"Dataset", "DataAsset", "DerivationSource", "LineageNode", "KnowledgeSubject", "DisambiguationTarget"})
 

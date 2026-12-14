@@ -84,7 +84,7 @@ class TableGrain(ValueObject):
 
 
 class TableRoleBase(NamedElement, Stewarded):
-    """Abstract: a modelling role one table (or view) plays in a warehouse
+    """Base class: a modelling role one table (or view) plays in a warehouse
     design (Role Object): a Kimball fact, dimension, bridge or aggregate, or a
     Data Vault hub, link or satellite. The relation itself is referenced,
     never copied. v4 name (was ``DimensionalRoleBase``, which misnamed the
@@ -93,7 +93,7 @@ class TableRoleBase(NamedElement, Stewarded):
     AI fill-in guidance: point ``relation`` at the table or view an agent
     queries (decision 1), not at the dbt model that produces it."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
     cam_roles: ClassVar[frozenset[str]] = frozenset({"DimensionalRole"})
 
     relation: Ref = link("Dataset", inverse="plays_role",

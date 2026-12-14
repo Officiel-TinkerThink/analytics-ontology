@@ -4,7 +4,7 @@ Decision D-FN (kept from v2): an aggregate is NOT a subclass of a scalar
 function. A scalar maps one row to one value, an aggregate maps a group to one
 value, a window function needs a window, a table function returns rows. Using
 one where another is expected changes the grain, so each is its own class
-under the abstract ``Routine`` (identity + signature only).
+under the base class ``Routine`` (identity + signature only).
 
 Built-ins are data (registries of shared instances, Flyweight), not enums: a
 user-defined or vendor function is just another instance. That is the
@@ -47,20 +47,20 @@ from .types import (
 class ParameterSpec(ValueObject):
     """One formal parameter of a routine. ``families`` uses the TYPES family
     tree (``numeric`` accepts integer, decimal and float); ``data_type`` pins
-    a concrete type when the routine needs one (D-INT-TYPES)."""
+    a specific type when the routine needs one (D-INT-TYPES)."""
 
     kind: Literal["parameter_spec"] = "parameter_spec"
 
     name: str
     families: tuple[TypeFamily, ...] = Field(default=(), description="Accepted type families (tree nodes allowed); empty means any.")
-    data_type: DataType | None = Field(default=None, description="A concrete required type, when a family is not enough.")
+    data_type: DataType | None = Field(default=None, description="A specific required type, when a family is not enough.")
     optional: bool = False
     variadic: bool = False
     constant: bool = Field(default=False, description="Must be a constant, e.g. the fraction in PERCENTILE_CONT(0.5).")
 
     def accepts(self, arg: TypeBase) -> bool:
         """True when an argument of type ``arg`` fits: same or implicitly
-        convertible concrete type, or a family at or below an accepted one."""
+        convertible specific type, or a family at or below an accepted one."""
         if self.data_type is not None:
             return coercion(arg, self.data_type) is not None
         return not self.families or any(family_is_a(arg.family, f) for f in self.families)
@@ -102,14 +102,14 @@ class Signature(ValueObject):
 
 
 class Routine(NamedElement):
-    """Abstract base: anything callable by name. Contract: a name and a
+    """Base class: anything callable by name. Contract: a name and a
     signature, nothing about grain or evaluation.
 
     AI fill-in guidance: give ``dialect_names`` for each tool or dialect whose
     spelling differs (``{"snowflake": "listagg"}``); leave ``implementations``
     empty for built-ins."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
     cam_roles: ClassVar[frozenset[str]] = frozenset({"Callable"})
 
     signature: Signature = Signature()

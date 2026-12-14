@@ -21,7 +21,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from canonical_model import MODEL_VERSION, CanonicalDocument  # noqa: E402
-from canonical_model.knowledge import _concrete_classes, annotate_schema  # noqa: E402
+from canonical_model.knowledge import _fillable_classes, annotate_schema  # noqa: E402
 
 _TYPE_TEXT = {"type": "string", "description": "Canonical type text, e.g. decimal(18,2), array<int64> (types.parse_type)."}
 
@@ -51,7 +51,7 @@ def build_schema() -> dict[str, Any]:
     schema = _admit_type_text(schema)
     classes = []
     for mod in _all_modules():
-        classes += _concrete_classes([mod])
+        classes += _fillable_classes([mod])
     schema = annotate_schema(schema, classes)
     schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
     schema["$id"] = f"https://example.invalid/canonical-model/{MODEL_VERSION}/schema.json"

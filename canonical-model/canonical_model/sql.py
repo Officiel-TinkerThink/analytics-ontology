@@ -1771,9 +1771,9 @@ class WithClause(ValueObject):
 
 
 class QueryExpressionBase(ValueObject, HasUnmodeled):
-    """Abstract: what every query expression may carry (D2 missed inheritance)."""
+    """Base class: what every query expression may carry (D2 missed inheritance)."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
     with_: WithClause | None = Field(default=None, alias="with")
     order_by: tuple[SortKey, ...] = ()
     limit: RowLimit | None = None

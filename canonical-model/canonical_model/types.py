@@ -259,15 +259,15 @@ DEFAULT_MAX_DECIMAL_PRECISION = 38
 
 
 class TypeBase(_Value):
-    """Abstract base of every type expression. Its contract: a canonical id
+    """Base class of every type expression. Its contract: a canonical id
     (key into the type catalog), a family, a canonical text, and children for
     containers. Behaviour that differs by shape lives in the subclasses or in the
     coercion functions below (which dispatch on shape)."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
 
     @property
-    def canonical_id(self) -> str:  # pragma: no cover - abstract
+    def canonical_id(self) -> str:  # pragma: no cover - base class
         raise NotImplementedError
 
     @property

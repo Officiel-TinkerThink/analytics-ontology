@@ -18,7 +18,7 @@ Design decisions in this file (full table: DECISIONS.md):
 - Every Enum is declared ``open`` or ``closed`` (J5). An open enum has an
   ``other`` member and its owner keeps the vendor spelling in a ``*_native``
   text field; adding a member to an open enum is MINOR, to a closed one MAJOR.
-- Abstract classes (``cam_abstract = True`` in the class body) refuse to be
+- Base classes (``cam_base_class = True`` in the class body) refuse to be
   instantiated, so an object without a ``kind`` can never be written.
 """
 from __future__ import annotations
@@ -271,7 +271,7 @@ def roles_of(cls: type) -> frozenset[str]:
 def role_registry(classes: Any) -> dict[str, frozenset[str]]:
     """The one role table, DERIVED: role -> names of the given classes that
     play it (declared ``cam_roles``, inherited, or registered in ``ROLES``).
-    Pass every concrete class of the package (the integration test does)."""
+    Pass every fillable class of the package (the integration test does)."""
     out: dict[str, set[str]] = {}
     for cls in classes:
         for r in roles_of(cls):
@@ -330,7 +330,7 @@ class CamBase(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
 
     cam_roles: ClassVar[frozenset[str]] = frozenset()
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
 
     extensions: tuple[VendorExtension, ...] = Field(
         default=(), description="Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20)."
@@ -346,9 +346,9 @@ class CamBase(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _not_abstract(cls, value: Any) -> Any:
-        if cls.__dict__.get("cam_abstract", False):
-            raise TypeError(f"{cls.__name__} is abstract; use one of its subclasses")
+    def _not_base_class(cls, value: Any) -> Any:
+        if cls.__dict__.get("cam_base_class", False):
+            raise TypeError(f"{cls.__name__} is a base class; fill in one of its subclasses")
         return tolerant_read(cls, value)
 
     @model_validator(mode="after")
@@ -384,13 +384,13 @@ class ValueObject(CamBase):
     """Root of values without identity: equal content means equal objects.
     Used for SQL nodes, data types, durations and anonymous semantic parts."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
 
 
 class ModelElement(CamBase):
     """Root of objects that something may reference by ``id``."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
 
     id: str | None = Field(
         default=None,
@@ -513,7 +513,7 @@ def iter_children(node: Any) -> Iterator[tuple[str, BaseModel]]:
 class NamedElement(ModelElement):
     """Root of everything people name, search for and reference."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
 
     name: str = Field(min_length=1, description="Machine name, unique within its owner's collection.")
     label: str | None = Field(default=None, description="Human display name.")

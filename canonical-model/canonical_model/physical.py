@@ -3,7 +3,7 @@
 DataSource > Database > Schema > StoredRelation > Column is a chain of
 compositions (each part has one owner and is deleted with it).
 
-Decision D-REL (kept from v2): ``Relation`` is the abstract "named thing with
+Decision D-REL (kept from v2): ``Relation`` is the base class "named thing with
 a row type that lives in the catalog". Query-local row sources (CTEs, derived
 tables) are not Relations. v3 (D-PHY-01) adds the narrower ``Dataset`` role
 for references that must survive outside one statement (contracts, semantic
@@ -14,7 +14,7 @@ Decision D-PHY-02: everything about *how* rows are laid out (row or columnar
 storage, file and table format, partitioning, clustering, distribution,
 compression, retention) sits in one optional ``StorageLayout`` part. It
 changes cost and speed, never meaning, so the logical relation (columns,
-keys, checks) stays independent of it (Bridge: abstraction vs implementation).
+keys, checks) stays independent of it (Bridge pattern: the relation side and the storage side vary independently).
 """
 from __future__ import annotations
 
@@ -677,7 +677,7 @@ class RelationKind(str, Enum):
 
 
 class CatalogRelationBase(NamedElement, Stewarded, Versioned):
-    """Abstract: a relation that lives in the catalog (has a row type and an
+    """Base class: a relation that lives in the catalog (has a row type and an
     identity outside any one statement): stored tables, and views, which store
     only their query. v4 name (was ``StoredRelationBase``, which misdescribed
     views; the old name stays as an alias).
@@ -686,7 +686,7 @@ class CatalogRelationBase(NamedElement, Stewarded, Versioned):
     layout option in ``storage``. Modelling roles (fact, dimension, SCD type)
     are NOT set here: they live in dimensional.py and reference this relation."""
 
-    cam_abstract: ClassVar[bool] = True
+    cam_base_class: ClassVar[bool] = True
     cam_roles: ClassVar[frozenset[str]] = frozenset(
         {"Relation", "Dataset", "RowSource", "Securable", "Testable", "LineageNode", "DerivationSource",
          "DisambiguationTarget", "KnowledgeSubject"})
