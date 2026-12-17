@@ -25,7 +25,7 @@ from .physical import DataSource
 from .semantic import SemanticProject
 from .sql import Query
 
-MODEL_VERSION = "4.0.0"
+MODEL_VERSION = "4.1.0"
 """Version of the canonical model (classes and meanings), stamped on every
 saved file. SemVer rules: ``versioning.py``."""
 

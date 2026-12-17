@@ -82,6 +82,9 @@ class _CatProxy:
         if not ch.rollup:
             return ch
         a, art = self._agent, self._cat.resolve(ch.rollup)
+        if a._q.get('no_rollup'):
+            a.evidence.append(('skip rollup ' + art.name, 'the caller asked for base tables (a row filter applies)'))
+            return SimpleNamespace(rollup=None, reaggregate=())
         tg = art.spec.time_grain
         grain = tg.unit.value if getattr(tg, 'unit', None) is not None else str(tg)
         w = a._q.get('window')

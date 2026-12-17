@@ -7,7 +7,7 @@
 # One CanonicalDocument (D-INT-ENVELOPE): data_sources, contracts, lineage, projects, data_projects and
 # warehouses (the ENGINEERING collections, merged into the envelope at integration).
 kind: canonical_document
-model_version: "4.0.0"
+model_version: "4.1.0"
 
 data_sources:
   - name: warehouse

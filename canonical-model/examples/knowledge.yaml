@@ -7,7 +7,7 @@
 # provenance) change at a different rate and live in their own file,
 # knowledge_observations.yaml (D-KN-OBS).
 kind: canonical_document
-model_version: 4.0.0
+model_version: "4.1.0"
 
 # --- context: warehouse tables and semantic models --------------------------
 data_sources:

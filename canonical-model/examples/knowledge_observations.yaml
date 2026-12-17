@@ -3,7 +3,7 @@
 # their own retention and access, so a separate file in the same
 # CanonicalDocument envelope (D-KN-OBS, D-INT-ENVELOPE).
 kind: canonical_document
-model_version: 4.0.0
+model_version: "4.1.0"
 
 eval_runs:
   - kind: eval_run

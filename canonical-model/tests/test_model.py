@@ -45,7 +45,7 @@ def edge():
 # -- example and schema -------------------------------------------------------
 
 def test_versions():
-    assert MODEL_VERSION == "4.0.0" and API_VERSION.startswith("3.")
+    assert MODEL_VERSION == "4.1.0" and API_VERSION.startswith("3.")
 
 
 def test_example_is_clean(cat):

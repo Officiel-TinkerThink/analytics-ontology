@@ -727,6 +727,8 @@ def trust_problems(obj: Any, st: Stewardship | None = None) -> list[str]:
     standing = st.authorship.standing_decision()
     if standing is not None and standing.decision != ApprovalDecision.approved:
         out.append(f"latest review decision is {standing.decision.value}; certification withdrawn")
+    if obj is not None and getattr(obj, "signed_content_current", True) is False:
+        out.append("edited after it was signed")
     approval = st.authorship.human_approval()
     if approval is not None and obj is not None:
         version = getattr(obj, "version", None)

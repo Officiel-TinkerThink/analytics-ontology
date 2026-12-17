@@ -390,7 +390,7 @@ def test_value_assertions_need_a_pin():
 def test_verified_query_rules():
     sq = {"measures": [{"kind": "semantic_ref", "target": "m"}]}
     assert K.VerifiedQuery(name="v", question="q", semantic_query=sq)  # draft candidate
-    with pytest.raises(ValidationError, match="semantic_query or sql"):
+    with pytest.raises(ValidationError, match="needs an answer"):
         K.VerifiedQuery(name="v", question="q")
     with pytest.raises(ValidationError, match="lack a verification"):
         K.VerifiedQuery(name="v", question="q", semantic_query=sq, stewardship=certified())

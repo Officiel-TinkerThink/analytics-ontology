@@ -14669,6 +14669,46 @@
    "type": "object",
    "x-ai-guidance": "copy precision and scale from the declaration; leave both empty only for an unconstrained NUMERIC; use floating for DECFLOAT."
   },
+  "Decision": {
+   "additionalProperties": false,
+   "description": "The candidate this VQ takes for a disambiguation rule (\"customer\"\nmeans ship_to here). The rule says what the phrase may mean; the VQ says\nwhich meaning it answers, once. A question that picks another candidate,\nor none where the rule asks, is not this VQ.",
+   "properties": {
+    "extensions": {
+     "default": [],
+     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
+     "items": {
+      "$ref": "#/$defs/VendorExtension"
+     },
+     "title": "Extensions",
+     "type": "array"
+    },
+    "kind": {
+     "const": "vq_decision",
+     "default": "vq_decision",
+     "title": "Kind",
+     "type": "string"
+    },
+    "rule": {
+     "$ref": "#/$defs/Ref",
+     "x-link": {
+      "inverse": "decided_in",
+      "kind": "association",
+      "target": "DisambiguationRule"
+     }
+    },
+    "candidate": {
+     "minLength": 1,
+     "title": "Candidate",
+     "type": "string"
+    }
+   },
+   "required": [
+    "rule",
+    "candidate"
+   ],
+   "title": "Decision",
+   "type": "object"
+  },
   "Decomposition": {
    "additionalProperties": false,
    "description": "How to compute an aggregate from re-aggregable parts (D-DECOMP).\n\nStore each part per group, re-aggregate each part with its own function's\n``reaggregate_with``, then evaluate ``recombine`` over the part aliases\n(AliasRef). The NULL rule is part of the definition: every part counts the\nsame non-null rows the original sees, and a zero count gives NULL.",
@@ -24346,6 +24386,116 @@
    "title": "GlossaryTerm",
    "type": "object",
    "x-ai-guidance": "an AI may draft definitions and synonyms from docs and query logs (documentation_origin ai_drafted), but the definition, lookback and exclusions must be approved by the owning team before the term is certified."
+  },
+  "GoldenCase": {
+   "additionalProperties": false,
+   "description": "Checked rows: these parameter values, as of ``now``, for this caller,\ngive these rows (in result-column order) or this many. Re-run to catch\ndrift. Numbers match within ``tolerance`` (relative).",
+   "properties": {
+    "extensions": {
+     "default": [],
+     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
+     "items": {
+      "$ref": "#/$defs/VendorExtension"
+     },
+     "title": "Extensions",
+     "type": "array"
+    },
+    "kind": {
+     "const": "golden_case",
+     "default": "golden_case",
+     "title": "Kind",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "bindings": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/ParamBinding"
+     },
+     "title": "Bindings",
+     "type": "array"
+    },
+    "now": {
+     "format": "date",
+     "title": "Now",
+     "type": "string"
+    },
+    "principal": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Caller; None is a reader no policy restricts.",
+     "title": "Principal"
+    },
+    "rows": {
+     "anyOf": [
+      {
+       "items": {
+        "items": {
+         "anyOf": [
+          {
+           "type": "boolean"
+          },
+          {
+           "type": "integer"
+          },
+          {
+           "type": "number"
+          },
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "type": "array"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Rows"
+    },
+    "row_count": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Row Count"
+    },
+    "tolerance": {
+     "default": 0.0005,
+     "minimum": 0,
+     "title": "Tolerance",
+     "type": "number"
+    }
+   },
+   "required": [
+    "name",
+    "now"
+   ],
+   "title": "GoldenCase",
+   "type": "object"
   },
   "Grain": {
    "description": "A TimeUnit value or a reference to a CustomGrain.",
@@ -36371,6 +36521,89 @@
    "type": "object",
    "x-ai-guidance": "one entry per domain reference."
   },
+  "NearMiss": {
+   "additionalProperties": false,
+   "description": "A question that looks like this VQ but must not be answered by it,\nand where to send it: ``instead`` (another VQ or a governed measure) or\n``do`` (ask, refuse, or leave it to the agent). ``when`` lists governed\nconcepts whose presence in the question triggers it; without them the\nphrase is matched in the question text.\n\nAI fill-in guidance: write one for each way a reader could stretch the\nVQ that the match itself does not already rule out (a different\ngrouping or measure is ruled out already).",
+   "properties": {
+    "extensions": {
+     "default": [],
+     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
+     "items": {
+      "$ref": "#/$defs/VendorExtension"
+     },
+     "title": "Extensions",
+     "type": "array"
+    },
+    "kind": {
+     "const": "near_miss",
+     "default": "near_miss",
+     "title": "Kind",
+     "type": "string"
+    },
+    "phrase": {
+     "minLength": 1,
+     "title": "Phrase",
+     "type": "string"
+    },
+    "reason": {
+     "minLength": 1,
+     "title": "Reason",
+     "type": "string"
+    },
+    "when": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Ref"
+     },
+     "title": "When",
+     "type": "array",
+     "x-link": {
+      "inverse": "warned_in",
+      "kind": "association",
+      "target": "KnowledgeSubject"
+     }
+    },
+    "instead": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Ref"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "x-link": {
+      "inverse": "redirected_from",
+      "kind": "association",
+      "target": "KnowledgeSubject"
+     }
+    },
+    "do": {
+     "anyOf": [
+      {
+       "enum": [
+        "ask",
+        "refuse",
+        "agent"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Do"
+    }
+   },
+   "required": [
+    "phrase",
+    "reason"
+   ],
+   "title": "NearMiss",
+   "type": "object"
+  },
   "NewColumnHandling": {
    "description": "What a load does with columns the target does not have yet.\nevolve: add them. ignore: drop them. fail: stop the load. rescue: keep\nthem in one catch-all column (Databricks Auto Loader _rescued_data).",
    "enum": [
@@ -38135,6 +38368,101 @@
     "online_identifier"
    ],
    "title": "PIICategory",
+   "type": "string"
+  },
+  "ParamBinding": {
+   "additionalProperties": false,
+   "description": "A value for a parameter: a literal, or (in a step that reuses\nanother VQ) the value of one of this VQ's parameters.",
+   "properties": {
+    "extensions": {
+     "default": [],
+     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
+     "items": {
+      "$ref": "#/$defs/VendorExtension"
+     },
+     "title": "Extensions",
+     "type": "array"
+    },
+    "kind": {
+     "const": "param_binding",
+     "default": "param_binding",
+     "title": "Kind",
+     "type": "string"
+    },
+    "parameter": {
+     "title": "Parameter",
+     "type": "string"
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "integer"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "items": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "integer"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Value"
+    },
+    "from_parameter": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "From Parameter"
+    }
+   },
+   "required": [
+    "parameter"
+   ],
+   "title": "ParamBinding",
+   "type": "object"
+  },
+  "ParamType": {
+   "enum": [
+    "period",
+    "date",
+    "member",
+    "number",
+    "limit",
+    "boolean",
+    "text"
+   ],
+   "title": "ParamType",
    "type": "string"
   },
   "Parameter": {
@@ -45972,6 +46300,111 @@
    ],
    "title": "ResolutionMethod",
    "type": "string"
+  },
+  "ResultColumn": {
+   "additionalProperties": false,
+   "description": "One output column of a SQL or plan answer, in order. A column that\ncarries a governed object names it in ``ref`` and says nothing else (its\nmeaning, unit and additivity come from the object). A column with no\ngoverned object says what it means; if it is a number people might add,\n``adds_up`` says whether rows can be summed (no for rates, averages,\ndistinct counts, ranks and shares; not_over_time for balances).",
+   "properties": {
+    "extensions": {
+     "default": [],
+     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
+     "items": {
+      "$ref": "#/$defs/VendorExtension"
+     },
+     "title": "Extensions",
+     "type": "array"
+    },
+    "kind": {
+     "const": "result_column",
+     "default": "result_column",
+     "title": "Kind",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "ref": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Ref"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "x-link": {
+      "inverse": "output_of",
+      "kind": "association",
+      "target": "KnowledgeSubject"
+     }
+    },
+    "meaning": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Meaning"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    },
+    "unit_from": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "The column holding each row's unit (currency_code).",
+     "title": "Unit From"
+    },
+    "adds_up": {
+     "anyOf": [
+      {
+       "enum": [
+        "yes",
+        "no",
+        "not_over_time"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Adds Up"
+    },
+    "nullable": {
+     "default": false,
+     "title": "Nullable",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "ResultColumn",
+   "type": "object"
   },
   "Retention": {
    "additionalProperties": false,
@@ -60263,6 +60696,369 @@
    "type": "object",
    "x-ai-guidance": "add a must_use=False assertion for each deprecated near-duplicate of the right object."
   },
+  "VQParameter": {
+   "additionalProperties": false,
+   "description": "A slot the question fills. One field says required or not: a\nparameter with no ``default`` is required (the agent asks \"Which\n<label>?\"); ``default: all`` on a member parameter means no filter.\n\n``binds``: the dimension a member parameter takes values from (its value\nlist is the allowed values), or the time dimension a period or date\nfilters. ``grains``: the period grains accepted (none listed: every\ngrain but to_date, see ``accepted_grains``). ``comparison``: the\nperiod is compared with the prior period or year. ``operator``: how a\nmember/number value filters. ``ties``: whether a limit keeps ties.\n\nAI fill-in guidance: one parameter per slot that varies between\nparaphrases; never hard-code a period people change.",
+   "properties": {
+    "extensions": {
+     "default": [],
+     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
+     "items": {
+      "$ref": "#/$defs/VendorExtension"
+     },
+     "title": "Extensions",
+     "type": "array"
+    },
+    "id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Stable identifier, unique in the document. Required only on objects that something else references.",
+     "title": "Id"
+    },
+    "name": {
+     "description": "Machine name, unique within its owner's collection.",
+     "minLength": 1,
+     "title": "Name",
+     "type": "string"
+    },
+    "label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Human display name.",
+     "title": "Label"
+    },
+    "description": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Description"
+    },
+    "synonyms": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Synonyms",
+     "type": "array"
+    },
+    "kind": {
+     "const": "vq_parameter",
+     "default": "vq_parameter",
+     "title": "Kind",
+     "type": "string"
+    },
+    "type": {
+     "$ref": "#/$defs/ParamType"
+    },
+    "binds": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Ref"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "x-link": {
+      "inverse": "parameter_of",
+      "kind": "association",
+      "target": "KnowledgeSubject"
+     }
+    },
+    "default": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "integer"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "items": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "integer"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Default"
+    },
+    "grains": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Grains",
+     "type": "array"
+    },
+    "comparison": {
+     "anyOf": [
+      {
+       "enum": [
+        "prior_period",
+        "prior_year"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Comparison"
+    },
+    "multiple": {
+     "default": false,
+     "title": "Multiple",
+     "type": "boolean"
+    },
+    "operator": {
+     "default": "eq",
+     "enum": [
+      "eq",
+      "not_eq",
+      "gte",
+      "lte"
+     ],
+     "title": "Operator",
+     "type": "string"
+    },
+    "minimum": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Minimum"
+    },
+    "maximum": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Maximum"
+    },
+    "ties": {
+     "anyOf": [
+      {
+       "enum": [
+        "included",
+        "broken"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Ties"
+    }
+   },
+   "required": [
+    "name",
+    "type"
+   ],
+   "title": "VQParameter",
+   "type": "object"
+  },
+  "VQStep": {
+   "additionalProperties": false,
+   "description": "One step of a plan (a complex VQ). ``purpose`` says in plain words\nwhat it does; ``answers`` is the smaller question it alone answers (so a\npart of a big VQ can be reused). The body is exactly one of a governed\n``semantic_query``, ``sql`` (reads earlier steps by name, as tables, and\n:params) or ``reuse`` of another VQ. Which steps it reads is derived from\nits SQL; the plan's SQL is one CTE per step, assembled, never stored.\n\nAI fill-in guidance: one idea per step; reading the purposes in order\nshould explain the answer.",
+   "properties": {
+    "extensions": {
+     "default": [],
+     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
+     "items": {
+      "$ref": "#/$defs/VendorExtension"
+     },
+     "title": "Extensions",
+     "type": "array"
+    },
+    "id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Stable identifier, unique in the document. Required only on objects that something else references.",
+     "title": "Id"
+    },
+    "name": {
+     "description": "Machine name, unique within its owner's collection.",
+     "minLength": 1,
+     "title": "Name",
+     "type": "string"
+    },
+    "label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Human display name.",
+     "title": "Label"
+    },
+    "description": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Description"
+    },
+    "synonyms": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Synonyms",
+     "type": "array"
+    },
+    "kind": {
+     "const": "vq_step",
+     "default": "vq_step",
+     "title": "Kind",
+     "type": "string"
+    },
+    "purpose": {
+     "minLength": 1,
+     "title": "Purpose",
+     "type": "string"
+    },
+    "answers": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Answers"
+    },
+    "semantic_query": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SemanticQuery"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "sql": {
+     "default": [],
+     "description": "One per dialect.",
+     "items": {
+      "$ref": "#/$defs/ExpressionText"
+     },
+     "title": "Sql",
+     "type": "array"
+    },
+    "reuse": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Ref"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "x-link": {
+      "inverse": "reused_in",
+      "kind": "association",
+      "target": "VerifiedQuery"
+     }
+    },
+    "bindings": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/ParamBinding"
+     },
+     "title": "Bindings",
+     "type": "array"
+    },
+    "recursive": {
+     "default": false,
+     "title": "Recursive",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "name",
+    "purpose"
+   ],
+   "title": "VQStep",
+   "type": "object"
+  },
   "ValidRange": {
    "additionalProperties": false,
    "description": "The plausible range of a value or of the data's coverage (fill rate\n0 to 1; orders exist from 2019-01-01). An expectation for readers; enforce\nit with a QualityCheck of kind accepted_range_check.\n\nAI fill-in guidance: profile min and max, round to meaningful bounds, and\nsay in ``note`` why values outside are wrong.",
@@ -60666,7 +61462,7 @@
   },
   "Verification": {
    "additionalProperties": false,
-   "description": "Who checked an answer, when and how.\n\nAI fill-in guidance: only a person verifies; an AI may propose.",
+   "description": "Who checked an answer, when and how. For a structured verified query\nit also pins what was checked: ``content_hash`` (the VQ's own content,\nso any edit needs a new sign-off) and ``definitions_hash`` (every\ngoverned definition it relies on, so a changed measure stales it).\n\nAI fill-in guidance: only a person verifies; an AI may propose.",
    "properties": {
     "extensions": {
      "default": [],
@@ -60713,6 +61509,32 @@
      ],
      "default": null,
      "title": "Note"
+    },
+    "content_hash": {
+     "anyOf": [
+      {
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Content Hash"
+    },
+    "definitions_hash": {
+     "anyOf": [
+      {
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Definitions Hash"
     }
    },
    "required": [
@@ -60725,7 +61547,7 @@
   },
   "VerifiedAnswer": {
    "additionalProperties": false,
-   "description": "The checked answer: a headline value and/or a summary, as of a date.\n\nAI fill-in guidance: record the number exactly as verified, with unit\nand the max date of the data it came from.",
+   "description": "The checked answer of a v4 (unstructured) VQ: a headline value and/or\na summary, as of a date. A structured VQ uses golden cases instead.\n\nAI fill-in guidance: record the number exactly as verified, with unit\nand the max date of the data it came from.",
    "properties": {
     "extensions": {
      "default": [],
@@ -60821,7 +61643,7 @@
   },
   "VerifiedQuery": {
    "additionalProperties": false,
-   "description": "A business question with its checked semantic query and/or SQL, the\nanswer, the semantic objects it uses and who verified it. Grounds agents\n(few-shot examples, Snowflake verified queries) and seeds eval cases.\nReplaces ``semantic.VerifiedExample``.\n\nA draft VerifiedQuery (stewardship lifecycle draft) is a candidate and\nmay lack a verification; any other status needs one.\n\nAI fill-in guidance: an AI may draft the question, paraphrases and query\nfrom dashboards and query logs; a person runs it, checks the answer and\nrecords the verification.",
+   "description": "A business question with its checked answer, kept so an answering\nagent searches it FIRST. Replaces ``semantic.VerifiedExample``. The\nparts are in module ``verified``, whose docstring lists what is stated\nand what is derived: every fact is stated once.\n\nOne format for simple and complex queries. The answer is exactly one of\n``semantic_query`` (governed measures by dimensions), ``sql`` (one text\nper dialect, for logic no governed measure expresses) or ``steps`` (a\nplan whose steps each say their purpose and are a governed query, SQL or\nthe reuse of another VQ, so big VQs are built from smaller signed ones).\n``description`` says in plain words what it computes.\n\nA VQ with any v4.1 part (parameters, decisions, not_for, steps, result,\ngolden, caveats) is STRUCTURED; a structured VQ that is not a draft has\ngolden cases, result columns unless it is a governed query (then they\nare derived), and a verification whose content_hash is its current\ncontent. The v4 form (question, semantic_query/sql, answer, uses) stays\nvalid. A replaced VQ is deprecated with ``replaced_by`` in its\nstewardship lifecycle and is no longer served.\n\nAI fill-in guidance: an AI may draft everything from dashboards and\nquery logs; a person runs it, checks the golden rows, reads the near\nmisses and signs.",
    "properties": {
     "stewardship": {
      "anyOf": [
@@ -60933,6 +61755,65 @@
      "title": "Sql",
      "type": "array"
     },
+    "steps": {
+     "default": [],
+     "description": "A plan, for complex queries.",
+     "items": {
+      "$ref": "#/$defs/VQStep"
+     },
+     "title": "Steps",
+     "type": "array"
+    },
+    "parameters": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/VQParameter"
+     },
+     "title": "Parameters",
+     "type": "array"
+    },
+    "decisions": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Decision"
+     },
+     "title": "Decisions",
+     "type": "array"
+    },
+    "not_for": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/NearMiss"
+     },
+     "title": "Not For",
+     "type": "array"
+    },
+    "result": {
+     "default": [],
+     "description": "Columns of a SQL or plan answer, in order.",
+     "items": {
+      "$ref": "#/$defs/ResultColumn"
+     },
+     "title": "Result",
+     "type": "array"
+    },
+    "golden": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/GoldenCase"
+     },
+     "title": "Golden",
+     "type": "array"
+    },
+    "caveats": {
+     "default": [],
+     "description": "What an answer from this VQ must always say.",
+     "items": {
+      "type": "string"
+     },
+     "title": "Caveats",
+     "type": "array"
+    },
     "answer": {
      "anyOf": [
       {
@@ -60942,10 +61823,12 @@
        "type": "null"
       }
      ],
-     "default": null
+     "default": null,
+     "description": "v4 only."
     },
     "uses": {
      "default": [],
+     "description": "v4 only (derived when structured).",
      "items": {
       "$ref": "#/$defs/Ref"
      },
@@ -60993,7 +61876,7 @@
    ],
    "title": "VerifiedQuery",
    "type": "object",
-   "x-ai-guidance": "an AI may draft the question, paraphrases and query from dashboards and query logs; a person runs it, checks the answer and records the verification."
+   "x-ai-guidance": "an AI may draft everything from dashboards and query logs; a person runs it, checks the golden rows, reads the near misses and signs."
   },
   "View": {
    "additionalProperties": false,
@@ -63218,7 +64101,7 @@
    "type": "string"
   },
   "model_version": {
-   "default": "4.0.0",
+   "default": "4.1.0",
    "description": "Version of the canonical model this document uses.",
    "pattern": "^\\d+\\.\\d+\\.\\d+$",
    "title": "Model Version",
@@ -63480,8 +64363,8 @@
    "type": "array"
   }
  },
- "title": "Canonical analytics model 4.0.0",
+ "title": "Canonical analytics model 4.1.0",
  "type": "object",
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "https://example.invalid/canonical-model/4.0.0/schema.json"
+ "$id": "https://example.invalid/canonical-model/4.1.0/schema.json"
 }

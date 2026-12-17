@@ -11,6 +11,7 @@ The v4 classes are unchanged. This folder adds a complete instance for the pharm
 - `graph_agent.py`: `GraphAnswerer`, the v4 test agent with every guess replaced by a graph lookup. It logs each decision with the edge it used.
 - `run_compare.py`: before/after on the 31 questions. Results are in `compare_results.json`.
 - `check_conflicts.py`: finds parts of the instance that are each valid but disagree (11 kinds, K1 to K11: one phrase with two meanings, a rule that says ask while a synonym answers, exclusions a measure does not apply, two lookback windows, calendar labels, access rules, units, rollup grains, measure labels that are another term's word). The current instance has 0. `test_check_conflicts.py` plants one of each kind.
+- Verified queries (VQs): `build_vqs.py` writes the 19 VQs into the instance and signs them. `vq_runtime.py` runs them (`VQRuntime`) and puts them first in an agent loop (`VQAgent`: search VQs, fit, ask, run, else fall back to the graph agent). `secure_sql.py` applies row filters and masks to every table any SQL reads. `test_vq.py` holds 45 tests. The format, its four test rounds and what it can't do are in `../notes/verified_queries.md`.
 - The graded test set with 125 questions, the critique rounds and their scores are in `../heldout/`.
 
 ## Running it
@@ -22,6 +23,7 @@ python analytics-ontology-instance/validate.py analytics-ontology-instance/pharm
 python analytics-ontology-instance/run_compare.py         # before/after on the 31 questions
 python analytics-ontology-instance/check_conflicts.py analytics-ontology-instance/pharma_full.yaml --db
 python analytics-ontology-instance/test_check_conflicts.py
+python -m pytest analytics-ontology-instance/test_vq.py   # verified queries
 ```
 
 `run_compare.py` reuses the round 4 test in `reviews/round4/e2e/` (data generator, questions, v4 agent). All data is synthetic.

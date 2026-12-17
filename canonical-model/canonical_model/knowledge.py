@@ -35,6 +35,7 @@ the parts of the ontology that make answers right and keep them right:
 from __future__ import annotations
 
 import fnmatch
+import json as _json
 import inspect
 import math
 import re
@@ -56,6 +57,7 @@ from .governance import (
     walk_models,
 )
 from .semantic import SemanticQuery
+from . import verified as _vf
 
 RefSet = Annotated[tuple[Ref, ...], NoDuplicates]
 
@@ -124,7 +126,10 @@ class DisambiguationRule(NamedElement, Stewarded):
 
 
 class Verification(ValueObject):
-    """Who checked an answer, when and how.
+    """Who checked an answer, when and how. For a structured verified query
+    it also pins what was checked: ``content_hash`` (the VQ's own content,
+    so any edit needs a new sign-off) and ``definitions_hash`` (every
+    governed definition it relies on, so a changed measure stales it).
 
     AI fill-in guidance: only a person verifies; an AI may propose."""
 
@@ -133,6 +138,8 @@ class Verification(ValueObject):
     verified_at: datetime
     method: Literal["recomputed", "dashboard_match", "stakeholder_confirmed", "peer_review"] = "peer_review"
     note: str | None = None
+    content_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    definitions_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
     @model_validator(mode="after")
     def _human(self) -> "Verification":
@@ -142,7 +149,8 @@ class Verification(ValueObject):
 
 
 class VerifiedAnswer(ValueObject):
-    """The checked answer: a headline value and/or a summary, as of a date.
+    """The checked answer of a v4 (unstructured) VQ: a headline value and/or
+    a summary, as of a date. A structured VQ uses golden cases instead.
 
     AI fill-in guidance: record the number exactly as verified, with unit
     and the max date of the data it came from."""
@@ -161,18 +169,50 @@ class VerifiedAnswer(ValueObject):
         return self
 
 
+def _short(r: Any) -> str:
+    t = r.ref if hasattr(r, "ref") else str(r)
+    parts = t.split(".")
+    return ".".join(parts[-2:]) if len(parts) > 2 else t
+
+
+def _param_names(node: Any) -> set[str]:
+    """Names of sql.Parameter nodes anywhere in a dumped tree."""
+    out: set[str] = set()
+    if isinstance(node, dict):
+        if node.get("kind") == "parameter" and node.get("name"):
+            out.add(node["name"])
+        for v in node.values():
+            out |= _param_names(v)
+    elif isinstance(node, list):
+        for v in node:
+            out |= _param_names(v)
+    return out
+
+
 class VerifiedQuery(NamedElement, Stewarded):
-    """A business question with its checked semantic query and/or SQL, the
-    answer, the semantic objects it uses and who verified it. Grounds agents
-    (few-shot examples, Snowflake verified queries) and seeds eval cases.
-    Replaces ``semantic.VerifiedExample``.
+    """A business question with its checked answer, kept so an answering
+    agent searches it FIRST. Replaces ``semantic.VerifiedExample``. The
+    parts are in module ``verified``, whose docstring lists what is stated
+    and what is derived: every fact is stated once.
 
-    A draft VerifiedQuery (stewardship lifecycle draft) is a candidate and
-    may lack a verification; any other status needs one.
+    One format for simple and complex queries. The answer is exactly one of
+    ``semantic_query`` (governed measures by dimensions), ``sql`` (one text
+    per dialect, for logic no governed measure expresses) or ``steps`` (a
+    plan whose steps each say their purpose and are a governed query, SQL or
+    the reuse of another VQ, so big VQs are built from smaller signed ones).
+    ``description`` says in plain words what it computes.
 
-    AI fill-in guidance: an AI may draft the question, paraphrases and query
-    from dashboards and query logs; a person runs it, checks the answer and
-    records the verification."""
+    A VQ with any v4.1 part (parameters, decisions, not_for, steps, result,
+    golden, caveats) is STRUCTURED; a structured VQ that is not a draft has
+    golden cases, result columns unless it is a governed query (then they
+    are derived), and a verification whose content_hash is its current
+    content. The v4 form (question, semantic_query/sql, answer, uses) stays
+    valid. A replaced VQ is deprecated with ``replaced_by`` in its
+    stewardship lifecycle and is no longer served.
+
+    AI fill-in guidance: an AI may draft everything from dashboards and
+    query logs; a person runs it, checks the golden rows, reads the near
+    misses and signs."""
 
     kind: Literal["verified_query"] = "verified_query"
     cam_roles: ClassVar[frozenset[str]] = frozenset({"KnowledgeSubject"})
@@ -180,20 +220,284 @@ class VerifiedQuery(NamedElement, Stewarded):
     paraphrases: StrSet = ()
     semantic_query: SemanticQuery | None = None
     sql: tuple[ExpressionText, ...] = Field(default=(), description="One per dialect.")
-    answer: VerifiedAnswer | None = None
-    uses: RefSet = link("KnowledgeSubject", default=(), inverse="example_in")
+    steps: tuple[_vf.VQStep, ...] = Field(default=(), description="A plan, for complex queries.")
+    parameters: tuple[_vf.VQParameter, ...] = ()
+    decisions: tuple[_vf.Decision, ...] = ()
+    not_for: tuple[_vf.NearMiss, ...] = ()
+    result: tuple[_vf.ResultColumn, ...] = Field(default=(), description="Columns of a SQL or plan answer, in order.")
+    golden: tuple[_vf.GoldenCase, ...] = ()
+    caveats: StrSet = Field(default=(), description="What an answer from this VQ must always say.")
+    answer: VerifiedAnswer | None = Field(default=None, description="v4 only.")
+    uses: RefSet = link("KnowledgeSubject", default=(), inverse="example_in", description="v4 only (derived when structured).")
     domain: str | None = None
     verification: Verification | None = None
     onboarding: bool = Field(default=False, description="Show to new users as a starter question.")
 
+    _STRUCTURED: ClassVar[tuple[str, ...]] = ("parameters", "decisions", "not_for", "steps", "result", "golden", "caveats")
+
+    @property
+    def structured(self) -> bool:
+        return any(getattr(self, f) for f in self._STRUCTURED)
+
+    @property
+    def mode(self) -> str:
+        return "steps" if self.steps else "semantic" if self.semantic_query is not None else "sql"
+
+    @property
+    def status(self) -> LifecycleStatus:
+        """The effective status: a served VQ edited after signing reads in_review."""
+        st = self.stewardship.lifecycle.status if self.stewardship else LifecycleStatus.draft
+        if st in (LifecycleStatus.certified, LifecycleStatus.canonical) and not self.signed_content_current:
+            return LifecycleStatus.in_review
+        return st
+
+    def content_hash(self) -> str:
+        """sha256 of everything the signer approves: all fields but the
+        verification, stewardship, id and paraphrases (search aids, which can
+        grow without a new sign-off). Defaults are left out, so a new optional
+        field in the format never breaks an existing signature."""
+        data = self.model_dump(mode="json", exclude_none=True, exclude_defaults=True,
+                               exclude={"verification", "stewardship", "id", "paraphrases"})
+        return _vf.sha256_text(_json.dumps(data, sort_keys=True, separators=(",", ":")))
+
+    # -- derived views ------------------------------------------------------
+
+    def concepts(self) -> dict[str, list[Ref]]:
+        """The governed objects it answers with, derived: measures and
+        dimensions (from the governed query, or from the result columns and
+        semantic steps). Never stored."""
+        meas: list[Ref] = []
+        dims: list[Ref] = []
+        def take(sq: SemanticQuery | None) -> None:
+            if sq is None:
+                return
+            meas.extend(m.target for m in sq.measures)
+            dims.extend(g.target for g in sq.group_by if hasattr(g, "target"))
+        take(self.semantic_query)
+        for s in self.steps:
+            take(s.semantic_query)
+        cols = [c.ref for c in self.result if c.ref is not None]
+        seen = {r.ref for r in meas + dims}
+        other = [r for r in cols if r.ref not in seen]
+        return {"measures": meas, "dimensions": dims, "columns": other}
+
+    def width(self) -> int | None:
+        """Number of result columns: stated, or derived from the governed query."""
+        if self.result:
+            return len(self.result)
+        if self.semantic_query is not None:
+            return len(self.semantic_query.group_by) + len(self.semantic_query.measures)
+        return None
+
+    def hit(self) -> str:
+        """One line for a search result list (status only when not certified)."""
+        c = self.concepts()
+        names = [_short(r) for r in c["measures"] + c["columns"]][:3]
+        by = [_short(r) for r in c["dimensions"]][:3]
+        st = "" if self.status.value in ("certified", "canonical") else f" [{self.status.value}]"
+        return (f"{self.name}{st}: {self.question}"
+                + (f" | {', '.join(names)}" if names else "") + (f" by {', '.join(by)}" if by else ""))
+
+    def card(self, cat: Any = None) -> str:
+        """The small default view an agent reads first: what it answers, the
+        concepts, slots, the meanings it picks and the ones it does not
+        serve, steps' purposes, output and what to say. With a catalog the
+        meanings are derived (see ``verified.vq_decisions``); without one,
+        only the stated ones show. Everything else is ``detail(part)``."""
+        st = "" if self.status.value in ("certified", "canonical") else f" [{self.status.value}]"
+        lines = [f"VQ {self.name}{st} ({self.mode})", f"Q: {self.question}"]
+        if self.paraphrases:
+            lines.append("Also: " + " | ".join(self.paraphrases[:3]))
+        lines.append(f"Does: {self.description}" if self.description else
+                     f"Does: {_vf.semantic_line(self.semantic_query)}" if self.semantic_query is not None else "")
+        c = self.concepts()
+        if (c["measures"] or c["dimensions"]) and self.semantic_query is None:   # a governed query says it in Does
+            lines.append("Uses: " + ", ".join(_short(r) for r in c["measures"])
+                         + (" by " + ", ".join(_short(r) for r in c["dimensions"]) if c["dimensions"] else ""))
+        for p in self.parameters:
+            head = p.name if p.name == p.type.value else f"{p.name} ({p.type.value}"
+            head += "" if p.name == p.type.value else ")"
+            extra = (f" {'|'.join(sorted(p.grains))}" if p.grains else "")
+            extra += f" vs {p.comparison.replace('_', ' ')}" if p.comparison else ""
+            extra += f" of {_short(p.binds)}" if p.binds is not None else ""
+            extra += f" {p.operator}" if p.operator != "eq" else ""
+            extra += " (several)" if p.multiple else ""
+            extra += f" (ties {p.ties})" if p.ties else ""
+            how = f"ask {p.ask!r}" if p.required else f"default {p.default}"
+            lines.append(f"Param {head}{extra}; {how}")
+        if cat is not None:
+            dec = _vf.vq_decisions(self, cat)
+            # the rule's other candidates are what it rules out: one hop away on the rule, not repeated
+            if dec:
+                lines.append("Means: " + ", ".join(f"{r}={cnd}" + ("" if src == "derived" else f" ({src})")
+                                                   for r, cnd, src in dec))
+        elif self.decisions:
+            lines.append("Means: " + ", ".join(f"{_short(d.rule)}={d.candidate}" for d in self.decisions))
+        for n in self.not_for:
+            to = _short(n.instead) if n.instead is not None else {"agent": "answer another way", "ask": "ask",
+                                                                   "refuse": "refuse"}[n.do or "agent"]
+            lines.append(f"Not for {n.phrase!r} -> {to}: {n.reason}")
+        for i, s in enumerate(self.steps, 1):
+            lines.append(f"Step {i} {s.name}: {s.purpose}" + (f" (reuses {_short(s.reuse)})" if s.reuse is not None else ""))
+        if self.result:
+            def col(c: Any) -> str:
+                if c.ref is not None:
+                    return c.name if _short(c.ref).endswith("." + c.name) else f"{c.name}={_short(c.ref)}"
+                bits = [x for x in (c.unit and f"in {c.unit}", c.unit_from and f"unit from {c.unit_from}",
+                                    c.adds_up == "no" and "not additive",
+                                    c.adds_up == "not_over_time" and "not additive over time") if x]
+                return c.name + (f" ({', '.join(bits)})" if bits else "")
+            lines.append("Returns: " + ", ".join(col(c) for c in self.result))
+        for cv in self.caveats:
+            lines.append(f"Say: {cv}")
+        more = [x for x, ok in (("sql", self.sql), ("steps", self.steps)) if ok]
+        if more:
+            lines.append("Detail: " + ", ".join(more) + ", golden")
+        return "\n".join(x for x in lines if x)
+
+    def detail(self, part: str) -> str:
+        """One part in full, on demand: sql, steps, golden or semantic."""
+        if part == "sql":
+            return "\n\n".join(f"-- {e.dialect or 'any'}\n{e.text.strip()}" for e in self.sql)
+        if part == "steps":
+            out = []
+            for s in self.steps:
+                body = ("\n\n".join(e.text.strip() for e in s.sql) if s.sql else
+                        f"reuse {s.reuse.ref} " + ", ".join(f"{b.parameter}={b.value if b.value is not None else ':' + b.from_parameter}"
+                                                            for b in s.bindings)
+                        if s.reuse is not None else _vf.semantic_line(s.semantic_query))
+                out.append(f"-- {s.name}: {s.purpose}" + (f"\n-- answers: {s.answers}" if s.answers else "") + f"\n{body}")
+            return "\n\n".join(out)
+        if part == "semantic":
+            return _vf.semantic_line(self.semantic_query) if self.semantic_query else ""
+        if part == "golden":
+            return "\n".join(f"{g.name}: {', '.join(f'{b.parameter}={b.value}' for b in g.bindings)} now={g.now}"
+                             f"{' as ' + g.principal if g.principal else ''} -> "
+                             f"{[list(r) for r in g.rows] if g.rows is not None else str(g.row_count) + ' rows'}"
+                             for g in self.golden)
+        raise ValueError(f"unknown part {part!r} (sql, steps, semantic, golden)")
+
+    # -- consistency ------------------------------------------------------
+
+    def used_names(self) -> set[str]:
+        """Parameter names its answer uses: :placeholders and filter hooks in
+        SQL, Parameter nodes in governed queries, bindings of reused steps,
+        and a limit parameter of a governed query (it is the query's limit)."""
+        texts = [e.text for e in self.sql] + [e.text for s in self.steps for e in s.sql]
+        used: set[str] = set()
+        for t in texts:
+            used |= _vf.placeholders(t)
+            used |= {p for k, p, _c in _vf.hooks(t) if k == "filter"}
+        for sq in [self.semantic_query] + [s.semantic_query for s in self.steps]:
+            if sq is not None:
+                used |= _param_names(sq.model_dump(mode="json", exclude_none=True))
+                used |= {p.name for p in self.parameters if p.type == _vf.ParamType.limit}
+        used |= {b.from_parameter for s in self.steps for b in s.bindings if b.from_parameter}
+        return used
+
+    def problems(self) -> list[str]:
+        out: list[str] = []
+        params = {p.name: p for p in self.parameters}
+        if len(params) != len(self.parameters):
+            out.append("parameter names repeat")
+        if self.structured and sum((self.semantic_query is not None, bool(self.sql), bool(self.steps))) != 1:
+            out.append("a structured verified query has exactly one answer: semantic_query, sql or steps")
+        if self.structured and (self.answer is not None or self.uses):
+            out.append("answer and uses are v4 fields: a structured VQ has golden cases, and its concepts are derived")
+        if self.result and self.mode == "semantic":
+            out.append("a governed query's result columns are derived: do not state result")
+        if len({c.name for c in self.result}) != len(self.result):
+            out.append("result column names repeat")
+        if len({e.dialect for e in self.sql}) != len(self.sql):
+            out.append("sql repeats a dialect")
+        used = self.used_names()
+        sem = self.semantic_query is not None or any(s.semantic_query is not None for s in self.steps)
+        for p in self.parameters:
+            if p.type == _vf.ParamType.period:
+                need = {f"{p.name}_start"}
+                if not ({f"{p.name}_end", f"{p.name}_end_excl"} & used):
+                    need.add(f"{p.name}_end")
+                if p.comparison and not sem:
+                    need |= {f"{p.name}_cmp_start", f"{p.name}_cmp_end"}
+                missing = need - used
+                if missing and p.name not in used:
+                    out.append(f"parameter {p.name!r} is never used (expects {sorted(missing)})")
+            elif p.name not in used:
+                out.append(f"parameter {p.name!r} is never used")
+        known = {n for p in self.parameters for n in p.sql_names} | {f"{p.name}_end_excl" for p in self.parameters
+                                                                    if p.type == _vf.ParamType.period} | set(params)
+        if used - known:
+            out.append(f"the answer uses undeclared parameters {sorted(used - known)}")
+        for t in [e.text for e in self.sql] + [e.text for s in self.steps for e in s.sql]:
+            for m in _vf._ANY_HOOK.finditer(t):
+                if not _vf._HOOK.fullmatch(m.group(0)):
+                    out.append(f"unknown hook {m.group(0)!r}: the only hook is {{{{filter:<param>:<column>}}}}; "
+                               "row filters and masks are applied by the runtime")
+            for k, p, _c in _vf.hooks(t):
+                if k == "filter" and p in params and params[p].type not in (_vf.ParamType.member, _vf.ParamType.number):
+                    out.append(f"filter hook on {p!r}: only member and number parameters filter")
+        for p in self.parameters:
+            if p.default == "all" or p.multiple:
+                if not any(k == "filter" and q == p.name for t in [e.text for e in self.sql] +
+                           [e.text for s in self.steps for e in s.sql] for k, q, _c in _vf.hooks(t)) and not sem:
+                    out.append(f"parameter {p.name!r} can be all or several values: use {{{{filter:{p.name}:<column>}}}}")
+        if len({d.rule.ref for d in self.decisions}) != len(self.decisions):
+            out.append("a rule is decided twice")
+        if len({n.phrase for n in self.not_for}) != len(self.not_for):
+            out.append("near-miss phrases repeat")
+        if self.steps:
+            try:
+                _vf.plan_order(self.steps, self.steps[-1].sql[0].dialect if self.steps[-1].sql else None)
+            except ValueError as e:
+                out.append(str(e))
+            for s in self.steps:
+                if s.reuse is not None and s.reuse.ref.split(".")[-1] == self.name:
+                    out.append(f"step {s.name!r} reuses this verified query itself")
+                for b in s.bindings:
+                    if b.from_parameter is not None and b.from_parameter not in params:
+                        out.append(f"step {s.name!r} binds from unknown parameter {b.from_parameter!r}")
+        n = self.width()
+        for gc in self.golden:
+            bound = {b.parameter for b in gc.bindings}
+            if bound - set(params):
+                out.append(f"golden {gc.name!r} binds unknown parameters {sorted(bound - set(params))}")
+            for p in self.parameters:
+                if p.required and p.name not in bound:
+                    out.append(f"golden {gc.name!r} leaves required parameter {p.name!r} unbound")
+            for b in gc.bindings:
+                if b.parameter in params:
+                    out += [f"golden {gc.name!r}: {m}" for m in params[b.parameter].check_value(b.value)]
+            if n is not None and gc.rows is not None and any(len(r) != n for r in gc.rows):
+                out.append(f"golden {gc.name!r}: rows must have {n} values")
+        if len({g.name for g in self.golden}) != len(self.golden):
+            out.append("golden case names repeat")
+        return out
+
     @model_validator(mode="after")
     def _check(self) -> "VerifiedQuery":
-        if self.semantic_query is None and not self.sql:
-            raise ValueError("a verified query needs a semantic_query or sql")
-        status = self.stewardship.lifecycle.status if self.stewardship else LifecycleStatus.draft
+        if self.semantic_query is None and not self.sql and not self.steps:
+            raise ValueError("a verified query needs an answer: semantic_query, sql or steps")
+        status = self.status
         if status != LifecycleStatus.draft and self.verification is None:
             raise ValueError("only a draft verified query may lack a verification")
+        probs = self.problems()
+        if probs:
+            raise ValueError(f"verified query {self.name!r}: " + "; ".join(probs))
+        if self.structured and status != LifecycleStatus.draft:
+            missing = [f for f, ok in (("golden", self.golden), ("result", self.result or self.mode == "semantic"),
+                                       ("verification.content_hash", self.verification.content_hash),
+                                       ("verification.definitions_hash", self.verification.definitions_hash)) if not ok]
+            if missing:
+                raise ValueError(f"verified query {self.name!r} is {status.value} but lacks {', '.join(missing)}")
         return self
+
+    @property
+    def signed_content_current(self) -> bool:
+        """False when the VQ was edited after it was signed. Such a VQ still
+        loads (one edit never breaks the catalog) but is not served, and
+        finding VQ05 reports it until someone signs the new content."""
+        v = self.verification
+        return v is None or v.content_hash is None or v.content_hash == self.content_hash()
 
 
 # ---------------------------------------------------------------------------
@@ -1726,6 +2030,13 @@ KNOWLEDGE_RULES: dict[str, str] = {
     "TRU01": "a certified or canonical status still stands (latest decision, approved version)",
     "TRU02": "inline stewardship and an annotation agree",
     "FRS01": "a freshness check enforces the guarded object's promise, not different numbers",
+    "VQ01": "a verified query's decision picks a candidate its rule offers",
+    "VQ02": "a signed verified query still matches the definitions it relies on (else it is stale)",
+    "VQ03": "a served verified query reuses and redirects only to served queries",
+    "VQ04": "a verified query states no decision its parts already make (each fact once)",
+    "VQ05": "a signed verified query was not edited after it was signed",
+    "VQ06": "reuse is well formed: bindings name the reused query's parameters; no cycles",
+    "VQ07": "a verified query's SQL parses and is one read (SELECT or WITH ... SELECT)",
 }
 """The knowledge rules, by code, in plain words."""
 
@@ -1798,11 +2109,77 @@ def knowledge_finding_records(index: KnowledgeIndex, doc: Any) -> list[Knowledge
             if st is not None and st.freshness is not None and st.freshness != spec.expectation:
                 add("FRS01", f"check {c.name}: its freshness limits differ from {c.target.ref}'s promise; "
                              "leave expectation empty to enforce the promise")
+    served = ("certified", "canonical")
+    vqs = {v.name: v for v in doc.verified_queries}
     for vq in doc.verified_queries:
-        for u in vq.uses:
-            t = view.find(u, scope=view.path_or_none(vq))
+        scope = view.path_or_none(vq)
+        c = vq.concepts()
+        mentioned = list(vq.uses) + c["measures"] + c["dimensions"] + c["columns"] + \
+            [p.binds for p in vq.parameters if p.binds is not None] + [d.rule for d in vq.decisions]
+        for u in mentioned:
+            t = view.find(u, scope=scope)
             if t is not None and view.book.is_dead(t):
-                add("KN03", f"verified query {vq.name}: uses deprecated {u.ref}")
+                add("KN03", f"verified query {vq.name}: uses {view.book.status(t).value} {u.ref}")  # type: ignore[union-attr]
+        st_obj = view.book.status(vq)
+        vstat = st_obj.value if st_obj is not None else "draft"
+        try:
+            derived = {r: c for r, c, src in _vf.vq_decisions(vq.model_copy(update={"decisions": ()}), index.catalog)
+                       if src == "derived"}
+        except Exception as e:                     # never fail the report
+            derived = {}
+            add("VQ04", f"verified query {vq.name}: its meanings could not be derived ({e})")
+        for d in vq.decisions:
+            rule = view.find(d.rule, scope=scope)
+            name = d.rule.ref.split(".")[-1]
+            if rule is not None and d.candidate not in {c.alias for c in rule.candidates}:
+                add("VQ01", f"verified query {vq.name}: rule {d.rule.ref} has no candidate {d.candidate!r}", "error")
+            elif name in derived and derived[name] == d.candidate:
+                add("VQ04", f"verified query {vq.name}: states {name}={d.candidate}, which its parts already make; "
+                            "remove the decision")
+            elif name in derived:
+                add("VQ04", f"verified query {vq.name}: states {name}={d.candidate} but its parts use "
+                            f"{derived[name]}", "error")
+        for e in list(vq.sql) + [e for st in vq.steps for e in st.sql]:
+            why = _vf.sql_read_problem(e.text, getattr(e.dialect, "value", e.dialect))
+            if why:
+                add("VQ07", f"verified query {vq.name}: its {getattr(e.dialect, 'value', e.dialect)} SQL {why}", "error")
+        if not vq.signed_content_current:
+            add("VQ05", f"verified query {vq.name}: edited after it was signed; it is not served until the new "
+                        "content is signed", "error" if vstat in served else "warning")
+        if vq.verification is not None and vq.verification.definitions_hash and vstat in served:
+            now = _vf.definitions_hash(_vf.vq_dependencies(vq, index.catalog))
+            if now != vq.verification.definitions_hash:
+                add("VQ02", f"verified query {vq.name}: a definition it relies on changed since it was signed; "
+                            "re-run its golden cases and sign again")
+        for s in vq.steps:
+            if s.reuse is None:
+                continue
+            inner = vqs.get(s.reuse.ref.split(".")[-1])
+            if inner is None:
+                continue
+            names = {p.name for p in inner.parameters}
+            for b in s.bindings:
+                if b.parameter not in names:
+                    add("VQ06", f"verified query {vq.name}: step {s.name} binds {b.parameter!r}, which "
+                                f"{inner.name} does not have ({', '.join(sorted(names)) or 'no parameters'})", "error")
+
+            def cycles(x: Any, path: tuple[str, ...]) -> bool:
+                if x.name in path:
+                    return True
+                return any(cycles(vqs[t.reuse.ref.split(".")[-1]], path + (x.name,)) for t in x.steps
+                           if t.reuse is not None and t.reuse.ref.split(".")[-1] in vqs)
+            if cycles(inner, (vq.name,)):
+                add("VQ06", f"verified query {vq.name}: reuse goes round in a cycle through {inner.name}", "error")
+        if vstat in served:
+            others = [s.reuse for s in vq.steps if s.reuse is not None] + \
+                [n.instead for n in vq.not_for if n.instead is not None]
+            for r in others:
+                o = view.find(r, scope=scope)
+                if o is not None and type(o).__name__ == "VerifiedQuery":
+                    st = view.book.status(o)
+                    if st is None or st.value not in served:
+                        add("VQ03", f"verified query {vq.name}: points to {r.ref}, which is "
+                                    f"{st.value if st is not None else 'draft'}", "error")
     for rd in doc.reference_documents:
         for t in rd.key_tables:
             o = view.find(t.table, scope=view.path_or_none(rd))

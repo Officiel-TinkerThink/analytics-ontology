@@ -17,6 +17,16 @@ Edges, all typed:
   feeds          declared lineage (column -> column, member -> stored column),
                  with the transformation and its SQL
   synonym/abbreviation/value: text index entries, so a phrase finds a node
+  answers, groups_by, returns, filters_on, uses, decides, rules_out,
+  redirects_to, warns_on, reuses, governed_by, reads
+                 verified query -> the nodes it mentions, derived from
+                 its parts; each edge kind has an inverse name read from the other node (answered_by,
+                 grouped_in, output_of, filtered_in, used_in, decided_in, ruled_out_in,
+                 redirected_from, warned_in, reused_in, governs, read_by) for walks
+                 from the other side. No VQ -> table edges: tables are reached
+                 by walking on from the measures and dimensions; a SQL VQ links to the
+                 physical columns its SQL reads (derived with sqlglot), and
+                 from there to the members that read those columns.
 
 API (each returns plain dicts, ready to hand to an LLM as tool results):
   find(phrase)            nodes whose name, label, synonym, abbreviation or
@@ -28,12 +38,17 @@ API (each returns plain dicts, ready to hand to an LLM as tool results):
   explain(phrase)         phrase -> term -> object -> model -> table/columns,
                           plus copies, policies and ambiguity rules on the way
   stored_column(member, relation)  which stored column of a copy holds a member
+  usage(node)             the verified queries that use a node: in what role,
+                          what they mean by each phrase, near misses, caveats,
+                          and the other nodes used next to it
+  vq_card(name)           a verified query's small default view
   audit()                 completeness: anything an agent would have to guess
   to_json()               the whole graph for other tools (Neo4j, networkx ...)
 """
 from __future__ import annotations
 
 import json
+from pydantic import BaseModel
 import sqlite3
 from collections import defaultdict, deque
 from typing import Any, Iterable
@@ -108,7 +123,10 @@ class OntologyGraph:
     def _build(self, conn: sqlite3.Connection | None) -> None:
         cat = self.cat
         by_id: dict[int, str] = {}
+        self.vq_paths = {cat.path_of(v): v for v in cat.doc.verified_queries}
         for path, obj in cat.unstable.objects():
+            if self._in_vq(path) and path not in self.vq_paths:
+                continue                    # a VQ's parameters and steps are part of its node
             if path in self.nodes:          # qualified duplicates: keep the first (short) path
                 by_id.setdefault(id(obj), path)
                 continue
@@ -143,7 +161,11 @@ class OntologyGraph:
             src = scope if scope in self.nodes else None
             if src is None:
                 continue
+            if self._in_vq(scope) and type(holder).__name__ not in ("Stewardship", "Deprecation"):
+                continue                    # a VQ's links are added below, typed and derived
             for fname, meta, ref in iter_links(holder):
+                if self._in_vq(scope) and fname not in ("owner", "replaced_by"):
+                    continue
                 try:
                     tgt_obj = cat.resolve(ref, role=meta["target"], scope=scope)
                 except LookupError:
@@ -183,6 +205,206 @@ class OntologyGraph:
                                expression=le.expression.text if le.expression else None, origin=le.origin)
         for up, down, via in cat.lineage_graph():
             self._add_edge(up, down, "flows_to", via=via)
+        for path, vq in self.vq_paths.items():
+            self._add_vq(path, vq)
+
+    # ------------------------------------------------------- verified queries
+    VQ_EDGES = {  # edge -> its name read backwards, from the other node (not stored per edge)
+        "answers": "answered_by", "groups_by": "grouped_in", "returns": "output_of", "filters_on": "filtered_in",
+        "uses": "used_in", "decides": "decided_in", "rules_out": "ruled_out_in", "redirects_to": "redirected_from",
+        "warns_on": "warned_in", "reuses": "reused_in", "governed_by": "governs", "reads": "read_by"}
+
+    def _in_vq(self, path: str) -> bool:
+        return any(path == v or path.startswith(v + ".") for v in self.vq_paths)
+
+    def _vq_ref(self, scope: str, ref: Any) -> str | None:
+        try:
+            obj = self.cat.resolve(ref.ref if hasattr(ref, "ref") else ref, scope=scope)
+        except LookupError:
+            return None
+        p = self.cat.path_of(obj)
+        return p if p in self.nodes else None
+
+    def _add_vq(self, path: str, vq: Any) -> None:
+        """Typed edges from a VQ to every node it mentions. All derived from
+        its parts (answer, parameters, steps, SQL) and the ontology: nothing
+        is stored on the VQ for this, so nothing can disagree."""
+        from canonical_model.verified import sql_columns, vq_alternatives, vq_decisions, vq_touches
+        def edge(kind: str, target: Any, **props: Any) -> str | None:
+            t = target if isinstance(target, str) and target in self.nodes else self._vq_ref(path, target)
+            if t:
+                self._add_edge(path, t, kind, **props)
+            return t
+        linked: set[str] = set()
+        c = vq.concepts()
+        for r in c["measures"]:
+            linked.add(edge("answers", r))
+        for r in c["dimensions"]:
+            linked.add(edge("groups_by", r))
+        for r in c["columns"]:
+            t = self._vq_ref(path, r)
+            if t:
+                kind = "answers" if self.nodes[t]["type"] == "measure" else "groups_by" if self.nodes[t]["type"] in (
+                    "dimension", "time_dimension", "entity") else "returns"
+                self._add_edge(path, t, kind)
+                linked.add(t)
+        for sq in [vq.semantic_query] + [s.semantic_query for s in vq.steps]:
+            for f in (sq.filters if sq is not None else ()):
+                for n in self._sem_refs(f):
+                    linked.add(edge("filters_on", n))
+        for p in vq.parameters:
+            if p.binds is not None:
+                linked.add(edge("filters_on", p.binds, parameter=p.name))
+        touched = vq_touches(vq, self.cat)
+        for t in sorted(touched - linked):           # base measures, keys, members its SQL reads (not models)
+            if self.nodes.get(t, {}).get("type") != "model":
+                edge("uses", t)
+        for rule, cand, src in vq_decisions(vq, self.cat):
+            edge("decides", rule, candidate=cand, **({} if src == "derived" else {"source": src}))
+        for rule, alias, target in vq_alternatives(vq, self.cat):
+            edge("rules_out", self._path_of_ref(target) or target, rule=rule, candidate=alias)
+        for n in vq.not_for:
+            if n.instead is not None:
+                edge("redirects_to", n.instead, phrase=n.phrase)
+            for w in n.when:
+                edge("warns_on", w, phrase=n.phrase)
+        for s in vq.steps:
+            if s.reuse is not None:
+                edge("reuses", s.reuse, step=s.name)
+        exprs = list(vq.sql) + [e for s in vq.steps for e in s.sql]
+        dial = lambda e: getattr(e.dialect, "value", e.dialect)
+        read = set()
+        for t, col in sorted({tc for e in exprs for tc in sql_columns(e.text, self._schema(), dial(e))}):
+            node = self._phys.get((t, col))
+            if node:
+                self._add_edge(path, node, "reads")
+                read.add(node)
+        models = {p.rsplit(".", 1)[0] for p in touched} | {p for p in touched if self.nodes.get(p, {}).get("type") == "model"}
+        for pol, gov in self._governed_models().items():
+            cols = {x["to"] for m in gov for x in self.out.get(m, ()) if x["edge"] == "reads_column"}
+            if gov & (models | touched) or cols & read:
+                edge("governed_by", pol)
+        self._index_text(path, vq.question, "vq_question")
+        for ph in vq.paraphrases:
+            self._index_text(path, ph, "vq_paraphrase")
+
+    def _governed_models(self) -> dict[str, set[str]]:
+        """Policy path -> what it limits: a row filter's models and every
+        model whose rows belong to them (many-to-one toward them); a mask's
+        members. Derived."""
+        if hasattr(self, "_gov"):
+            return self._gov
+        P = lambda r: self.cat.path_of(self.cat.resolve(r.ref if hasattr(r, "ref") else r))
+        rels = [r for pr in self.cat.doc.projects for r in pr.relationships]
+        out: dict[str, set[str]] = {}
+        for pol in self.cat.doc.access_policies:
+            rule = pol.rule
+            if rule.kind == "row_filter_rule":
+                ms = {P(a) for a in pol.applies_to}
+                grew = True
+                while grew:
+                    grew = False
+                    for r in rels:
+                        a, b, card = P(r.from_model), P(r.to_model), r.cardinality.value
+                        child = a if card == "many_to_one" and b in ms else b if card == "one_to_many" and a in ms else None
+                        if child and child not in ms:
+                            ms.add(child)
+                            grew = True
+            elif rule.kind == "column_mask_rule":       # only VQs that touch the masked member
+                ms = set()
+                for t in rule.targets:
+                    try:
+                        ms.add(P(t))
+                    except LookupError:
+                        pass
+            else:
+                continue
+            out[self.cat.path_of(pol)] = ms
+        self._gov = out
+        return out
+
+    def _schema(self) -> dict[str, dict[str, str]]:
+        """{table: {column: type}} of the physical columns, for reading SQL."""
+        if not hasattr(self, "_phys"):
+            self._phys, sch = {}, {}
+            for n, d in self.nodes.items():
+                if d["type"] == "column":
+                    t, c = n.rsplit(".", 2)[-2:]
+                    if (t, c) not in self._phys:
+                        self._phys[(t, c)] = n
+                        sch.setdefault(t, {})[c] = "TEXT"
+            self._sch = sch
+        return self._sch
+
+    @staticmethod
+    def _sem_refs(node: Any) -> Iterable[str]:
+        stack = [node]
+        while stack:
+            n = stack.pop()
+            if getattr(n, "kind", None) == "semantic_ref":
+                yield n.target.ref
+            if isinstance(n, BaseModel):
+                for f in type(n).model_fields:
+                    v = getattr(n, f)
+                    stack.extend(x for x in (v if isinstance(v, tuple) else (v,)) if isinstance(x, BaseModel))
+
+    def usage(self, nid: str, include_retired: bool = False) -> dict[str, Any]:
+        """How a node is used in verified queries: one small row per VQ that
+        mentions it (directly, through its column, or through a measure built
+        on it), with its role, the other governed nodes beside it, the
+        meanings it picks and rules out, and what to say. Status is shown only
+        when it is not served. The full VQ is vq_card(name)."""
+        from canonical_model.verified import vq_alternatives, vq_decisions
+        out: list[dict[str, Any]] = []
+        cols = {x["to"] for x in self.out.get(nid, ()) if x["edge"] == "reads_column"}
+        via = [dict(x, _role="read_by (its column)") for c in cols for x in self.inc.get(c, ()) if x["edge"] == "reads"]
+        for e in list(self.inc.get(nid, ())) + via:
+            if e["from"] not in self.vq_paths:
+                continue
+            vq = self.vq_paths[e["from"]]
+            st = vq.stewardship.lifecycle.status.value if vq.stewardship else "draft"
+            if st in ("certified", "canonical") and not vq.signed_content_current:
+                st = "in_review"                   # edited after signing: not served until signed again
+            if st in ("deprecated", "retired") and not include_retired:
+                continue
+            role = e.get("_role") or self.VQ_EDGES[e["edge"]]
+            row = next((r for r in out if r["vq"] == vq.name), None)
+            if row is None:
+                row = {"vq": vq.name, "q": vq.question, "as": []}
+                if st not in ("certified", "canonical"):
+                    row["status"] = st
+                with_ = sorted({x["to"] for x in self.out[e["from"]] if x["edge"] in ("answers", "groups_by") and x["to"] != nid})
+                if with_:
+                    row["with"] = with_
+                means = self._notable_meanings(vq)
+                if means:
+                    row["means"] = means
+                if vq.not_for:
+                    row["not"] = [n.phrase for n in vq.not_for]
+                if vq.caveats:
+                    row["say"] = list(vq.caveats)
+                out.append(row)
+            if role not in row["as"] and not (role.startswith("read_by") and row["as"]):
+                row["as"].append(role)
+        return {"node": nid, "verified_queries": out}
+
+    def _notable_meanings(self, vq: Any) -> list[str]:
+        """The meanings worth a line: a rule that says ask, or a candidate
+        other than the rule's default. The rest is the rule's default (one
+        hop away on the rule) and the other candidates are what is ruled out."""
+        from canonical_model.verified import vq_decisions
+        out = []
+        for r, c, _s in vq_decisions(vq, self.cat):
+            rule = self.cat.resolve(r)
+            how = getattr(rule.on_ambiguity, "value", rule.on_ambiguity)
+            if how == "ask_user" or c != getattr(rule, "default", None):
+                out.append(f"{r}={c}")
+        return out
+
+    def vq_card(self, name: str) -> str:
+        """The small default view of one VQ (see VerifiedQuery.card)."""
+        path = name if name in self.vq_paths else next(p for p in self.vq_paths if p.rsplit(".", 1)[-1] == name)
+        return self.vq_paths[path].card(self.cat)
 
     def _path_of_ref(self, ref: str) -> str | None:
         if ref in self.nodes:
@@ -200,14 +422,14 @@ class OntologyGraph:
             if getattr(n, "kind", None) == "column_ref":
                 yield n.column
                 continue
-            if hasattr(n, "model_fields"):
+            if isinstance(n, BaseModel):
                 for f in type(n).model_fields:
                     if f in ("extensions", "stewardship"):
                         continue
                     v = getattr(n, f)
                     if isinstance(v, tuple):
-                        stack.extend(x for x in v if hasattr(x, "model_fields"))
-                    elif hasattr(v, "model_fields"):
+                        stack.extend(x for x in v if isinstance(x, BaseModel))
+                    elif isinstance(v, BaseModel):
                         stack.append(v)
 
     # -------------------------------------------------------------- queries
