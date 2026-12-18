@@ -424,7 +424,7 @@ class VQRuntime:
             return [f"{vq.name} reuses itself"]
         out = []
         if not vq.structured:
-            out.append(f"{vq.name} has no parameters, result or golden cases (an unstructured v4 entry)")
+            out.append(f"{vq.name} has no parameters or result (an unstructured v4 entry)")
         if vq.verification is not None and vq.signed_content_current is False:
             out.append(f"{vq.name} was edited after it was signed")
         st = _status(vq)

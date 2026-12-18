@@ -8,15 +8,18 @@ comparison, a to-date measure, an as-of date, top N with ties, several values
 for one filter, a masked column, a decision for each
 ask-user rule, near misses, caveats, and a deprecated VQ replaced by a newer one.
 
-``add(doc)`` drafts them, computes their golden rows by running them with the
+``add(doc)`` drafts them, computes their test rows by running them with the
 runtime (now = 2026-06-30, a reader no policy restricts, and a field rep where
 it matters), hashes the definitions they rely on, and signs them as a
 synthetic person (method recomputed). The signature is a test fixture, not a
-real sign-off.
+real sign-off. The test rows go to vq_tests.yaml (a VQTestSuite), never into
+the VQs: a VQ says which query answers a question and why, and its results
+change with the data.
 """
 from __future__ import annotations
 
 import copy
+import pathlib
 import datetime as dt
 import sys
 from pathlib import Path
@@ -54,7 +57,7 @@ def step(name, purpose, text=None, **kw):
     return out
 
 
-# Each entry: the VQ draft, and its golden cases as (name, bindings, principal).
+# Each entry: the VQ draft, and its test cases as (name, bindings, principal).
 VQS: list[tuple[dict, list[tuple[str, dict, str | None]]]] = [
     (dict(
         name="net_sales_by_region", question="What were net sales by region?",
@@ -314,7 +317,8 @@ def _round(v):
 
 
 def add(doc_dict: dict) -> list[dict]:
-    """Draft, compute golden rows, hash, sign; append to doc_dict and return the VQ dicts."""
+    """Draft, hash, sign; append to doc_dict and return the VQ dicts. Runs
+    each VQ for its test cases and writes them to vq_tests.yaml."""
     from canonical_model import load_document, Catalog
     from canonical_model.knowledge import VerifiedQuery
     import gen_full
@@ -326,36 +330,41 @@ def add(doc_dict: dict) -> list[dict]:
     conn = gen_full.build()
     built: dict[str, VerifiedQuery] = {}
     rt = VQRuntime(base, cat, conn, as_of=NOW, vqs=built)
-    out = []
-    for spec, golden in VQS:
+    out, tests = [], []
+    for spec, cases_spec in VQS:
         spec = copy.deepcopy(spec)
         status = spec.pop("_status", "certified")
         replaced_by = spec.pop("_replaced_by", None)
         draft = VerifiedQuery(**spec)
         built[draft.name] = draft
-        cases = []
-        for gname, binds, who in golden:
+        for gname, binds, who in cases_spec:
             o = rt.run(draft, binds, who, check_servable=False)
             if o.kind != "rows":
                 raise RuntimeError(f"{draft.name}/{gname}: {o.kind} {o.notes}")
             rows = [[_round(v) for v in r] for r in o.rows]
-            case = {"name": gname, "now": NOW.isoformat(),
+            case = {"query": draft.name, "name": gname, "now": NOW.isoformat(),
                     "bindings": [{"parameter": k, "value": v} for k, v in binds.items()]}
             if who:
                 case["principal"] = who
             case.update({"rows": rows} if len(rows) <= 12 else {"row_count": len(rows)})
-            cases.append(case)
-        spec["golden"] = cases
-        draft = VerifiedQuery(**spec)
-        built[draft.name] = draft
+            tests.append(case)
         verification = {"verified_by": {"principal": "finance_lead", "display_name": "Synthetic finance lead"},
                         "verified_at": SIGNED_AT, "method": "recomputed",
-                        "note": "Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.",
+                        "note": "Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).",
                         "content_hash": draft.content_hash(), "definitions_hash": rt.definitions_hash(draft)}
         final = VerifiedQuery(**spec, verification=verification, stewardship=_stewardship(status, replaced_by))
         built[final.name] = final
         out.append(_compact(final.model_dump(mode="json", exclude_none=True)))
     doc_dict["verified_queries"] = out
+    from canonical_model.verified import VQTestSuite
+    suite = VQTestSuite(cases=tests)
+    problems = suite.problems(built)
+    if problems:
+        raise RuntimeError("; ".join(problems))
+    (pathlib.Path(__file__).resolve().parent / "vq_tests.yaml").write_text(
+        "# Test fixtures for the verified queries: expected rows at a fixed date.\n"
+        "# Used only by test_vq.py; never part of a VQ, its card or the graph.\n"
+        + yaml.safe_dump(_compact(suite.model_dump(mode="json", exclude_none=True)), sort_keys=False, width=120))
     return out
 
 
@@ -363,4 +372,4 @@ if __name__ == "__main__":
     import build_instance as B
     vqs = add(B.doc)
     for v in vqs:
-        print(v["name"], v.get("stewardship", {}).get("lifecycle", {}).get("status"), len(v.get("golden", [])), "golden")
+        print(v["name"], v.get("stewardship", {}).get("lifecycle", {}).get("status"))

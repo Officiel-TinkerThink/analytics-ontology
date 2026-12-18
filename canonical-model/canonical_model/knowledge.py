@@ -150,7 +150,8 @@ class Verification(ValueObject):
 
 class VerifiedAnswer(ValueObject):
     """The checked answer of a v4 (unstructured) VQ: a headline value and/or
-    a summary, as of a date. A structured VQ uses golden cases instead.
+    a summary, as of a date. A structured VQ has no stored answer: its
+    results are tests in a separate file.
 
     AI fill-in guidance: record the number exactly as verified, with unit
     and the max date of the data it came from."""
@@ -203,16 +204,17 @@ class VerifiedQuery(NamedElement, Stewarded):
     ``description`` says in plain words what it computes.
 
     A VQ with any v4.1 part (parameters, decisions, not_for, steps, result,
-    golden, caveats) is STRUCTURED; a structured VQ that is not a draft has
-    golden cases, result columns unless it is a governed query (then they
-    are derived), and a verification whose content_hash is its current
-    content. The v4 form (question, semantic_query/sql, answer, uses) stays
+    caveats) is STRUCTURED; a structured VQ that is not a draft has result
+    columns unless it is a governed query (then they are derived), and a
+    verification whose content_hash is its current content. A VQ says which
+    query answers a question and why; expected rows change with the data,
+    so they are tests in a separate file (``verified.VQTestSuite``). The v4 form (question, semantic_query/sql, answer, uses) stays
     valid. A replaced VQ is deprecated with ``replaced_by`` in its
     stewardship lifecycle and is no longer served.
 
     AI fill-in guidance: an AI may draft everything from dashboards and
-    query logs; a person runs it, checks the golden rows, reads the near
-    misses and signs."""
+    query logs; a person runs it against its tests, reads the near misses
+    and signs."""
 
     kind: Literal["verified_query"] = "verified_query"
     cam_roles: ClassVar[frozenset[str]] = frozenset({"KnowledgeSubject"})
@@ -225,7 +227,6 @@ class VerifiedQuery(NamedElement, Stewarded):
     decisions: tuple[_vf.Decision, ...] = ()
     not_for: tuple[_vf.NearMiss, ...] = ()
     result: tuple[_vf.ResultColumn, ...] = Field(default=(), description="Columns of a SQL or plan answer, in order.")
-    golden: tuple[_vf.GoldenCase, ...] = ()
     caveats: StrSet = Field(default=(), description="What an answer from this VQ must always say.")
     answer: VerifiedAnswer | None = Field(default=None, description="v4 only.")
     uses: RefSet = link("KnowledgeSubject", default=(), inverse="example_in", description="v4 only (derived when structured).")
@@ -233,7 +234,7 @@ class VerifiedQuery(NamedElement, Stewarded):
     verification: Verification | None = None
     onboarding: bool = Field(default=False, description="Show to new users as a starter question.")
 
-    _STRUCTURED: ClassVar[tuple[str, ...]] = ("parameters", "decisions", "not_for", "steps", "result", "golden", "caveats")
+    _STRUCTURED: ClassVar[tuple[str, ...]] = ("parameters", "decisions", "not_for", "steps", "result", "caveats")
 
     @property
     def structured(self) -> bool:
@@ -352,11 +353,11 @@ class VerifiedQuery(NamedElement, Stewarded):
             lines.append(f"Say: {cv}")
         more = [x for x, ok in (("sql", self.sql), ("steps", self.steps)) if ok]
         if more:
-            lines.append("Detail: " + ", ".join(more) + ", golden")
+            lines.append("Detail: " + ", ".join(more))
         return "\n".join(x for x in lines if x)
 
     def detail(self, part: str) -> str:
-        """One part in full, on demand: sql, steps, golden or semantic."""
+        """One part in full, on demand: sql, steps or semantic."""
         if part == "sql":
             return "\n\n".join(f"-- {e.dialect or 'any'}\n{e.text.strip()}" for e in self.sql)
         if part == "steps":
@@ -370,12 +371,7 @@ class VerifiedQuery(NamedElement, Stewarded):
             return "\n\n".join(out)
         if part == "semantic":
             return _vf.semantic_line(self.semantic_query) if self.semantic_query else ""
-        if part == "golden":
-            return "\n".join(f"{g.name}: {', '.join(f'{b.parameter}={b.value}' for b in g.bindings)} now={g.now}"
-                             f"{' as ' + g.principal if g.principal else ''} -> "
-                             f"{[list(r) for r in g.rows] if g.rows is not None else str(g.row_count) + ' rows'}"
-                             for g in self.golden)
-        raise ValueError(f"unknown part {part!r} (sql, steps, semantic, golden)")
+        raise ValueError(f"unknown part {part!r} (sql, steps, semantic)")
 
     # -- consistency ------------------------------------------------------
 
@@ -403,7 +399,7 @@ class VerifiedQuery(NamedElement, Stewarded):
         if self.structured and sum((self.semantic_query is not None, bool(self.sql), bool(self.steps))) != 1:
             out.append("a structured verified query has exactly one answer: semantic_query, sql or steps")
         if self.structured and (self.answer is not None or self.uses):
-            out.append("answer and uses are v4 fields: a structured VQ has golden cases, and its concepts are derived")
+            out.append("answer and uses are v4 fields: a structured VQ's concepts are derived and its results are tests")
         if self.result and self.mode == "semantic":
             out.append("a governed query's result columns are derived: do not state result")
         if len({c.name for c in self.result}) != len(self.result):
@@ -456,21 +452,6 @@ class VerifiedQuery(NamedElement, Stewarded):
                 for b in s.bindings:
                     if b.from_parameter is not None and b.from_parameter not in params:
                         out.append(f"step {s.name!r} binds from unknown parameter {b.from_parameter!r}")
-        n = self.width()
-        for gc in self.golden:
-            bound = {b.parameter for b in gc.bindings}
-            if bound - set(params):
-                out.append(f"golden {gc.name!r} binds unknown parameters {sorted(bound - set(params))}")
-            for p in self.parameters:
-                if p.required and p.name not in bound:
-                    out.append(f"golden {gc.name!r} leaves required parameter {p.name!r} unbound")
-            for b in gc.bindings:
-                if b.parameter in params:
-                    out += [f"golden {gc.name!r}: {m}" for m in params[b.parameter].check_value(b.value)]
-            if n is not None and gc.rows is not None and any(len(r) != n for r in gc.rows):
-                out.append(f"golden {gc.name!r}: rows must have {n} values")
-        if len({g.name for g in self.golden}) != len(self.golden):
-            out.append("golden case names repeat")
         return out
 
     @model_validator(mode="after")
@@ -484,7 +465,7 @@ class VerifiedQuery(NamedElement, Stewarded):
         if probs:
             raise ValueError(f"verified query {self.name!r}: " + "; ".join(probs))
         if self.structured and status != LifecycleStatus.draft:
-            missing = [f for f, ok in (("golden", self.golden), ("result", self.result or self.mode == "semantic"),
+            missing = [f for f, ok in (("result", self.result or self.mode == "semantic"),
                                        ("verification.content_hash", self.verification.content_hash),
                                        ("verification.definitions_hash", self.verification.definitions_hash)) if not ok]
             if missing:
@@ -2150,7 +2131,7 @@ def knowledge_finding_records(index: KnowledgeIndex, doc: Any) -> list[Knowledge
             now = _vf.definitions_hash(_vf.vq_dependencies(vq, index.catalog))
             if now != vq.verification.definitions_hash:
                 add("VQ02", f"verified query {vq.name}: a definition it relies on changed since it was signed; "
-                            "re-run its golden cases and sign again")
+                            "re-run its tests and sign again")
         for s in vq.steps:
             if s.reuse is None:
                 continue

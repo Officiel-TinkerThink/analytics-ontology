@@ -30,7 +30,7 @@ Design rule: every fact is stated ONCE. What can be derived is derived:
   result: columns of a SQL/plan answer
     (a governed ref, or a meaning + unit +
     whether rows add up)
-  golden: checked rows for given values
+  (tests: expected rows live in a separate test file, VQTestSuite)
   caveats: what must always be said
   verification: who signed, when, and the
     hashes of the content and of every
@@ -588,12 +588,16 @@ def assemble_plan_sql(steps: tuple[VQStep, ...], dialect: str | None = None,
 # Golden results and fingerprints
 
 
-class GoldenCase(ValueObject):
-    """Checked rows: these parameter values, as of ``now``, for this caller,
-    give these rows (in result-column order) or this many. Re-run to catch
-    drift. Numbers match within ``tolerance`` (relative)."""
+class VQTestCase(ValueObject):
+    """A test of a verified query, kept OUTSIDE the document (in a test file,
+    see ``VQTestSuite``): these parameter values, as of ``now``, for this
+    caller, give these rows (in result-column order) or this many. A VQ
+    teaches which query answers a question and why; its results change with
+    the data, so they are test fixtures, never part of the VQ, its card or
+    the graph. Numbers match within ``tolerance`` (relative)."""
 
-    kind: Literal["golden_case"] = "golden_case"
+    kind: Literal["vq_test_case"] = "vq_test_case"
+    query: str = Field(description="Name of the verified query under test.")
     name: str
     bindings: tuple[ParamBinding, ...] = ()
     now: date
@@ -603,12 +607,52 @@ class GoldenCase(ValueObject):
     tolerance: float = Field(default=0.0005, ge=0)
 
     @model_validator(mode="after")
-    def _some(self) -> "GoldenCase":
+    def _some(self) -> "VQTestCase":
         if (self.rows is None) == (self.row_count is None):
-            raise ValueError(f"golden case {self.name!r}: give rows or row_count, exactly one")
+            raise ValueError(f"test {self.query}/{self.name}: give rows or row_count, exactly one")
         if any(b.from_parameter for b in self.bindings):
-            raise ValueError(f"golden case {self.name!r}: bindings are literal values")
+            raise ValueError(f"test {self.query}/{self.name}: bindings are literal values")
         return self
+
+    def problems(self, vq: Any) -> list[str]:
+        """Why this test does not fit its verified query (empty when it fits)."""
+        out, params = [], {p.name: p for p in vq.parameters}
+        bound = {b.parameter for b in self.bindings}
+        if bound - set(params):
+            out.append(f"binds unknown parameters {sorted(bound - set(params))}")
+        out += [f"leaves required parameter {p.name!r} unbound" for p in vq.parameters if p.required and p.name not in bound]
+        for b in self.bindings:
+            if b.parameter in params:
+                out += params[b.parameter].check_value(b.value)
+        n = vq.width()
+        if n is not None and self.rows is not None and any(len(r) != n for r in self.rows):
+            out.append(f"rows must have {n} values")
+        return [f"test {self.query}/{self.name}: {m}" for m in out]
+
+
+class VQTestSuite(ValueObject):
+    """The test file for a set of verified queries: one list of cases, each
+    naming its query. ``problems(vqs)`` checks every case against the VQs
+    (name -> VQ): unknown queries, repeated names, bad bindings, widths."""
+
+    kind: Literal["vq_test_suite"] = "vq_test_suite"
+    cases: tuple[VQTestCase, ...] = ()
+
+    def for_query(self, name: str) -> tuple[VQTestCase, ...]:
+        return tuple(c for c in self.cases if c.query == name)
+
+    def problems(self, vqs: dict[str, Any]) -> list[str]:
+        out = []
+        seen = set()
+        for c in self.cases:
+            if (c.query, c.name) in seen:
+                out.append(f"test {c.query}/{c.name} repeats")
+            seen.add((c.query, c.name))
+            if c.query not in vqs:
+                out.append(f"test {c.query}/{c.name}: no verified query {c.query!r}")
+            else:
+                out += c.problems(vqs[c.query])
+        return out
 
 
 _NOT_MEANING = frozenset({"stewardship", "description", "label", "synonyms", "id", "ai_hint", "documentation",

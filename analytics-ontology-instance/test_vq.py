@@ -1,4 +1,4 @@
-"""Verified queries in the full pharma instance: golden cases, staleness,
+"""Verified queries in the full pharma instance: results (vq_tests.yaml), staleness,
 the graph walk ("how is this metric used?"), the VQ-first agent and token
 sizes. Run: python -I -m pytest -q test_vq.py"""
 import copy, json, pathlib, sys
@@ -33,11 +33,25 @@ def findings(doc):
     return [(f.rule, f.message) for f in knowledge_finding_records(KnowledgeIndex(doc), doc)]
 
 
-# ---------------------------------------------------------------- golden
+# ---------------------------------------------------------------- tests file
+from canonical_model.verified import VQTestSuite  # noqa: E402
+SUITE = VQTestSuite(**yaml.safe_load(open(HERE / 'vq_tests.yaml')))
+
+
+def test_test_file_fits_the_vqs():
+    assert SUITE.problems(VQS) == []
+    assert {c.query for c in SUITE.cases} == set(VQS)          # every VQ is tested
+
+
+def test_no_results_inside_vqs():
+    for raw in RAW['verified_queries']:
+        assert 'golden' not in raw and 'rows' not in json.dumps(raw.get('result', {}))
+
+
 @pytest.mark.parametrize('name', sorted(VQS))
-def test_golden_cases_still_hold(name):
+def test_vq_results_still_hold(name):
     vq = VQS[name]
-    for g in vq.golden:
+    for g in SUITE.for_query(name):
         given = {b.parameter: b.value for b in g.bindings}
         rt = RT if g.now == RT.as_of else VQRuntime(DOC, CAT, CONN, as_of=g.now)
         o = rt.run(vq, given, g.principal, check_servable=False)

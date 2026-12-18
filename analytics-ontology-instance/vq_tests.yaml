@@ -1,0 +1,502 @@
+# Test fixtures for the verified queries: expected rows at a fixed date.
+# Used only by test_vq.py; never part of a VQ, its card or the graph.
+kind: vq_test_suite
+cases:
+- kind: vq_test_case
+  query: net_sales_by_region
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - EAST
+    - 523588.84
+  - - NORTH
+    - 478445.23
+  - - SOUTH
+    - 491850.37
+  - - WEST
+    - 453348.36
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: net_sales_by_region
+  name: fy2025_rep
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  principal: rep_east
+  rows:
+  - - EAST
+    - 523588.84
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: net_sales_by_region_v1
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - EAST
+    - 520538.22
+  - - NORTH
+    - 472610.6
+  - - SOUTH
+    - 475219.86
+  - - WEST
+    - 478864.12
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: monthly_net_sales_trend
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - '2025-04-01'
+    - 202174.49
+  - - '2025-05-01'
+    - 173073.74
+  - - '2025-06-01'
+    - 181678.5
+  - - '2025-07-01'
+    - 203725.86
+  - - '2025-08-01'
+    - 158043.74
+  - - '2025-09-01'
+    - 121636.12
+  - - '2025-10-01'
+    - 116181.0
+  - - '2025-11-01'
+    - 125777.62
+  - - '2025-12-01'
+    - 176770.13
+  - - '2026-01-01'
+    - 164581.1
+  - - '2026-02-01'
+    - 160460.98
+  - - '2026-03-01'
+    - 163129.52
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: top_customers_by_net_sales
+  name: fy2025_top5
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  - kind: param_binding
+    parameter: n
+    value: 5
+  now: '2026-06-30'
+  rows:
+  - - C020
+    - Customer 20
+    - 77412.37
+    - 1
+  - - C003
+    - Customer 3
+    - 74266.12
+    - 2
+  - - C017
+    - Customer 17
+    - 66308.26
+    - 3
+  - - C008
+    - Customer 8
+    - 64598.25
+    - 4
+  - - C014
+    - Customer 14
+    - 61331.63
+    - 5
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: fill_rate_by_channel
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - clinic
+    - 0.909887
+  - - hospital
+    - 0.885944
+  - - pharmacy
+    - 0.900727
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: aov_by_segment
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - clinic
+    - 2131.791118
+  - - hospital
+    - 1838.514758
+  - - pharmacy
+    - 1693.066853
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: net_sales_fiscal_ytd
+  name: end_fy2025
+  bindings:
+  - kind: param_binding
+    parameter: as_of
+    value: '2026-03-31'
+  now: '2026-06-30'
+  rows:
+  - - 1947232.8
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: net_sales_fiscal_ytd
+  name: now
+  now: '2026-06-30'
+  rows:
+  - - 607228.51
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: net_sales_vs_prior_year_by_channel
+  name: 2026q2
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: 2026-Q2
+  now: '2026-06-30'
+  rows:
+  - - clinic
+    - 209482.89
+    - 215074.88
+    - -2.6
+  - - hospital
+    - 200390.25
+    - 168162.37
+    - 19.16
+  - - pharmacy
+    - 197355.37
+    - 173689.48
+    - 13.63
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: category_share_at_sale
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - oncology
+    - 565269.95
+    - 0.2903
+  - - cardio
+    - 487936.17
+    - 0.2506
+  - - analgesic
+    - 476403.34
+    - 0.2447
+  - - antibiotic
+    - 417623.34
+    - 0.2145
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: customer_first_order
+  name: now
+  now: '2026-06-30'
+  row_count: 37
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: cohort_retention_90d
+  name: now
+  now: '2026-06-30'
+  rows:
+  - - 2025-01
+    - 35
+    - 1.0
+  - - 2025-02
+    - 1
+    - 1.0
+  - - 2025-03
+    - 1
+    - 1.0
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: lapsed_customers
+  name: may2026
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: 2026-05
+  now: '2026-06-30'
+  rows:
+  - - C014
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: running_net_sales_fiscal_year
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: fy
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - 2025-04
+    - 202174.49
+    - 202174.49
+  - - 2025-05
+    - 173073.74
+    - 375248.23
+  - - 2025-06
+    - 181678.5
+    - 556926.73
+  - - 2025-07
+    - 203725.86
+    - 760652.59
+  - - 2025-08
+    - 158043.74
+    - 918696.33
+  - - 2025-09
+    - 121636.12
+    - 1040332.45
+  - - 2025-10
+    - 116181.0
+    - 1156513.45
+  - - 2025-11
+    - 125777.62
+    - 1282291.07
+  - - 2025-12
+    - 176770.13
+    - 1459061.2
+  - - 2026-01
+    - 164581.1
+    - 1623642.3
+  - - 2026-02
+    - 160460.98
+    - 1784103.28
+  - - 2026-03
+    - 163129.52
+    - 1947232.8
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: net_sales_by_rep_allocated
+  name: 2026q2
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: 2026-Q2
+  now: '2026-06-30'
+  rows:
+  - - Rep 1
+    - 53833.272
+  - - Rep 2
+    - 134620.186
+  - - Rep 3
+    - 74168.334
+  - - Rep 4
+    - 146556.978
+  - - Rep 5
+    - 62735.184
+  - - Rep 6
+    - 135314.556
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: days_of_supply_as_of
+  name: end_fy2025
+  bindings:
+  - kind: param_binding
+    parameter: as_of
+    value: '2026-03-31'
+  now: '2026-06-30'
+  rows:
+  - - 29.628733
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: days_to_ship_by_carrier
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - ACME
+    - 1.41
+  - - BOLT
+    - 1.46
+  - - CARGO
+    - 1.42
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: days_to_ship_by_carrier
+  name: fy2025_two
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  - kind: param_binding
+    parameter: carrier
+    value:
+    - ACME
+    - BOLT
+  now: '2026-06-30'
+  rows:
+  - - ACME
+    - 1.41
+  - - BOLT
+    - 1.46
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: customer_contacts
+  name: west_analyst
+  bindings:
+  - kind: param_binding
+    parameter: region
+    value:
+    - WEST
+  now: '2026-06-30'
+  principal: sales_analyst
+  rows:
+  - - C001
+    - Customer 1
+    - pharmacy
+    - '***@medshop.test'
+  - - C005
+    - Customer 5
+    - clinic
+    - '***@medshop.test'
+  - - C009
+    - Customer 9
+    - hospital
+    - '***@medshop.test'
+  - - C017
+    - Customer 17
+    - clinic
+    - '***@medshop.test'
+  - - C021
+    - Customer 21
+    - hospital
+    - '***@medshop.test'
+  - - C025
+    - Customer 25
+    - pharmacy
+    - '***@medshop.test'
+  - - C029
+    - Customer 29
+    - clinic
+    - '***@medshop.test'
+  - - C033
+    - Customer 33
+    - hospital
+    - '***@medshop.test'
+  - - C037
+    - Customer 37
+    - pharmacy
+    - '***@medshop.test'
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: customer_contacts
+  name: west_privacy
+  bindings:
+  - kind: param_binding
+    parameter: region
+    value:
+    - WEST
+  now: '2026-06-30'
+  principal: privacy_officer
+  rows:
+  - - C001
+    - Customer 1
+    - pharmacy
+    - buyer1@medshop.test
+  - - C005
+    - Customer 5
+    - clinic
+    - buyer5@medshop.test
+  - - C009
+    - Customer 9
+    - hospital
+    - buyer9@medshop.test
+  - - C017
+    - Customer 17
+    - clinic
+    - buyer17@medshop.test
+  - - C021
+    - Customer 21
+    - hospital
+    - buyer21@medshop.test
+  - - C025
+    - Customer 25
+    - pharmacy
+    - buyer25@medshop.test
+  - - C029
+    - Customer 29
+    - clinic
+    - buyer29@medshop.test
+  - - C033
+    - Customer 33
+    - hospital
+    - buyer33@medshop.test
+  - - C037
+    - Customer 37
+    - pharmacy
+    - buyer37@medshop.test
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: orders_per_day
+  name: week
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: 2026-06-22..2026-06-28
+  now: '2026-06-30'
+  rows:
+  - - '2026-06-22'
+    - 1
+  - - '2026-06-23'
+    - 2
+  - - '2026-06-24'
+    - 5
+  - - '2026-06-25'
+    - 2
+  - - '2026-06-26'
+    - 1
+  - - '2026-06-27'
+    - 5
+  - - '2026-06-28'
+    - 4
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: net_sales_share_by_region
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - EAST
+    - 523588.84
+    - 0.2689
+  - - NORTH
+    - 478445.23
+    - 0.2457
+  - - SOUTH
+    - 491850.37
+    - 0.2526
+  - - WEST
+    - 453348.36
+    - 0.2328
+  tolerance: 0.0005

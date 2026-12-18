@@ -4196,36 +4196,6 @@ verified_queries:
     default: last_full_month
     multiple: false
     operator: eq
-  golden:
-  - kind: golden_case
-    name: fy2025
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: FY2025
-    now: '2026-06-30'
-    rows:
-    - - EAST
-      - 523588.84
-    - - NORTH
-      - 478445.23
-    - - SOUTH
-      - 491850.37
-    - - WEST
-      - 453348.36
-    tolerance: 0.0005
-  - kind: golden_case
-    name: fy2025_rep
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: FY2025
-    now: '2026-06-30'
-    principal: rep_east
-    rows:
-    - - EAST
-      - 523588.84
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -4235,8 +4205,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: d0588c99943f57bf72e802a482ccc34de7372dd1f3dcfc4e1a74aaa08c004cb8
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 4469de3d42b7269a27d6a5dade0ff1ee7129929d854ab25dc10ff58f05fb5671
     definitions_hash: 20d877a901b000f9365d52be355eeeb975efab21f8adc9509852adc850a3ccc4
   onboarding: false
 - kind: verified_query
@@ -4297,24 +4267,6 @@ verified_queries:
     name: net_sales
     ref: pd.order_lines.net_sales
     nullable: false
-  golden:
-  - kind: golden_case
-    name: fy2025
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: FY2025
-    now: '2026-06-30'
-    rows:
-    - - EAST
-      - 520538.22
-    - - NORTH
-      - 472610.6
-    - - SOUTH
-      - 475219.86
-    - - WEST
-      - 478864.12
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -4324,8 +4276,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: 770ef256e093a70bd8517305fbe4dc1e86c69ee74f40d00c89b997887a3c17d5
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: faf53df16aee5ccc9c0cae100db637f7e4f8a910d80287112e315ea9beeee129
     definitions_hash: 19640c49a309a1c60849774589ec4d3222491db497859cd0fd5b787cbd416625
   onboarding: false
 - kind: verified_query
@@ -4407,40 +4359,6 @@ verified_queries:
     phrase: cumulative
     reason: this gives each month on its own
     instead: running_net_sales_fiscal_year
-  golden:
-  - kind: golden_case
-    name: fy2025
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: FY2025
-    now: '2026-06-30'
-    rows:
-    - - '2025-04-01'
-      - 202174.49
-    - - '2025-05-01'
-      - 173073.74
-    - - '2025-06-01'
-      - 181678.5
-    - - '2025-07-01'
-      - 203725.86
-    - - '2025-08-01'
-      - 158043.74
-    - - '2025-09-01'
-      - 121636.12
-    - - '2025-10-01'
-      - 116181.0
-    - - '2025-11-01'
-      - 125777.62
-    - - '2025-12-01'
-      - 176770.13
-    - - '2026-01-01'
-      - 164581.1
-    - - '2026-02-01'
-      - 160460.98
-    - - '2026-03-01'
-      - 163129.52
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -4450,8 +4368,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: 87407d2f64c4e6cadb55bb67178d40eb25739a24dd4339c6bd8d2e82a4c16051
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 99636a25a6ebb5a8b3282b404c683ee63905dc3b3f8bf8136dc8cdde0ee75a20
     definitions_hash: 969cf0fe55c4dacdf4575c625bc60558fc4117e68bf90d4c2a5b27ea5f4bb71c
   onboarding: false
 - kind: verified_query
@@ -4529,39 +4447,6 @@ verified_queries:
     name: rnk
     meaning: rank by net sales; ties share a rank
     nullable: false
-  golden:
-  - kind: golden_case
-    name: fy2025_top5
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: FY2025
-    - kind: param_binding
-      parameter: n
-      value: 5
-    now: '2026-06-30'
-    rows:
-    - - C020
-      - Customer 20
-      - 77412.37
-      - 1
-    - - C003
-      - Customer 3
-      - 74266.12
-      - 2
-    - - C017
-      - Customer 17
-      - 66308.26
-      - 3
-    - - C008
-      - Customer 8
-      - 64598.25
-      - 4
-    - - C014
-      - Customer 14
-      - 61331.63
-      - 5
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -4571,8 +4456,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: 02d81d9eb40195312a3f7d21b53282a95f789f16ee20a83eec0109846ddb9efb
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 703adfbe8c635c6ce073faedf5965d24b3240c30553bb80bf24712eb80eee321
     definitions_hash: 5cb1221133448d7b40787cc8adae9913c2a538b43ce808fe838dc519b62e6fc4
   onboarding: false
 - kind: verified_query
@@ -4645,22 +4530,6 @@ verified_queries:
     phrase: on time
     reason: fill rate counts units, not delivery timeliness
     do: refuse
-  golden:
-  - kind: golden_case
-    name: fy2025
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: FY2025
-    now: '2026-06-30'
-    rows:
-    - - clinic
-      - 0.909887
-    - - hospital
-      - 0.885944
-    - - pharmacy
-      - 0.900727
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -4670,8 +4539,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: 86b13cab0c8c0f4208355d4d997393d69420e2376b10dd4c33bec03c21725d82
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: a6d89483af0fc82e324dfba5b50a01fce18b3da4916ae4e4a68621194671f3b3
     definitions_hash: 0f85b7aa6c472334f2f3acf324ceca0b8e740cb0cbb3dbd252b098b793da6229
   onboarding: false
 - kind: verified_query
@@ -4739,22 +4608,6 @@ verified_queries:
     default: last_full_month
     multiple: false
     operator: eq
-  golden:
-  - kind: golden_case
-    name: fy2025
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: FY2025
-    now: '2026-06-30'
-    rows:
-    - - clinic
-      - 2131.791118
-    - - hospital
-      - 1838.514758
-    - - pharmacy
-      - 1693.066853
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -4764,8 +4617,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: 85dff09d9aac74691288d3f2156edeff604e1a9cda680f1503d0b8da9b6d8dc4
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: d3cf37237c77ff1869f578192a2a8705256a27d3b2e729c6492646724be112de
     definitions_hash: 452648c2679afe2a9ff293db645baea1f31d55c8fb76cf4817b7355d05ada008
   onboarding: false
 - kind: verified_query
@@ -4828,23 +4681,6 @@ verified_queries:
     default: today
     multiple: false
     operator: eq
-  golden:
-  - kind: golden_case
-    name: end_fy2025
-    bindings:
-    - kind: param_binding
-      parameter: as_of
-      value: '2026-03-31'
-    now: '2026-06-30'
-    rows:
-    - - 1947232.8
-    tolerance: 0.0005
-  - kind: golden_case
-    name: now
-    now: '2026-06-30'
-    rows:
-    - - 607228.51
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -4854,8 +4690,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: ed9aa28f9c88d9af7254ddb13666d17413f27bc075bb9a75aed5344e415808ae
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 4bfc5dcee8472f68887ce0a4b4dffca4ee480315f3c8e711622bd8047bfd7d65
     definitions_hash: 290edbf31be19942d058cd65ec1597db049ae72686f8544f43410f3316c25f1c
   onboarding: false
 - kind: verified_query
@@ -4936,28 +4772,6 @@ verified_queries:
     unit: percent
     adds_up: 'no'
     nullable: true
-  golden:
-  - kind: golden_case
-    name: 2026q2
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: 2026-Q2
-    now: '2026-06-30'
-    rows:
-    - - clinic
-      - 209482.89
-      - 215074.88
-      - -2.6
-    - - hospital
-      - 200390.25
-      - 168162.37
-      - 19.16
-    - - pharmacy
-      - 197355.37
-      - 173689.48
-      - 13.63
-    tolerance: 0.0005
   caveats:
   - Data starts 2025-01-01, so periods before 2026 have no prior year.
   verification:
@@ -4969,8 +4783,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: d290291d575420a6a29d8643dbf46e51d34ca6a40c55afdde49207232a87ffea
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 11d8053581f81c14745948e9bb5e26146fbcc95b52e2c2c2c9a6adcc24306233
     definitions_hash: 56781eccd833f3d9f8d274d1ff7ef089209af30c9cc3b29fc492537c70a0c29e
   onboarding: false
 - kind: verified_query
@@ -5034,28 +4848,6 @@ verified_queries:
     unit: ratio
     adds_up: 'no'
     nullable: false
-  golden:
-  - kind: golden_case
-    name: fy2025
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: FY2025
-    now: '2026-06-30'
-    rows:
-    - - oncology
-      - 565269.95
-      - 0.2903
-    - - cardio
-      - 487936.17
-      - 0.2506
-    - - analgesic
-      - 476403.34
-      - 0.2447
-    - - antibiotic
-      - 417623.34
-      - 0.2145
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -5065,8 +4857,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: df483268f591726357ff21642cf80b64631ada953700bacb18941ebbf9509d95
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 388b418d107e1fbc9a2d0832a9b952870a2db17e611ad4ef041b2d6b7adc52a7
     definitions_hash: 1c3507294317c9ba5c65b7a123a477f5e86f308d789f0746d70b38434b29e7b2
   onboarding: false
 - kind: verified_query
@@ -5123,12 +4915,6 @@ verified_queries:
     name: first_order_date
     meaning: day of the customer's first order
     nullable: false
-  golden:
-  - kind: golden_case
-    name: now
-    now: '2026-06-30'
-    row_count: 37
-    tolerance: 0.0005
   caveats:
   - Excludes internal accounts.
   verification:
@@ -5140,8 +4926,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: 599f8375dac4cabaac030f010e45033a1dfcaa1604ed0bc052dfd70f9fa3c572
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: c9695d36dfd60ecb6c8ea3f2be078ef8693f3103104efa1f06ed0e2794130af9
     definitions_hash: c231999cf110f66b5cc3b912669131c51d0871c3e2a0de249a11bdd96955b8d9
   onboarding: false
 - kind: verified_query
@@ -5225,21 +5011,6 @@ verified_queries:
     unit: ratio
     adds_up: 'no'
     nullable: false
-  golden:
-  - kind: golden_case
-    name: now
-    now: '2026-06-30'
-    rows:
-    - - 2025-01
-      - 35
-      - 1.0
-    - - 2025-02
-      - 1
-      - 1.0
-    - - 2025-03
-      - 1
-      - 1.0
-    tolerance: 0.0005
   caveats:
   - Cohorts less than 90 days old are left out.
   - Excludes internal accounts.
@@ -5252,9 +5023,9 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: 7e17d4ae40dffad7021a7c1497d1034c6ae927fc98e8fcf1fc96773331179982
-    definitions_hash: c3c45b696f32ab98aefef8e3fef60207fb8a5d88da4d2bc21963c79cf8694aaf
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 316885d1deecf26d070965385c6952d9450c0a258f9fa463843c41f9ad615c2c
+    definitions_hash: 59d45c13a9cacc3693d048ef62ee48928b88daf59866a48f94e22a501f258a44
   onboarding: false
 - kind: verified_query
   stewardship:
@@ -5338,17 +5109,6 @@ verified_queries:
     name: customer_id
     ref: pd.ship_to.customer_id
     nullable: false
-  golden:
-  - kind: golden_case
-    name: may2026
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: 2026-05
-    now: '2026-06-30'
-    rows:
-    - - C014
-    tolerance: 0.0005
   caveats:
   - Excludes internal accounts.
   verification:
@@ -5360,8 +5120,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: 92b52ce941361995e0b752c57543a54e8436028a38c3d0796165fc3a7f2d9a33
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 880374c26b450504a8e0bc05ad7432bd1b4dfaf1a75709e2af0a707a3c8b153c
     definitions_hash: c231999cf110f66b5cc3b912669131c51d0871c3e2a0de249a11bdd96955b8d9
   onboarding: false
 - kind: verified_query
@@ -5430,52 +5190,6 @@ verified_queries:
     unit: USD
     adds_up: 'no'
     nullable: false
-  golden:
-  - kind: golden_case
-    name: fy2025
-    bindings:
-    - kind: param_binding
-      parameter: fy
-      value: FY2025
-    now: '2026-06-30'
-    rows:
-    - - 2025-04
-      - 202174.49
-      - 202174.49
-    - - 2025-05
-      - 173073.74
-      - 375248.23
-    - - 2025-06
-      - 181678.5
-      - 556926.73
-    - - 2025-07
-      - 203725.86
-      - 760652.59
-    - - 2025-08
-      - 158043.74
-      - 918696.33
-    - - 2025-09
-      - 121636.12
-      - 1040332.45
-    - - 2025-10
-      - 116181.0
-      - 1156513.45
-    - - 2025-11
-      - 125777.62
-      - 1282291.07
-    - - 2025-12
-      - 176770.13
-      - 1459061.2
-    - - 2026-01
-      - 164581.1
-      - 1623642.3
-    - - 2026-02
-      - 160460.98
-      - 1784103.28
-    - - 2026-03
-      - 163129.52
-      - 1947232.8
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -5485,8 +5199,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: b836d267353c009a761939f3b1c9731bfe74481c61ab007a3a8877db99eaa11a
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 048c5c4f227f86e1e2b7bc12bed7dfdcb9b40e67d53ddaf8431c9b5a79866795
     definitions_hash: 7ad63cd4fa223284b7d0640d03a25bfe39f977ccd7298b4ebfda2a1c0ecf5912
   onboarding: false
 - kind: verified_query
@@ -5560,28 +5274,6 @@ verified_queries:
   - kind: vq_decision
     rule: rep_credit_means
     candidate: allocated
-  golden:
-  - kind: golden_case
-    name: 2026q2
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: 2026-Q2
-    now: '2026-06-30'
-    rows:
-    - - Rep 1
-      - 53833.272
-    - - Rep 2
-      - 134620.186
-    - - Rep 3
-      - 74168.334
-    - - Rep 4
-      - 146556.978
-    - - Rep 5
-      - 62735.184
-    - - Rep 6
-      - 135314.556
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -5591,8 +5283,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: d3bb8209b0f8ba7aff74a5ba06e643f0d2cd9aadad1cf06b79417b39442bcdc1
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 8a193617eb656dc080efc258a79afe98226cec1076fcfd722e55481f903e91a9
     definitions_hash: 7ddf2e5730d63177d22194a4245403a1fbe169ada93951b2ae42dd72adc0d0d4
   onboarding: false
 - kind: verified_query
@@ -5652,17 +5344,6 @@ verified_queries:
     default: today
     multiple: false
     operator: eq
-  golden:
-  - kind: golden_case
-    name: end_fy2025
-    bindings:
-    - kind: param_binding
-      parameter: as_of
-      value: '2026-03-31'
-    now: '2026-06-30'
-    rows:
-    - - 29.628733
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -5672,8 +5353,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: 2f3fae745bbd99587ba3da48c3e8c752cba5d1f34140326c2a20bb93ecaf2c9c
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 79665b2a8d95d141e13cc2c5f299ba1abfd3efae355967f8b4f247042a791069
     definitions_hash: d9c7de51fc0e2af2029ef1ee64ed5a661d62331799107cf5ca8a6b5afc64a0a8
   onboarding: false
 - kind: verified_query
@@ -5740,40 +5421,6 @@ verified_queries:
     unit: day
     adds_up: 'no'
     nullable: false
-  golden:
-  - kind: golden_case
-    name: fy2025
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: FY2025
-    now: '2026-06-30'
-    rows:
-    - - ACME
-      - 1.41
-    - - BOLT
-      - 1.46
-    - - CARGO
-      - 1.42
-    tolerance: 0.0005
-  - kind: golden_case
-    name: fy2025_two
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: FY2025
-    - kind: param_binding
-      parameter: carrier
-      value:
-      - ACME
-      - BOLT
-    now: '2026-06-30'
-    rows:
-    - - ACME
-      - 1.41
-    - - BOLT
-      - 1.46
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -5783,8 +5430,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: c6f6abfb7dec9b05a4fe6b869940d335bea3425c5405ef0dc269edf26e255fa0
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 91a6914e0f18ea78cfc2bc0c0be4909bf0cf3766b207f74b953544763c7590da
     definitions_hash: b3beb71e595d6016c4b4ff91db6d7d83e520543ce811e9d500b3447dd754f6a2
   onboarding: false
 - kind: verified_query
@@ -5853,101 +5500,6 @@ verified_queries:
     name: contact_email
     ref: pd.ship_to.contact_email
     nullable: false
-  golden:
-  - kind: golden_case
-    name: west_analyst
-    bindings:
-    - kind: param_binding
-      parameter: region
-      value:
-      - WEST
-    now: '2026-06-30'
-    principal: sales_analyst
-    rows:
-    - - C001
-      - Customer 1
-      - pharmacy
-      - '***@medshop.test'
-    - - C005
-      - Customer 5
-      - clinic
-      - '***@medshop.test'
-    - - C009
-      - Customer 9
-      - hospital
-      - '***@medshop.test'
-    - - C017
-      - Customer 17
-      - clinic
-      - '***@medshop.test'
-    - - C021
-      - Customer 21
-      - hospital
-      - '***@medshop.test'
-    - - C025
-      - Customer 25
-      - pharmacy
-      - '***@medshop.test'
-    - - C029
-      - Customer 29
-      - clinic
-      - '***@medshop.test'
-    - - C033
-      - Customer 33
-      - hospital
-      - '***@medshop.test'
-    - - C037
-      - Customer 37
-      - pharmacy
-      - '***@medshop.test'
-    tolerance: 0.0005
-  - kind: golden_case
-    name: west_privacy
-    bindings:
-    - kind: param_binding
-      parameter: region
-      value:
-      - WEST
-    now: '2026-06-30'
-    principal: privacy_officer
-    rows:
-    - - C001
-      - Customer 1
-      - pharmacy
-      - buyer1@medshop.test
-    - - C005
-      - Customer 5
-      - clinic
-      - buyer5@medshop.test
-    - - C009
-      - Customer 9
-      - hospital
-      - buyer9@medshop.test
-    - - C017
-      - Customer 17
-      - clinic
-      - buyer17@medshop.test
-    - - C021
-      - Customer 21
-      - hospital
-      - buyer21@medshop.test
-    - - C025
-      - Customer 25
-      - pharmacy
-      - buyer25@medshop.test
-    - - C029
-      - Customer 29
-      - clinic
-      - buyer29@medshop.test
-    - - C033
-      - Customer 33
-      - hospital
-      - buyer33@medshop.test
-    - - C037
-      - Customer 37
-      - pharmacy
-      - buyer37@medshop.test
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -5957,8 +5509,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: f02308bada9a5cb4750d9ba4dbbde6ca873611e46f6fd24b502d7750cb2a7b56
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: c53e5fb3151b2fb887e89ebd03b14490852d7f493187cf2cb019212e9a88d413
     definitions_hash: 9d280dc58b68f47624e8e2a54470f277f9e2cbe4e6bc941aff284370aae222dd
   onboarding: false
 - kind: verified_query
@@ -6033,30 +5585,6 @@ verified_queries:
     name: orders
     ref: pd.order_lines.order_count
     nullable: false
-  golden:
-  - kind: golden_case
-    name: week
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: 2026-06-22..2026-06-28
-    now: '2026-06-30'
-    rows:
-    - - '2026-06-22'
-      - 1
-    - - '2026-06-23'
-      - 2
-    - - '2026-06-24'
-      - 5
-    - - '2026-06-25'
-      - 2
-    - - '2026-06-26'
-      - 1
-    - - '2026-06-27'
-      - 5
-    - - '2026-06-28'
-      - 4
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -6066,8 +5594,8 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: afabcb086167be3957da9ec6fe0432d67887f50266bb950152b35043e09c1ddf
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 4789c71d9e69c1540b5a2ce2770da2358dc0a3297c9396867ad13ffe56583160
     definitions_hash: c0a5c4d9a532c8478303a6647ad5ad9f9ba0e7718c2ee7774bf561dd1201b1fb
   onboarding: false
 - kind: verified_query
@@ -6165,28 +5693,6 @@ verified_queries:
     unit: ratio
     adds_up: 'no'
     nullable: false
-  golden:
-  - kind: golden_case
-    name: fy2025
-    bindings:
-    - kind: param_binding
-      parameter: period
-      value: FY2025
-    now: '2026-06-30'
-    rows:
-    - - EAST
-      - 523588.84
-      - 0.2689
-    - - NORTH
-      - 478445.23
-      - 0.2457
-    - - SOUTH
-      - 491850.37
-      - 0.2526
-    - - WEST
-      - 453348.36
-      - 0.2328
-    tolerance: 0.0005
   verification:
     kind: verification
     verified_by:
@@ -6196,7 +5702,7 @@ verified_queries:
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
-    note: 'Synthetic sign-off for the test instance: golden rows recomputed on the synthetic data.'
-    content_hash: 39f48f45013b36f2ce99441cd6d224592d60c7c6aaaa38a0ddfbb07a817930ce
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 8e27492b4716383edd9319ae9bac53b4ed93678b0b4dbd8168763ca2fab47a98
     definitions_hash: 20d877a901b000f9365d52be355eeeb975efab21f8adc9509852adc850a3ccc4
   onboarding: false

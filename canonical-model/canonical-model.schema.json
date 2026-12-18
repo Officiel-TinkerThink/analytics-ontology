@@ -24387,116 +24387,6 @@
    "type": "object",
    "x-ai-guidance": "an AI may draft definitions and synonyms from docs and query logs (documentation_origin ai_drafted), but the definition, lookback and exclusions must be approved by the owning team before the term is certified."
   },
-  "GoldenCase": {
-   "additionalProperties": false,
-   "description": "Checked rows: these parameter values, as of ``now``, for this caller,\ngive these rows (in result-column order) or this many. Re-run to catch\ndrift. Numbers match within ``tolerance`` (relative).",
-   "properties": {
-    "extensions": {
-     "default": [],
-     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
-     "items": {
-      "$ref": "#/$defs/VendorExtension"
-     },
-     "title": "Extensions",
-     "type": "array"
-    },
-    "kind": {
-     "const": "golden_case",
-     "default": "golden_case",
-     "title": "Kind",
-     "type": "string"
-    },
-    "name": {
-     "title": "Name",
-     "type": "string"
-    },
-    "bindings": {
-     "default": [],
-     "items": {
-      "$ref": "#/$defs/ParamBinding"
-     },
-     "title": "Bindings",
-     "type": "array"
-    },
-    "now": {
-     "format": "date",
-     "title": "Now",
-     "type": "string"
-    },
-    "principal": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "description": "Caller; None is a reader no policy restricts.",
-     "title": "Principal"
-    },
-    "rows": {
-     "anyOf": [
-      {
-       "items": {
-        "items": {
-         "anyOf": [
-          {
-           "type": "boolean"
-          },
-          {
-           "type": "integer"
-          },
-          {
-           "type": "number"
-          },
-          {
-           "type": "string"
-          },
-          {
-           "type": "null"
-          }
-         ]
-        },
-        "type": "array"
-       },
-       "type": "array"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Rows"
-    },
-    "row_count": {
-     "anyOf": [
-      {
-       "minimum": 0,
-       "type": "integer"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Row Count"
-    },
-    "tolerance": {
-     "default": 0.0005,
-     "minimum": 0,
-     "title": "Tolerance",
-     "type": "number"
-    }
-   },
-   "required": [
-    "name",
-    "now"
-   ],
-   "title": "GoldenCase",
-   "type": "object"
-  },
   "Grain": {
    "description": "A TimeUnit value or a reference to a CustomGrain.",
    "type": "string"
@@ -61547,7 +61437,7 @@
   },
   "VerifiedAnswer": {
    "additionalProperties": false,
-   "description": "The checked answer of a v4 (unstructured) VQ: a headline value and/or\na summary, as of a date. A structured VQ uses golden cases instead.\n\nAI fill-in guidance: record the number exactly as verified, with unit\nand the max date of the data it came from.",
+   "description": "The checked answer of a v4 (unstructured) VQ: a headline value and/or\na summary, as of a date. A structured VQ has no stored answer: its\nresults are tests in a separate file.\n\nAI fill-in guidance: record the number exactly as verified, with unit\nand the max date of the data it came from.",
    "properties": {
     "extensions": {
      "default": [],
@@ -61643,7 +61533,7 @@
   },
   "VerifiedQuery": {
    "additionalProperties": false,
-   "description": "A business question with its checked answer, kept so an answering\nagent searches it FIRST. Replaces ``semantic.VerifiedExample``. The\nparts are in module ``verified``, whose docstring lists what is stated\nand what is derived: every fact is stated once.\n\nOne format for simple and complex queries. The answer is exactly one of\n``semantic_query`` (governed measures by dimensions), ``sql`` (one text\nper dialect, for logic no governed measure expresses) or ``steps`` (a\nplan whose steps each say their purpose and are a governed query, SQL or\nthe reuse of another VQ, so big VQs are built from smaller signed ones).\n``description`` says in plain words what it computes.\n\nA VQ with any v4.1 part (parameters, decisions, not_for, steps, result,\ngolden, caveats) is STRUCTURED; a structured VQ that is not a draft has\ngolden cases, result columns unless it is a governed query (then they\nare derived), and a verification whose content_hash is its current\ncontent. The v4 form (question, semantic_query/sql, answer, uses) stays\nvalid. A replaced VQ is deprecated with ``replaced_by`` in its\nstewardship lifecycle and is no longer served.\n\nAI fill-in guidance: an AI may draft everything from dashboards and\nquery logs; a person runs it, checks the golden rows, reads the near\nmisses and signs.",
+   "description": "A business question with its checked answer, kept so an answering\nagent searches it FIRST. Replaces ``semantic.VerifiedExample``. The\nparts are in module ``verified``, whose docstring lists what is stated\nand what is derived: every fact is stated once.\n\nOne format for simple and complex queries. The answer is exactly one of\n``semantic_query`` (governed measures by dimensions), ``sql`` (one text\nper dialect, for logic no governed measure expresses) or ``steps`` (a\nplan whose steps each say their purpose and are a governed query, SQL or\nthe reuse of another VQ, so big VQs are built from smaller signed ones).\n``description`` says in plain words what it computes.\n\nA VQ with any v4.1 part (parameters, decisions, not_for, steps, result,\ncaveats) is STRUCTURED; a structured VQ that is not a draft has result\ncolumns unless it is a governed query (then they are derived), and a\nverification whose content_hash is its current content. A VQ says which\nquery answers a question and why; expected rows change with the data,\nso they are tests in a separate file (``verified.VQTestSuite``). The v4 form (question, semantic_query/sql, answer, uses) stays\nvalid. A replaced VQ is deprecated with ``replaced_by`` in its\nstewardship lifecycle and is no longer served.\n\nAI fill-in guidance: an AI may draft everything from dashboards and\nquery logs; a person runs it against its tests, reads the near misses\nand signs.",
    "properties": {
     "stewardship": {
      "anyOf": [
@@ -61797,14 +61687,6 @@
      "title": "Result",
      "type": "array"
     },
-    "golden": {
-     "default": [],
-     "items": {
-      "$ref": "#/$defs/GoldenCase"
-     },
-     "title": "Golden",
-     "type": "array"
-    },
     "caveats": {
      "default": [],
      "description": "What an answer from this VQ must always say.",
@@ -61876,7 +61758,7 @@
    ],
    "title": "VerifiedQuery",
    "type": "object",
-   "x-ai-guidance": "an AI may draft everything from dashboards and query logs; a person runs it, checks the golden rows, reads the near misses and signs."
+   "x-ai-guidance": "an AI may draft everything from dashboards and query logs; a person runs it against its tests, reads the near misses and signs."
   },
   "View": {
    "additionalProperties": false,

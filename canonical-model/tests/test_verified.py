@@ -1,6 +1,6 @@
 """Tests for the canonical verified-query format (verified.py and
 knowledge.VerifiedQuery): periods, parameters, near misses, result columns,
-plans, golden cases, signatures, the no-redundancy rules and card size."""
+plans, tests kept outside the VQ (VQTestSuite), signatures, the no-redundancy rules and card size."""
 import pathlib
 import sys
 from datetime import date, datetime, timezone
@@ -52,8 +52,6 @@ SIMPLE = dict(
                  "default": "last_full_month", "binds": "pd.order_lines.order_date"}],
     decisions=[{"rule": "pd.customer_means", "candidate": "ship_to"}],
     not_for=[{"phrase": "gross sales", "reason": "this is net of discounts", "instead": "pd.order_lines.gross_sales"}],
-    golden=[{"name": "fy2025", "bindings": [{"parameter": "period", "value": "FY2025"}], "now": NOW,
-             "rows": [["EAST", 1.0], ["WEST", 2.0]]}],
     caveats=["Includes internal accounts."],
 )
 
@@ -69,8 +67,9 @@ SQLVQ = dict(
                 {"name": "carrier", "type": "member", "binds": "pd.shipments.carrier", "default": "all", "multiple": True}],
     result=[{"name": "carrier", "ref": "pd.shipments.carrier"},
             {"name": "days_to_ship", "meaning": "average days from order date to ship date", "unit": "day", "adds_up": "no"}],
-    golden=[{"name": "2025", "bindings": [{"parameter": "period", "value": "2025"}], "now": NOW, "row_count": 3}],
 )
+SIMPLE_TEST = {"query": "net_sales_by_region", "name": "fy2025", "bindings": [{"parameter": "period", "value": "FY2025"}],
+               "now": NOW, "rows": [["EAST", 1.0], ["WEST", 2.0]]}
 
 
 # --------------------------------------------------------------------------- periods
@@ -177,7 +176,7 @@ def test_small_parts_state_one_thing():
     with pytest.raises(ValidationError, match="not both"):
         V.ResultColumn(name="c", meaning="m", unit="USD", unit_from="cur", adds_up="yes")
     with pytest.raises(ValidationError, match="exactly one"):
-        V.GoldenCase(name="g", now=NOW)
+        V.VQTestCase(query="q", name="g", now=NOW)
     with pytest.raises(ValidationError, match="exactly one"):
         V.ParamBinding(parameter="p")
     with pytest.raises(ValidationError, match="exactly one"):
@@ -269,9 +268,7 @@ def test_certified_structured_vq_needs_its_parts():
     unsigned = dict(SIMPLE, stewardship=certified(), verification={"verified_by": {"principal": "u2"}, "verified_at": T0})
     with pytest.raises(ValidationError, match="content_hash"):
         K.VerifiedQuery(**unsigned)
-    no_golden = {k: v for k, v in SIMPLE.items() if k != "golden"}
-    with pytest.raises(ValidationError, match="lacks golden"):
-        sign(no_golden)
+    assert sign(SIMPLE).mode == "semantic"          # results are tests elsewhere, not a part to sign
     sql_no_result = {k: v for k, v in SQLVQ.items() if k != "result"}
     with pytest.raises(ValidationError, match="lacks result"):
         sign(sql_no_result)
@@ -308,17 +305,24 @@ def test_sql_vq_parameters_must_match_the_text():
     assert K.VerifiedQuery(**dict(SQLVQ, sql=[{"text": excl, "dialect": "sqlite"}]))
 
 
-def test_golden_cases_checked():
-    wide = dict(SIMPLE, golden=[dict(SIMPLE["golden"][0], rows=[["EAST", 1.0, 3]])])
-    with pytest.raises(ValidationError, match="2 values"):
-        K.VerifiedQuery(**wide)
-    badp = dict(SIMPLE, golden=[dict(SIMPLE["golden"][0], bindings=[{"parameter": "period", "value": "2026-W01"}])])
-    with pytest.raises(ValidationError, match="golden"):
-        K.VerifiedQuery(**badp)
-    req = dict(SIMPLE, parameters=[dict(SIMPLE["parameters"][0], default=None)],
-               golden=[dict(SIMPLE["golden"][0], bindings=[])])
-    with pytest.raises(ValidationError, match="unbound"):
-        K.VerifiedQuery(**req)
+def test_results_are_tests_outside_the_vq():
+    assert "golden" not in K.VerifiedQuery.model_fields
+    with pytest.raises(ValidationError):                       # a VQ cannot carry results
+        K.VerifiedQuery(**SIMPLE, golden=[SIMPLE_TEST])
+    vq = K.VerifiedQuery(**SIMPLE)
+    assert "golden" not in vq.card() and "EAST" not in vq.card()
+    ok = V.VQTestSuite(cases=[SIMPLE_TEST])
+    assert ok.problems({vq.name: vq}) == [] and len(ok.for_query(vq.name)) == 1
+    wide = V.VQTestSuite(cases=[dict(SIMPLE_TEST, rows=[["EAST", 1.0, 3]])])
+    assert any("2 values" in m for m in wide.problems({vq.name: vq}))
+    badp = V.VQTestSuite(cases=[dict(SIMPLE_TEST, bindings=[{"parameter": "period", "value": "2026-W01"}])])
+    assert badp.problems({vq.name: vq})
+    req = K.VerifiedQuery(**dict(SIMPLE, parameters=[dict(SIMPLE["parameters"][0], default=None)]))
+    unbound = V.VQTestSuite(cases=[dict(SIMPLE_TEST, bindings=[])])
+    assert any("unbound" in m for m in unbound.problems({req.name: req}))
+    assert any("no verified query" in m for m in V.VQTestSuite(cases=[dict(SIMPLE_TEST, query="nope")]).problems({vq.name: vq}))
+    rep2 = V.VQTestSuite(cases=[SIMPLE_TEST, SIMPLE_TEST])
+    assert any("repeats" in m for m in rep2.problems({vq.name: vq}))
 
 
 def test_plan_vq_with_reuse():
@@ -332,8 +336,7 @@ def test_plan_vq_with_reuse():
                                  "GROUP BY 1 ORDER BY 1"}]}],
         parameters=[{"name": "as_of", "type": "date", "default": "today"}],
         result=[{"name": "cohort", "meaning": "month of the first order"},
-                {"name": "retained", "meaning": "share of the cohort that ordered again", "unit": "ratio", "adds_up": "no"}],
-        golden=[{"name": "now", "now": NOW, "row_count": 18}])
+                {"name": "retained", "meaning": "share of the cohort that ordered again", "unit": "ratio", "adds_up": "no"}])
     vq = sign(plan)
     assert vq.mode == "steps" and "Step 1 firsts" in vq.card() and "reuses" in vq.card()
     self_reuse = dict(plan, name="customer_first_order")
