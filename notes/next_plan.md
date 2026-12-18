@@ -1,7 +1,8 @@
 # Next plan: verified queries (resume Dec 18 night, Jakarta)
 
-Status at pause (Dec 17): v4.1 VQ format pushed (8fa0b51). The golden move below is
-half done and NOT committed; its work-in-progress patch is saved outside the repo.
+Status Dec 18: sections 1 and 2 are done and committed locally (b49338e, 43f6bbb,
+d38cc52, adb36c1), after two critic rounds; all suites green. Not pushed yet.
+Section 3 is still Bornok's to answer.
 
 ## 1. Move expected results out of the VQ (in progress)
 - Done in the patch: `GoldenCase` -> `VQTestCase`/`VQTestSuite` (verified.py); golden
