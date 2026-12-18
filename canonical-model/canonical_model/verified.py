@@ -29,12 +29,16 @@ Design rule: every fact is stated ONCE. What can be derived is derived:
   not_for: near misses and where to go
   result: columns of a SQL/plan answer
     (a governed ref, or a meaning + unit +
-    whether rows add up)
+    whether rows add up); a step marked
+    part is also returned, by its name
+  small_counts: hide rows under k
+  pivot: columns from the data
   (tests: expected rows live in a separate test file, VQTestSuite)
   caveats: what must always be said
-  verification: who signed, when, and the
+  verification: who signed, when, the
     hashes of the content and of every
-    definition it relies on
+    definition it relies on, and the
+    signer's signature over both
 
 Security is never written in a VQ. The runtime replaces every read of a
 physical table with a subquery secured for the caller (row filters and masks
@@ -253,6 +257,11 @@ class ParamType(str, Enum):
     limit = "limit"      # N in "top N": makes the VQ a top-N answer
     boolean = "boolean"
     text = "text"
+    grouping = "grouping"  # the caller picks how to group: one of ``choices`` (dimensions) or ``grains`` (time)
+
+
+# time grains a grouping parameter may offer (a group per day, week, month ...)
+GROUPING_GRAINS = frozenset({"day", "week", "month", "quarter", "year", "fiscal_quarter", "fiscal_year"})
 
 
 class VQParameter(NamedElement):
@@ -263,7 +272,10 @@ class VQParameter(NamedElement):
     ``binds``: the dimension a member parameter takes values from (its value
     list is the allowed values), or the time dimension a period or date
     filters. ``grains``: the period grains accepted (none listed: every
-    grain but to_date, see ``accepted_grains``). ``comparison``: the
+    grain but to_date, see ``accepted_grains``); for a grouping, the time
+    grains offered. ``choices``: the dimensions a grouping offers; the
+    governed query (or every governed step) groups by the one picked, in
+    an output column named like the parameter. ``comparison``: the
     period is compared with the prior period or year. ``operator``: how a
     member/number value filters. ``ties``: whether a limit keeps ties.
 
@@ -276,6 +288,7 @@ class VQParameter(NamedElement):
     binds: Ref | None = link("KnowledgeSubject", default=None, inverse="parameter_of")
     default: ParamValue | None = None
     grains: StrSet = ()
+    choices: RefSet = link("KnowledgeSubject", default=(), inverse="choice_in")
     comparison: Literal["prior_period", "prior_year"] | None = None
     multiple: bool = False
     operator: Literal["eq", "not_eq", "gte", "lte"] = "eq"
@@ -286,6 +299,16 @@ class VQParameter(NamedElement):
     @property
     def accepted_grains(self) -> frozenset[str]:
         return frozenset(self.grains) or (DEFAULT_PERIOD_GRAINS if self.type == ParamType.period else frozenset())
+
+    def choice(self, value: Any) -> tuple[str, str] | None:
+        """("grain", g) or ("dimension", ref) for a grouping value; a dimension
+        is named by its ref or a dotted tail of it (region, ship_to.region).
+        None when the value is not exactly one offered choice."""
+        v = str(value)
+        if v in self.grains:
+            return ("grain", v)
+        hits = [r.ref for r in self.choices if r.ref == v or r.ref.endswith("." + v)]
+        return ("dimension", hits[0]) if len(hits) == 1 else None
 
     @property
     def required(self) -> bool:
@@ -305,6 +328,11 @@ class VQParameter(NamedElement):
     def check_value(self, value: ParamValue) -> list[str]:
         """Problems with a value for this parameter (empty when fine)."""
         if value == "all" and self.type == ParamType.member:
+            return []
+        if self.type == ParamType.grouping:
+            if isinstance(value, tuple) or self.choice(value) is None:
+                offered = sorted(self.grains) + [r.ref for r in self.choices]
+                return [f"{self.name}: {value!r} is not one of the groupings offered ({', '.join(offered)})"]
             return []
         if isinstance(value, tuple) and not self.multiple:
             return [f"{self.name} takes one value"]
@@ -340,8 +368,17 @@ class VQParameter(NamedElement):
             raise ValueError(f"parameter name {self.name!r} must be an identifier (it is a SQL placeholder)")
         if set(self.grains) - PERIOD_GRAINS:
             raise ValueError(f"unknown period grains {sorted(set(self.grains) - PERIOD_GRAINS)}")
-        if self.grains and t != ParamType.period:
-            raise ValueError(f"{self.name}: only a period lists grains")
+        if self.grains and t not in (ParamType.period, ParamType.grouping):
+            raise ValueError(f"{self.name}: only a period or a grouping lists grains")
+        if t == ParamType.grouping:
+            if not (self.choices or self.grains):
+                raise ValueError(f"grouping {self.name!r} offers nothing: list choices (dimensions) and/or grains")
+            if set(self.grains) - GROUPING_GRAINS:
+                raise ValueError(f"grouping {self.name!r}: {sorted(set(self.grains) - GROUPING_GRAINS)} are not time grains to group by")
+            if self.binds is not None:
+                raise ValueError(f"grouping {self.name!r} binds nothing: its choices say what it groups by")
+        elif self.choices:
+            raise ValueError(f"{self.name}: only a grouping offers choices")
         if self.comparison and t != ParamType.period:
             raise ValueError(f"{self.name}: comparison applies to periods")
         if t == ParamType.member and self.binds is None:
@@ -483,6 +520,8 @@ class VQStep(NamedElement):
     reuse: Ref | None = link("VerifiedQuery", default=None, inverse="reused_in")
     bindings: tuple[ParamBinding, ...] = ()
     recursive: bool = False
+    part: bool = Field(default=False, description="Also returned as a named part of the answer.")
+    result: tuple["ResultColumn", ...] = Field(default=(), description="Columns of a SQL part, in order.")
 
     @model_validator(mode="after")
     def _body(self) -> "VQStep":
@@ -496,6 +535,10 @@ class VQStep(NamedElement):
             raise ValueError(f"step name {self.name!r} must be an identifier (it is a CTE name)")
         if len({e.dialect for e in self.sql}) != len(self.sql):
             raise ValueError(f"step {self.name!r} repeats a dialect")
+        if self.result and not (self.part and self.sql):
+            raise ValueError(f"step {self.name!r}: only a SQL part states its result (other columns are derived)")
+        if self.part and self.sql and not self.result:
+            raise ValueError(f"step {self.name!r} is a SQL part: state its result columns")
         return self
 
     def text(self, dialect: str | None) -> str | None:
@@ -561,9 +604,11 @@ def plan_order(steps: tuple[VQStep, ...], dialect: str | None = None) -> list[st
             if pos[r] >= pos[n]:
                 raise ValueError(f"step {n!r} reads {r!r}, which is not listed before it")
     used = {r for rs in reads.values() for r in rs}
-    unused = [n for n in names[:-1] if n not in used]
+    parts = {s.name for s in steps if s.part}
+    unused = [n for n in names[:-1] if n not in used and n not in parts]
     if unused:
-        raise ValueError(f"steps {unused} are read by no later step; a plan has one final step, listed last")
+        raise ValueError(f"steps {unused} are read by no later step and are not parts; "
+                         "a plan has one final step, listed last")
     return names
 
 
@@ -585,7 +630,114 @@ def assemble_plan_sql(steps: tuple[VQStep, ...], dialect: str | None = None,
 
 
 # ---------------------------------------------------------------------------
-# Golden results and fingerprints
+# Signatures
+
+
+class Signature(ValueObject):
+    """An Ed25519 signature by the signer's key over ``content_hash:definitions_hash``.
+    The hashes show any change; the signature shows WHO approved them. Keys
+    live with the platform (a keyring of public keys by ``key_id``), never in
+    the document; ``verify_signature`` checks one."""
+
+    kind: Literal["vq_signature"] = "vq_signature"
+    key_id: str = Field(min_length=1)
+    value: str = Field(pattern=r"^[0-9a-f]{128}$", description="64 bytes, hex.")
+
+
+def signed_message(content_hash: str, definitions_hash: str) -> bytes:
+    return f"{content_hash}:{definitions_hash}".encode()
+
+
+def sign_hashes(private_key: Any, key_id: str, content_hash: str, definitions_hash: str) -> Signature:
+    """Sign with an Ed25519 private key (``cryptography``); for signing tools and tests."""
+    return Signature(key_id=key_id, value=private_key.sign(signed_message(content_hash, definitions_hash)).hex())
+
+
+def verify_signature(verification: Any, keyring: dict[str, bytes]) -> str | None:
+    """None when ``verification`` carries a valid signature by a key in the
+    keyring (key_id -> 32-byte Ed25519 public key); otherwise why not."""
+    sig = getattr(verification, "signature", None)
+    if sig is None:
+        return "it is not signed"
+    if sig.key_id not in keyring:
+        return f"its key {sig.key_id!r} is not trusted"
+    if not (verification.content_hash and verification.definitions_hash):
+        return "it signs no hashes"
+    try:
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        Ed25519PublicKey.from_public_bytes(keyring[sig.key_id]).verify(
+            bytes.fromhex(sig.value), signed_message(verification.content_hash, verification.definitions_hash))
+    except Exception:                                   # noqa: BLE001 - any failure is not a valid signature
+        return "its signature does not match"
+    return None
+
+
+# ---------------------------------------------------------------------------
+# What happens to the rows: hiding small groups, pivoting
+
+
+class SmallCounts(ValueObject):
+    """Hide rows that describe too few: a row whose ``column`` (a count in
+    the result, such as customers) is under ``minimum`` is not returned. If
+    exactly one row would be hidden, the next smallest is hidden too, so a
+    hidden row cannot be worked out from a total minus the rest."""
+
+    kind: Literal["vq_small_counts"] = "vq_small_counts"
+    column: str
+    minimum: int = Field(ge=2)
+
+
+class Pivot(ValueObject):
+    """Turn the rows into a table whose columns come from the data: the
+    distinct values of ``column`` become columns (sorted), holding
+    ``value``; the other result columns stay as row labels. A result with
+    more than ``max_columns`` distinct values is refused (filter first)."""
+
+    kind: Literal["vq_pivot"] = "vq_pivot"
+    column: str
+    value: str
+    max_columns: int = Field(default=12, ge=1, le=100)
+
+
+def governed_names(sq: Any, grouping: Any = None) -> list[str]:
+    """Output column names of a governed query, in the order the compiler
+    returns them: dimensions, the grouping picked (named like its
+    parameter), the time column (``period``), measures."""
+    timed = any(g.kind == "metric_time" or getattr(g, "grain", None) is not None for g in sq.group_by)
+    dims = [g.target.ref.rsplit(".", 1)[-1] for g in sq.group_by
+            if g.kind != "metric_time" and getattr(g, "grain", None) is None]
+    return dims + ([grouping.name] if grouping is not None else []) + (["period"] if timed else []) + \
+        [m.target.ref.rsplit(".", 1)[-1] for m in sq.measures]
+
+
+def hide_small(rows: list[tuple], cols: list[str], rule: SmallCounts) -> tuple[list[tuple], int]:
+    """(rows kept, rows hidden) under ``rule`` (see SmallCounts)."""
+    i = [c.lower() for c in cols].index(rule.column.lower())
+    low = [j for j, r in enumerate(rows) if r[i] is not None and r[i] < rule.minimum]
+    if len(low) == 1 and len(rows) > 1:
+        rest = sorted((j for j in range(len(rows)) if j not in low), key=lambda j: (rows[j][i] is None, rows[j][i]))
+        low.append(rest[0])
+    return [r for j, r in enumerate(rows) if j not in low], len(low)
+
+
+def pivot_rows(rows: list[tuple], cols: list[str], rule: Pivot) -> tuple[list[str], list[tuple]]:
+    """(columns, rows) after ``rule`` (see Pivot). Raises ValueError when the
+    data has more distinct values than ``max_columns``."""
+    low = [c.lower() for c in cols]
+    ci, vi = low.index(rule.column.lower()), low.index(rule.value.lower())
+    keys = [j for j in range(len(cols)) if j not in (ci, vi)]
+    across = sorted({r[ci] for r in rows}, key=lambda x: (x is None, str(x)))
+    if len(across) > rule.max_columns:
+        raise ValueError(f"{len(across)} values of {rule.column} to pivot; at most {rule.max_columns}: filter first")
+    table: dict[tuple, dict[Any, Any]] = {}
+    for r in rows:
+        table.setdefault(tuple(r[j] for j in keys), {})[r[ci]] = r[vi]
+    out = [k + tuple(cells.get(a) for a in across) for k, cells in table.items()]
+    return [cols[j] for j in keys] + [str(a) for a in across], out
+
+
+# ---------------------------------------------------------------------------
+# Tests and fingerprints
 
 
 class VQTestCase(ValueObject):
@@ -602,6 +754,7 @@ class VQTestCase(ValueObject):
     bindings: tuple[ParamBinding, ...] = ()
     now: date
     principal: str | None = Field(default=None, description="Caller; None is a reader no policy restricts.")
+    part: str | None = Field(default=None, description="The step whose part these rows are; none: the answer.")
     rows: tuple[tuple[Scalar | None, ...], ...] | None = None
     row_count: int | None = Field(default=None, ge=0)
     tolerance: float = Field(default=0.0005, ge=0)
@@ -624,7 +777,11 @@ class VQTestCase(ValueObject):
         for b in self.bindings:
             if b.parameter in params:
                 out += params[b.parameter].check_value(b.value)
-        n = vq.width()
+        parts = {s.name: s for s in vq.steps if s.part}
+        if self.part is not None and self.part not in parts:
+            out.append(f"{self.part!r} is not a part of {vq.name}")
+        n = None if vq.pivot is not None else vq.width() if self.part is None else \
+            (len(parts[self.part].result) or None) if self.part in parts else None
         if n is not None and self.rows is not None and any(len(r) != n for r in self.rows):
             out.append(f"rows must have {n} values")
         return [f"test {self.query}/{self.name}: {m}" for m in out]

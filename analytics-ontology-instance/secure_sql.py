@@ -10,7 +10,9 @@ so CTEs, subqueries, SELECT *, quoted names, reuse and set operations all see
 only what the caller may see. What each table needs is derived from the
 ontology, never stated per query:
 
-* the policy's own model: its predicate;
+* the policy's own model: its predicate; if its table also plays another
+  role (ship-to and bill-to are one customer table), OR the rows that the
+  caller's allowed facts point to in that role;
 * a model whose rows belong to it (many-to-one, one-to-many reversed, or a
   bridge entered from it): its foreign key IN the allowed keys of the parent;
 * a table derived from governed data (column lineage): filtered on a column
@@ -55,6 +57,7 @@ class SourceSecurity:
         self.applies = rt.policies_for(principal)
         self.where: dict[str, list[str]] = {}      # table -> predicates (ANDed)
         self.masks: dict[str, dict[str, str]] = {}  # table -> column -> expression
+        self.role_where: dict[str, list[tuple[str, str, str, str]]] = {}  # table -> (fact, fk, pk, extra predicate)
         self.refused: dict[str, str] = {}           # table -> reason
         self.used: set[str] = set()
         self.applied: set[str] = set()              # policies applied so far, across calls
@@ -178,9 +181,53 @@ class SourceSecurity:
         for t in self.known:
             if t not in where and t not in self.refused and t not in modelled and t not in derived:
                 self.refused[t] = f"{name}: {t} is not modelled, so it is unknown whether it holds rows {name} limits"
+        # a table that also plays another role (dim_customer is ship-to AND bill-to): the policy limits its
+        # rows in the governed role. A read joined to an allowed fact through the other role's key (bill-to)
+        # also sees the rows those facts point to, so "by bill-to region" keeps every order shipped into the
+        # caller's region; any other read stays limited (see secure).
+        roles: dict[str, list[tuple[str, str, str, str]]] = {}
+        for m in models:
+            t = rt.table_of(m)
+            for other in self.doc.projects[0].models:
+                op = rt.path(self.cat.path_of(other))
+                if op in gov_models or rt.table_of(op) != t:
+                    continue
+                for r in rels:
+                    a, b = rt.path(r.from_model), rt.path(r.to_model)
+                    if b == op and a in gov_models and r.cardinality.value in ("many_to_one", "one_to_one") \
+                            and rt.table_of(a) in where:
+                        for k in r.keys:
+                            fk, pk = self._key_col(k.from_key), self._key_col(k.to_key)
+                            roles.setdefault(t, []).append(
+                                (rt.table_of(a), fk, pk, f"{pk} IN (SELECT {fk} FROM {rt.table_of(a)} WHERE {where[rt.table_of(a)]})"))
+        for t, extra in roles.items():
+            self.role_where.setdefault(t, []).extend(extra)
         for t, p in where.items():
             self.where.setdefault(t, []).append(p)
         self.used.add(name)
+
+    def _role_extra(self, t: Any, name: str, names: dict[str, str]) -> list[str]:
+        """Extra predicates for this read of ``name`` when the SQL joins it to a
+        fact through another role's key (b.customer_key = l.bill_to_customer_key).
+        At worst a wrong match shows rows the caller's allowed facts point to."""
+        opts = self.role_where.get(name)
+        if not opts:
+            return []
+        alias = t.alias_or_name.lower()
+        sel = t.find_ancestor(exp.Select)
+        out = []
+        for j in (sel.args.get("joins") or []) if sel is not None else []:
+            on = j.args.get("on")
+            for eq in (on.find_all(exp.EQ) if on is not None else []):
+                a, b = eq.this, eq.expression
+                if not (isinstance(a, exp.Column) and isinstance(b, exp.Column)):
+                    continue
+                for x, y in ((a, b), (b, a)):
+                    for fact, fk, pk, extra in opts:
+                        if x.table.lower() == alias and x.name.lower() == pk.lower() and \
+                                names.get(y.table.lower()) == fact and y.name.lower() == fk.lower() and extra not in out:
+                            out.append(extra)
+        return out
 
     # -------------------------------------------------------------- rewrite
     def secure(self, sql: str, dialect: str = "sqlite") -> str:
@@ -198,6 +245,7 @@ class SourceSecurity:
         ctes = {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)}
         applied: set[str] = set()
         reads = self._reads(sql, dialect)
+        aliases = {x.alias_or_name.lower(): x.name.lower() for x in tree.find_all(exp.Table)}   # before any rewrite
         for t in list(tree.find_all(exp.Table)):
             name = t.name.lower()
             if name in ctes and not t.args.get("db"):
@@ -211,6 +259,9 @@ class SourceSecurity:
             if name in self.refused:
                 raise Refused(self.refused[name])
             preds = self.where.get(name, [])
+            role = self._role_extra(t, name, aliases)
+            if role and preds:
+                preds = [" OR ".join([f"({' AND '.join(f'({p})' for p in preds)})"] + role)]
             masks = self.masks.get(name, {})
             if not preds and not masks:
                 continue

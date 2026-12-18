@@ -250,11 +250,12 @@ def test_changed_after_signing_loads_but_is_not_current():
     data["caveats"] = ["Excludes internal accounts."]
     edited = K.VerifiedQuery(**data)              # one edit never breaks the catalog ...
     assert not edited.signed_content_current      # ... but the VQ is no longer signed (finding VQ05, not served)
-    # stewardship, id and paraphrases (search aids) are outside the hash
+    # stewardship and id are outside the hash; paraphrases are signed (they are answered straight away)
     data = vq.model_dump(mode="json", exclude_none=True)
     data["stewardship"]["owner"] = "u3"
-    data["paraphrases"] = list(data.get("paraphrases", [])) + ["regional net sales"]
     assert K.VerifiedQuery(**data).signed_content_current
+    data["paraphrases"] = list(data.get("paraphrases", [])) + ["regional net sales"]
+    assert not K.VerifiedQuery(**data).signed_content_current
 
 
 def test_content_hash_ignores_defaults():

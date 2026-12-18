@@ -500,3 +500,197 @@ cases:
     - 453348.36
     - 0.2328
   tolerance: 0.0005
+- kind: vq_test_case
+  query: net_sales_by_chosen_grouping
+  name: fy2025_channel
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  - kind: param_binding
+    parameter: by
+    value: channel
+  now: '2026-06-30'
+  rows:
+  - - clinic
+    - 705622.86
+  - - hospital
+    - 606709.87
+  - - pharmacy
+    - 634900.07
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: net_sales_by_chosen_grouping
+  name: fy2025_quarter
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  - kind: param_binding
+    parameter: by
+    value: quarter
+  now: '2026-06-30'
+  rows:
+  - - '2025-04-01'
+    - 556926.73
+  - - '2025-07-01'
+    - 483405.72
+  - - '2025-10-01'
+    - 418728.75
+  - - '2026-01-01'
+    - 488171.6
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: net_sales_by_chosen_grouping
+  name: fy2025_bill_to_rep
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  - kind: param_binding
+    parameter: by
+    value: bill_to.region
+  now: '2026-06-30'
+  principal: rep_east
+  rows:
+  - - EAST
+    - 396519.35
+  - - SOUTH
+    - 127069.49
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: customers_by_region_and_segment
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - EAST
+    - pharmacy
+    - 4
+    - 178164.74
+  - - NORTH
+    - clinic
+    - 4
+    - 216471.75
+  - - SOUTH
+    - hospital
+    - 4
+    - 199405.87
+  - - WEST
+    - pharmacy
+    - 4
+    - 173987.22
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: customers_by_region_and_segment
+  name: fy2025_rep
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  principal: rep_east
+  rows:
+  - - EAST
+    - pharmacy
+    - 4
+    - 178164.74
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: customers_by_region_and_segment
+  name: may_2026
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: 2026-05
+  now: '2026-06-30'
+  rows:
+  - - EAST
+    - pharmacy
+    - 4
+    - 22292.26
+  - - SOUTH
+    - hospital
+    - 4
+    - 23835.75
+  - - WEST
+    - pharmacy
+    - 4
+    - 13236.75
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: sales_overview
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - 1947232.8
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: sales_overview
+  name: fy2025_regions
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  part: by_region
+  rows:
+  - - EAST
+    - 523588.84
+  - - NORTH
+    - 478445.23
+  - - SOUTH
+    - 491850.37
+  - - WEST
+    - 453348.36
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: sales_overview
+  name: fy2025_products
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  part: top_products
+  rows:
+  - - P11
+    - 256078.82
+  - - P12
+    - 255538.5
+  - - P10
+    - 239319.0
+  tolerance: 0.0005
+- kind: vq_test_case
+  query: net_sales_region_by_channel
+  name: fy2025
+  bindings:
+  - kind: param_binding
+    parameter: period
+    value: FY2025
+  now: '2026-06-30'
+  rows:
+  - - EAST
+    - 200186.61
+    - 145237.49
+    - 178164.74
+  - - NORTH
+    - 216471.75
+    - 119204.63
+    - 142768.85
+  - - SOUTH
+    - 152465.24
+    - 199405.87
+    - 139979.26
+  - - WEST
+    - 136499.26
+    - 142861.88
+    - 173987.22
+  tolerance: 0.0005

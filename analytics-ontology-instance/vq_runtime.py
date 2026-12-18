@@ -22,8 +22,8 @@ An agent with a question does, in order:
 
 Intent (what an extractor pulls from the question, as in the held-out sets):
   {text, measures [paths], dims [paths], period, compare, n, as_of,
-   filters {dimension path: value or [values]}, picks {rule: candidate},
-   principal}
+   time_grain, filters {dimension path: value or [values]},
+   picks {rule: candidate}, principal}
 """
 from __future__ import annotations
 
@@ -39,8 +39,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "canonical-model"))
 sys.path.insert(0, str(HERE))
 from canonical_model.verified import (  # noqa: E402
-    ParamType, assemble_plan_sql, definitions_hash, resolve_period, shift_period, vq_alternatives, vq_decisions,
-    vq_dependencies)
+    ParamType, assemble_plan_sql, definitions_hash, hide_small, pivot_rows, resolve_period, shift_period,
+    verify_signature, vq_alternatives, vq_decisions, vq_dependencies)
 from canonical_model.verified import _HOOK, _PLACEHOLDER  # noqa: E402
 from secure_sql import Refused, SourceSecurity  # noqa: E402
 from canonical_model.facade import _category  # noqa: E402
@@ -77,6 +77,7 @@ class VQOutcome:
     notes: list[str] = field(default_factory=list)
     provenance: dict[str, Any] = field(default_factory=dict)
     sql: str | None = None
+    parts: dict[str, tuple[list[str], list[tuple]]] = field(default_factory=dict)   # step -> (columns, rows)
 
 
 class _Stop(Exception):
@@ -89,8 +90,9 @@ class VQRuntime:
     """Bind, secure, run and check one verified query."""
 
     def __init__(self, doc: Any, cat: Any, conn: sqlite3.Connection, as_of: dt.date = AS_OF,
-                 vqs: dict[str, Any] | None = None, answerer: Any = None):
+                 vqs: dict[str, Any] | None = None, answerer: Any = None, keyring: dict[str, bytes] | None = None):
         self.doc, self.cat, self.conn, self.as_of = doc, cat, conn, as_of
+        self.keyring = keyring          # key id -> Ed25519 public key; given: only VQs signed by one of them are served
         self.vqs = vqs if vqs is not None else {v.name: v for v in doc.verified_queries}
         cal = doc.projects[0].calendars[0] if doc.projects and doc.projects[0].calendars else None
         self.fiscal_start = getattr(cal, "fiscal_year_start_month", None) or 1
@@ -249,6 +251,8 @@ class VQRuntime:
                 if d > self.as_of:
                     raise _Stop("refused", f"{p.name} {d} is after the last complete day {self.as_of}")
                 sqlp[p.name] = d.isoformat()
+            elif p.type == ParamType.grouping:
+                notes.append(f"grouped by {v}")
             elif p.type == ParamType.member:
                 if v != "all":
                     tbl, col = self._member(p.binds)
@@ -275,10 +279,11 @@ class VQRuntime:
 
     # -------------------------------------------------------------- compile
     def compile(self, vq: Any, given: dict[str, Any], principal: str | None, prefix: str = "",
-                seen: tuple[str, ...] = ()) -> tuple[str, dict[str, Any], list[str], dict[str, Any]]:
+                seen: tuple[str, ...] = (), until: str | None = None) -> tuple[str, dict[str, Any], list[str], dict[str, Any]]:
         """(SQL with filters filled, SQL parameters, notes, values) for a SQL or
         plan VQ, not yet secured. Reused VQs are inlined as CTE bodies with
-        their parameter names prefixed by the step name."""
+        their parameter names prefixed by the step name. ``until``: the plan
+        up to that step, which is then returned (a part of the answer)."""
         if vq.name in seen:
             raise _Stop("no_match", f"{vq.name} reuses itself through {' -> '.join(seen)}")
         vals, sqlp, notes = self.bind(vq, given)
@@ -288,7 +293,8 @@ class VQRuntime:
                 raise _Stop("no_match", f"{vq.name} has no SQL for {DIALECT}")
         elif vq.mode == "steps":
             compiled = {}
-            for s in vq.steps:
+            steps = vq.steps if until is None else vq.steps[:[x.name for x in vq.steps].index(until) + 1]
+            for s in steps:
                 if s.reuse is not None:
                     inner = self.vq(s.reuse)
                     names = {p.name for p in inner.parameters}
@@ -303,7 +309,7 @@ class VQRuntime:
                     notes += [f"step {s.name} reuses {inner.name}: {n}" for n in inotes]
                 elif s.semantic_query is not None:
                     compiled[s.name] = self._semantic_sql(vq, s.semantic_query, vals, sqlp)
-            text = assemble_plan_sql(vq.steps, DIALECT if any(e.dialect == DIALECT for s in vq.steps for e in s.sql)
+            text = assemble_plan_sql(steps, DIALECT if any(e.dialect == DIALECT for s in steps for e in s.sql)
                                      else None, compiled)
         else:
             raise _Stop("no_match", "a governed query is compiled by the graph agent")
@@ -347,6 +353,15 @@ class VQRuntime:
                 grain = gr.custom.ref if getattr(gr, "custom", None) is not None else getattr(gr.unit, "value", gr.unit)
                 continue
             group_by.append((self.path(g.target), tuple(self.path(v) for v in g.via)))
+        gp = vq.grouping
+        if gp is not None and vals.get(gp.name) is not None:
+            how, what = gp.choice(vals[gp.name])
+            if how == "grain":
+                if grain is not None:
+                    raise _Stop("no_match", "the query already groups by time")
+                grain = what
+            else:
+                group_by.append((self.path(next(r for r in gp.choices if r.ref == what)), ()))
         spec: dict[str, Any] = {"id": f"vq:{vq.name}", "concepts": concepts, "group_by": group_by, "principal": None}
         if grain:
             spec["time_grain"] = grain
@@ -404,11 +419,12 @@ class VQRuntime:
         o = ans.answer(self.conn, dict(self._spec(vq, sq, vals, sqlp), no_rollup=True))
         if o.kind != "rows" or not o.sql or ";" in o.sql:
             raise _Stop("refused", f"governed step: {o.kind} {o.notes}")
-        names = [self.path(g.target).rsplit(".", 1)[1] for g in sq.group_by if g.kind != "metric_time"] + \
-                [self.path(m.target).rsplit(".", 1)[1] for m in sq.measures]
-        aliases = [f"g{i}" for i in range(len(names) - len(sq.measures))] + ["v"]
+        from canonical_model.verified import governed_names
         if len(sq.measures) != 1:
             raise _Stop("no_match", "a governed step with several measures cannot be renamed safely here")
+        names = governed_names(sq, vq.grouping if vals.get(getattr(vq.grouping, "name", None)) is not None else None)
+        timed = "period" in names
+        aliases = [f"g{i}" for i in range(len(names) - 1 - timed)] + (["t"] if timed else []) + ["v"]
         return f"SELECT {', '.join(f'{a} AS {n}' for a, n in zip(aliases, names))} FROM ({o.sql})"
 
     # -------------------------------------------------------------- checks
@@ -432,6 +448,10 @@ class VQRuntime:
             rb = vq.stewardship.lifecycle.deprecation.replaced_by.ref if st == "deprecated" and \
                 vq.stewardship.lifecycle.deprecation and vq.stewardship.lifecycle.deprecation.replaced_by else None
             out.append(f"{vq.name} is {st}" + (f": use {rb}" if rb else ""))
+        if self.keyring is not None:
+            bad = verify_signature(vq.verification, self.keyring) if vq.verification is not None else "it is not signed"
+            if bad:
+                out.append(f"{vq.name}: {bad}")
         if vq.verification is not None and vq.verification.definitions_hash and \
                 vq.verification.definitions_hash != self.definitions_hash(vq):
             changed = "a definition it relies on changed since it was signed"
@@ -455,6 +475,7 @@ class VQRuntime:
             if why:
                 return VQOutcome("refused", vq.name, notes=["not served: " + "; ".join(why)])
         sec = SourceSecurity(self, principal, self.conn)
+        parts: dict[str, tuple[list[str], list[tuple]]] = {}
         try:
             if vq.mode == "semantic":
                 vals, sqlp, notes = self.bind(vq, given)
@@ -469,14 +490,21 @@ class VQRuntime:
                     kind = "ask" if o.kind == "clarify" else "refused"
                     return VQOutcome(kind, vq.name, ask=str(o.clarify) if o.clarify else None, notes=list(o.notes or []))
                 rows, text = self._order_limit(vq, list(o.rows), vals), o.sql
-                cols = [self.path(g.target).rsplit(".", 1)[1] if g.kind != "metric_time" else "period"
-                        for g in vq.semantic_query.group_by] + \
-                       [self.path(m.target).rsplit(".", 1)[1] for m in vq.semantic_query.measures]
+                cols = vq.output_names() if vals.get(getattr(vq.grouping, "name", None)) is not None else \
+                    [c for c in vq.output_names() if c != getattr(vq.grouping, "name", None)]
             else:
                 text, sqlp, notes, vals = self.compile(vq, given, principal)
                 text = sec.secure(text, DIALECT)
                 cur = self.conn.execute(text, sqlp)
                 cols, rows = [d[0] for d in cur.description], cur.fetchall()
+                for s in vq.steps:
+                    if s.part:
+                        ptext, psqlp, _n, _v = self.compile(vq, given, principal, until=s.name)
+                        pcur = self.conn.execute(sec.secure(ptext, DIALECT), psqlp)
+                        pcols = [d[0] for d in pcur.description]
+                        if s.result and [c.lower() for c in pcols] != [c.name.lower() for c in s.result]:
+                            raise _Stop("refused", f"part {s.name} returns {pcols}, the VQ says {[c.name for c in s.result]}")
+                        parts[s.name] = (pcols, pcur.fetchall())
         except _Stop as s:
             return VQOutcome(s.kind, vq.name, ask=s.ask, notes=[s.msg])
         except Refused as e:
@@ -489,17 +517,34 @@ class VQRuntime:
             if self._answerer is not None:
                 self._answerer.sec = None
         n = vq.width()
+        if vq.grouping is not None and vals.get(vq.grouping.name) is None and vq.mode == "semantic":
+            n -= 1                                  # no grouping picked: no grouping column
         if n is not None and len(cols) != n:
             return VQOutcome("refused", vq.name, notes=[f"{len(cols)} columns, the VQ has {n}"], sql=text)
         named = [r.name.lower() for r in vq.result]
         if named and vq.mode != "semantic" and [c.lower() for c in cols] != named:
             return VQOutcome("refused", vq.name, notes=[f"returns {cols}, the VQ says {[r.name for r in vq.result]}"], sql=text)
+        if vq.small_counts is not None:
+            hidden = 0
+            for name, (pc, pr) in list(parts.items()):
+                if vq.small_counts.column.lower() in [c.lower() for c in pc]:
+                    pr, h = hide_small(list(pr), pc, vq.small_counts)
+                    parts[name], hidden = (pc, pr), hidden + h
+            rows, h = hide_small(list(rows), cols, vq.small_counts)
+            if hidden + h:
+                notes.append(f"{hidden + h} rows hidden: fewer than {vq.small_counts.minimum} {vq.small_counts.column}")
+        if vq.pivot is not None:
+            try:
+                cols, rows = pivot_rows(list(rows), list(cols), vq.pivot)
+            except ValueError as e:
+                return VQOutcome("refused", vq.name, notes=[str(e)], sql=text)
         prov = {"source": "verified_query", "vq": vq.name, "status": _status(vq),
                 "parameters": {p.name: vals[p.name] for p in vq.parameters}, "policies_applied": sorted(sec.applied),
                 "caveats": list(vq.caveats),
                 "verified_by": getattr(vq.verification.verified_by.principal, "ref", None) if vq.verification else None,
                 "verified_at": vq.verification.verified_at.isoformat() if vq.verification else None}
-        return VQOutcome("rows", vq.name, rows=rows, columns=cols, notes=notes + list(vq.caveats), provenance=prov, sql=text)
+        return VQOutcome("rows", vq.name, rows=rows, columns=cols, notes=notes + list(vq.caveats), provenance=prov, sql=text,
+                         parts=parts)
 
     def _order_limit(self, vq: Any, rows: list[tuple], vals: dict[str, Any]) -> list[tuple]:
         sq = vq.semantic_query
@@ -599,8 +644,16 @@ class VQAgent:
             out.append(f"answers {sorted(m)}, asked {sorted(intent.get('measures', ()))}")
         asked = set(intent.get("dims", ()))
         listing = not m and asked and asked <= d        # a list: asking for fewer of its columns still fits
-        if asked != d and not listing:
-            out.append(f"groups by {sorted(d)}, asked {sorted(intent.get('dims', ()))}")
+        gp = vq.grouping
+        offered = {self.rt.path(r) for r in gp.choices} if gp is not None else set()
+        extra = asked - d
+        picked = len(extra) == 1 and extra <= offered and d <= asked
+        if asked != d and not listing and not picked:
+            out.append(f"groups by {sorted(d)}" + (f" and one of {sorted(offered)}" if offered else "")
+                       + f", asked {sorted(intent.get('dims', ()))}")
+        tg = intent.get("time_grain")
+        if tg and not self._groups_by_time(vq) and not (gp is not None and tg in gp.grains):
+            out.append(f"asks for a row per {tg}; this VQ does not group by time")
         binds = {self.rt.path(p.binds): p for p in vq.parameters if p.type == ParamType.member}
         for dim in intent.get("filters", {}):
             if dim not in binds:
@@ -619,8 +672,9 @@ class VQAgent:
             out.append("asks for an as-of date; this VQ has none")
         picks = intent.get("picks", {})
         text = _norm(intent.get("text", ""))
-        # the VQ's own question (or a paraphrase) asked as is: its meanings were signed for it
-        own = text == _norm(vq.question)        # paraphrases are edited freely; only the signed question counts
+        # its signed wordings (question and paraphrases, both in the content hash): a phrase they use was
+        # read by the signer in this VQ's sense, so a rewording that uses it needs no question
+        signed = [f" {_norm(t)} " for t in (vq.question, *vq.paraphrases)]
         # a phrase inside a longer phrase another rule owns belongs to that rule ("our customers")
         hits = [(r.name, _norm(ph)) for r in getattr(self.doc, "disambiguation_rules", ()) for ph in r.phrases
                 if _norm(ph) and f" {_norm(ph)} " in f" {text} "]
@@ -629,15 +683,29 @@ class VQAgent:
             rule = self.cat.resolve(rname)
             if rule.name in picks and picks[rule.name] != cand:
                 out.append(f"the question means {rule.name}={picks[rule.name]}; this VQ answers {cand}")
-            elif rule.name not in picks and not own and getattr(rule.on_ambiguity, "value", rule.on_ambiguity) == "ask_user" \
-                    and any((rule.name, _norm(ph)) in owned for ph in rule.phrases):
+            elif rule.name not in picks and getattr(rule.on_ambiguity, "value", rule.on_ambiguity) == "ask_user" \
+                    and any((rule.name, _norm(ph)) in owned and not any(f" {_norm(ph)} " in w for w in signed)
+                            for ph in rule.phrases):
                 out.append(f"ask:{rule.name}")
         return out
+
+    def _groups_by_time(self, vq: Any) -> bool:
+        return any(g.kind == "metric_time" or getattr(g, "grain", None) is not None
+                   for sq in [vq.semantic_query] + [s.semantic_query for s in vq.steps] if sq is not None
+                   for g in sq.group_by)
 
     def params(self, vq: Any, intent: dict[str, Any]) -> dict[str, Any]:
         given = dict(intent.get("params", {}))
         for p in vq.parameters:
             if p.name in given:
+                continue
+            if p.type == ParamType.grouping:
+                m, d = self.about(vq)
+                extra = set(intent.get("dims", ())) - d
+                if len(extra) == 1:
+                    given[p.name] = next(iter(extra))
+                elif intent.get("time_grain") in p.grains:
+                    given[p.name] = intent["time_grain"]
                 continue
             if p.type == ParamType.period and intent.get("period"):
                 given[p.name] = intent["period"]

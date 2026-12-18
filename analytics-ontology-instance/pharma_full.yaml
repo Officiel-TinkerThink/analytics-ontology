@@ -4206,7 +4206,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 4469de3d42b7269a27d6a5dade0ff1ee7129929d854ab25dc10ff58f05fb5671
+    content_hash: b89f9369b40386408e41e10d34e8eb3ad9cc207c380300705df6d92eba65c5ce
     definitions_hash: 20d877a901b000f9365d52be355eeeb975efab21f8adc9509852adc850a3ccc4
   onboarding: false
 - kind: verified_query
@@ -4369,7 +4369,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 99636a25a6ebb5a8b3282b404c683ee63905dc3b3f8bf8136dc8cdde0ee75a20
+    content_hash: 1bcd84d24bf96e2c542db062695fd7cc21652482a5d218179a0cb49dcd3da8b1
     definitions_hash: 969cf0fe55c4dacdf4575c625bc60558fc4117e68bf90d4c2a5b27ea5f4bb71c
   onboarding: false
 - kind: verified_query
@@ -4457,7 +4457,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 703adfbe8c635c6ce073faedf5965d24b3240c30553bb80bf24712eb80eee321
+    content_hash: 671852ddd5bdc5ca11d77f84efc33fc1822d66bd9cdc9a3eac7e04a19fa049dd
     definitions_hash: 5cb1221133448d7b40787cc8adae9913c2a538b43ce808fe838dc519b62e6fc4
   onboarding: false
 - kind: verified_query
@@ -4691,7 +4691,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 4bfc5dcee8472f68887ce0a4b4dffca4ee480315f3c8e711622bd8047bfd7d65
+    content_hash: 2242331275e2200a9c806b4893fd1266344c86a3a8abc1d8449911756c5edf50
     definitions_hash: 290edbf31be19942d058cd65ec1597db049ae72686f8544f43410f3316c25f1c
   onboarding: false
 - kind: verified_query
@@ -4784,7 +4784,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 11d8053581f81c14745948e9bb5e26146fbcc95b52e2c2c2c9a6adcc24306233
+    content_hash: 526e61f72925a61ac6d728844f5cd2c62fbd3c94823a575ca96a309ed2c7f33d
     definitions_hash: 56781eccd833f3d9f8d274d1ff7ef089209af30c9cc3b29fc492537c70a0c29e
   onboarding: false
 - kind: verified_query
@@ -4975,6 +4975,7 @@ verified_queries:
       parameter: as_of
       from_parameter: as_of
     recursive: false
+    part: false
   - kind: vq_step
     name: final
     purpose: share of each monthly cohort with another order within 90 days
@@ -4987,6 +4988,7 @@ verified_queries:
       language: sql
       dialect: sqlite
     recursive: false
+    part: false
   parameters:
   - kind: vq_parameter
     name: as_of
@@ -5024,7 +5026,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 316885d1deecf26d070965385c6952d9450c0a258f9fa463843c41f9ad615c2c
+    content_hash: a0dd9bf463c2c2f50f7c5e360caac39d39fce991127b1ef0527d8c0b8fb6719a
     definitions_hash: 59d45c13a9cacc3693d048ef62ee48928b88daf59866a48f94e22a501f258a44
   onboarding: false
 - kind: verified_query
@@ -5073,6 +5075,7 @@ verified_queries:
       language: sql
       dialect: sqlite
     recursive: false
+    part: false
   - kind: vq_step
     name: during
     purpose: customers with an order in the period
@@ -5083,6 +5086,7 @@ verified_queries:
       language: sql
       dialect: sqlite
     recursive: false
+    part: false
   - kind: vq_step
     name: final
     purpose: customers in the first list and not the second
@@ -5092,6 +5096,7 @@ verified_queries:
       language: sql
       dialect: sqlite
     recursive: false
+    part: false
   parameters:
   - kind: vq_parameter
     name: period
@@ -5121,7 +5126,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 880374c26b450504a8e0bc05ad7432bd1b4dfaf1a75709e2af0a707a3c8b153c
+    content_hash: 98403c49dc3444b894bfe28f4526bdd6fe63fb882765e169613549df1b7caf3d
     definitions_hash: c231999cf110f66b5cc3b912669131c51d0871c3e2a0de249a11bdd96955b8d9
   onboarding: false
 - kind: verified_query
@@ -5200,7 +5205,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 048c5c4f227f86e1e2b7bc12bed7dfdcb9b40e67d53ddaf8431c9b5a79866795
+    content_hash: d3b820e1022d0daa55cdc0d8eb2b132476fe1dff3ce325dc7557ad0307b1992f
     definitions_hash: 7ad63cd4fa223284b7d0640d03a25bfe39f977ccd7298b4ebfda2a1c0ecf5912
   onboarding: false
 - kind: verified_query
@@ -5284,7 +5289,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 8a193617eb656dc080efc258a79afe98226cec1076fcfd722e55481f903e91a9
+    content_hash: 8c918e5ad628fb2f6375376526ffdf9d29aaa195a5b610bbb0c2823017ebef55
     definitions_hash: 7ddf2e5730d63177d22194a4245403a1fbe169ada93951b2ae42dd72adc0d0d4
   onboarding: false
 - kind: verified_query
@@ -5510,7 +5515,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: c53e5fb3151b2fb887e89ebd03b14490852d7f493187cf2cb019212e9a88d413
+    content_hash: a0a29c99d400c0aaadba152231646808765338f5ce7aed54c43a7f3ba3cf9e51
     definitions_hash: 9d280dc58b68f47624e8e2a54470f277f9e2cbe4e6bc941aff284370aae222dd
   onboarding: false
 - kind: verified_query
@@ -5555,6 +5560,7 @@ verified_queries:
       language: sql
       dialect: sqlite
     recursive: true
+    part: false
   - kind: vq_step
     name: final
     purpose: count orders on each day, zero when none
@@ -5564,6 +5570,7 @@ verified_queries:
       language: sql
       dialect: sqlite
     recursive: false
+    part: false
   parameters:
   - kind: vq_parameter
     name: period
@@ -5662,6 +5669,7 @@ verified_queries:
           symmetric: false
       bridge_mode: allocate
     recursive: false
+    part: false
   - kind: vq_step
     name: final
     purpose: each region's share of the total
@@ -5671,6 +5679,7 @@ verified_queries:
       language: sql
       dialect: sqlite
     recursive: false
+    part: false
   parameters:
   - kind: vq_parameter
     name: period
@@ -5705,4 +5714,374 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 8e27492b4716383edd9319ae9bac53b4ed93678b0b4dbd8168763ca2fab47a98
     definitions_hash: 20d877a901b000f9365d52be355eeeb975efab21f8adc9509852adc850a3ccc4
+  onboarding: false
+- kind: verified_query
+  stewardship:
+    kind: stewardship
+    owner: finance_lead
+    lifecycle:
+      kind: lifecycle
+      status: certified
+    authorship:
+      kind: authorship
+      definition_origin: ai_drafted
+      documentation_origin: human
+      drafted_by:
+        kind: actor
+        actor_type: ai_agent
+        principal: studio_ai
+        model_id: claude
+      drafted_at: '2026-12-17T08:00:00Z'
+      approvals:
+      - kind: approval
+        by:
+          kind: actor
+          actor_type: human
+          principal: finance_lead
+        at: '2026-12-17T09:00:00Z'
+        decision: approved
+        round: 1
+        evidence: recorded
+    classification:
+      kind: classification
+  name: net_sales_by_chosen_grouping
+  question: What were net sales by region, channel or month?
+  paraphrases:
+  - Net sales by channel
+  - Net sales by bill-to region
+  - Net sales by quarter
+  semantic_query:
+    kind: semantic_query
+    measures:
+    - kind: semantic_ref
+      target: pd.order_lines.net_sales
+    filters:
+    - kind: filter
+      predicate:
+        kind: between
+        value:
+          kind: semantic_ref
+          target: pd.order_lines.order_date
+        low:
+          kind: parameter
+          style: named
+          name: period_start
+          prefix: ':'
+        high:
+          kind: parameter
+          style: named
+          name: period_end
+          prefix: ':'
+        symmetric: false
+    bridge_mode: allocate
+  parameters:
+  - kind: vq_parameter
+    name: period
+    type: period
+    default: last_full_month
+    multiple: false
+    operator: eq
+  - kind: vq_parameter
+    name: by
+    type: grouping
+    default: ship_to.region
+    grains:
+    - month
+    - quarter
+    choices:
+    - pd.ship_to.region
+    - pd.bill_to.region
+    - pd.order_lines.channel
+    multiple: false
+    operator: eq
+  verification:
+    kind: verification
+    verified_by:
+      kind: actor
+      actor_type: human
+      principal: finance_lead
+      display_name: Synthetic finance lead
+    verified_at: '2026-12-17T09:00:00Z'
+    method: recomputed
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 12a3ef70ff40f6b38cc73aed7aedfe3364904ea486bf103da891963bf5f572f9
+    definitions_hash: 969cf0fe55c4dacdf4575c625bc60558fc4117e68bf90d4c2a5b27ea5f4bb71c
+  onboarding: false
+- kind: verified_query
+  stewardship:
+    kind: stewardship
+    owner: finance_lead
+    lifecycle:
+      kind: lifecycle
+      status: certified
+    authorship:
+      kind: authorship
+      definition_origin: ai_drafted
+      documentation_origin: human
+      drafted_by:
+        kind: actor
+        actor_type: ai_agent
+        principal: studio_ai
+        model_id: claude
+      drafted_at: '2026-12-17T08:00:00Z'
+      approvals:
+      - kind: approval
+        by:
+          kind: actor
+          actor_type: human
+          principal: finance_lead
+        at: '2026-12-17T09:00:00Z'
+        decision: approved
+        round: 1
+        evidence: recorded
+    classification:
+      kind: classification
+  name: customers_by_region_and_segment
+  description: Ship-to customers with an order in the period and their net sales, per region and segment.
+  question: How many customers bought in each region and segment, and for how much?
+  sql:
+  - kind: expression_text
+    text: SELECT c.region, c.segment, COUNT(DISTINCT l.ship_to_customer_key) AS customers, SUM(l.net_amount_usd) AS net_sales FROM fct_order_line
+      l JOIN dim_customer c ON c.customer_key = l.ship_to_customer_key WHERE l.order_date BETWEEN :period_start AND :period_end GROUP BY c.region,
+      c.segment ORDER BY c.region, c.segment
+    language: sql
+    dialect: sqlite
+  parameters:
+  - kind: vq_parameter
+    name: period
+    type: period
+    default: last_full_month
+    multiple: false
+    operator: eq
+  result:
+  - kind: result_column
+    name: region
+    ref: pd.ship_to.region
+    nullable: false
+  - kind: result_column
+    name: segment
+    ref: pd.ship_to.segment
+    nullable: false
+  - kind: result_column
+    name: customers
+    meaning: ship-to customers with an order in the period
+    unit: customer
+    adds_up: 'no'
+    nullable: false
+  - kind: result_column
+    name: net_sales
+    ref: pd.order_lines.net_sales
+    nullable: false
+  small_counts:
+    kind: vq_small_counts
+    column: customers
+    minimum: 4
+  verification:
+    kind: verification
+    verified_by:
+      kind: actor
+      actor_type: human
+      principal: finance_lead
+      display_name: Synthetic finance lead
+    verified_at: '2026-12-17T09:00:00Z'
+    method: recomputed
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: ce80f81a6a0f87fa0bc66bad63bad3847282f711326c28ba82b619bdbffcc9c7
+    definitions_hash: ed5ebda7fd277b3c7f1b26472fbf022586bb98e3502894c04aed1226f9d949de
+  onboarding: false
+- kind: verified_query
+  stewardship:
+    kind: stewardship
+    owner: finance_lead
+    lifecycle:
+      kind: lifecycle
+      status: certified
+    authorship:
+      kind: authorship
+      definition_origin: ai_drafted
+      documentation_origin: human
+      drafted_by:
+        kind: actor
+        actor_type: ai_agent
+        principal: studio_ai
+        model_id: claude
+      drafted_at: '2026-12-17T08:00:00Z'
+      approvals:
+      - kind: approval
+        by:
+          kind: actor
+          actor_type: human
+          principal: finance_lead
+        at: '2026-12-17T09:00:00Z'
+        decision: approved
+        round: 1
+        evidence: recorded
+    classification:
+      kind: classification
+  name: sales_overview
+  description: 'Three parts for one period: governed net sales per ship-to region, the three products with the most net sales, and total net sales.'
+  question: 'Give me a sales overview: net sales by region, the top products and the total.'
+  steps:
+  - kind: vq_step
+    name: by_region
+    purpose: governed net sales per ship-to region
+    semantic_query:
+      kind: semantic_query
+      measures:
+      - kind: semantic_ref
+        target: pd.order_lines.net_sales
+      group_by:
+      - kind: semantic_ref
+        target: pd.ship_to.region
+      filters:
+      - kind: filter
+        predicate:
+          kind: between
+          value:
+            kind: semantic_ref
+            target: pd.order_lines.order_date
+          low:
+            kind: parameter
+            style: named
+            name: period_start
+            prefix: ':'
+          high:
+            kind: parameter
+            style: named
+            name: period_end
+            prefix: ':'
+          symmetric: false
+      bridge_mode: allocate
+    recursive: false
+    part: true
+  - kind: vq_step
+    name: top_products
+    purpose: the three products with the most net sales
+    sql:
+    - kind: expression_text
+      text: SELECT product_id, SUM(net_amount_usd) AS net_sales FROM fct_order_line WHERE order_date BETWEEN :period_start AND :period_end GROUP
+        BY product_id ORDER BY net_sales DESC, product_id LIMIT 3
+      language: sql
+      dialect: sqlite
+    recursive: false
+    part: true
+    result:
+    - kind: result_column
+      name: product_id
+      meaning: product code
+      nullable: false
+    - kind: result_column
+      name: net_sales
+      ref: pd.order_lines.net_sales
+      nullable: false
+  - kind: vq_step
+    name: total
+    purpose: total net sales
+    sql:
+    - kind: expression_text
+      text: SELECT SUM(net_amount_usd) AS net_sales FROM fct_order_line WHERE order_date BETWEEN :period_start AND :period_end
+      language: sql
+      dialect: sqlite
+    recursive: false
+    part: false
+  parameters:
+  - kind: vq_parameter
+    name: period
+    type: period
+    default: last_full_month
+    multiple: false
+    operator: eq
+  result:
+  - kind: result_column
+    name: net_sales
+    ref: pd.order_lines.net_sales
+    nullable: false
+  verification:
+    kind: verification
+    verified_by:
+      kind: actor
+      actor_type: human
+      principal: finance_lead
+      display_name: Synthetic finance lead
+    verified_at: '2026-12-17T09:00:00Z'
+    method: recomputed
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: f8942c0e52c85665f7cddf3b5be7542339f755a5a5e2ac279550b180b43af207
+    definitions_hash: 2e17f0bc2497c0c2ef2885339a721026179ad593fcae560a7b341a8a1bc81c68
+  onboarding: false
+- kind: verified_query
+  stewardship:
+    kind: stewardship
+    owner: finance_lead
+    lifecycle:
+      kind: lifecycle
+      status: certified
+    authorship:
+      kind: authorship
+      definition_origin: ai_drafted
+      documentation_origin: human
+      drafted_by:
+        kind: actor
+        actor_type: ai_agent
+        principal: studio_ai
+        model_id: claude
+      drafted_at: '2026-12-17T08:00:00Z'
+      approvals:
+      - kind: approval
+        by:
+          kind: actor
+          actor_type: human
+          principal: finance_lead
+        at: '2026-12-17T09:00:00Z'
+        decision: approved
+        round: 1
+        evidence: recorded
+    classification:
+      kind: classification
+  name: net_sales_region_by_channel
+  description: Net sales per ship-to region and channel, one column per channel found in the period.
+  question: What were net sales for each region, with a column per channel?
+  sql:
+  - kind: expression_text
+    text: SELECT c.region, l.channel, SUM(l.net_amount_usd) AS net_sales FROM fct_order_line l JOIN dim_customer c ON c.customer_key = l.ship_to_customer_key
+      WHERE l.order_date BETWEEN :period_start AND :period_end GROUP BY c.region, l.channel ORDER BY c.region, l.channel
+    language: sql
+    dialect: sqlite
+  parameters:
+  - kind: vq_parameter
+    name: period
+    type: period
+    default: last_full_month
+    multiple: false
+    operator: eq
+  result:
+  - kind: result_column
+    name: region
+    ref: pd.ship_to.region
+    nullable: false
+  - kind: result_column
+    name: channel
+    ref: pd.order_lines.channel
+    nullable: false
+  - kind: result_column
+    name: net_sales
+    ref: pd.order_lines.net_sales
+    nullable: false
+  pivot:
+    kind: vq_pivot
+    column: channel
+    value: net_sales
+    max_columns: 6
+  verification:
+    kind: verification
+    verified_by:
+      kind: actor
+      actor_type: human
+      principal: finance_lead
+      display_name: Synthetic finance lead
+    verified_at: '2026-12-17T09:00:00Z'
+    method: recomputed
+    note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
+    content_hash: 56a4c8a73205c79835a1d6269058caed3708ae7acbb78bfa6bc9e9d057d0e1bf
+    definitions_hash: c32150743eb69360ce74134126c1f1ee59deb0060de30d57b7fc1ed4adad55d5
   onboarding: false

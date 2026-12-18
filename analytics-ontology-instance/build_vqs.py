@@ -1,11 +1,12 @@
 """Verified queries for the synthetic pharma instance, in the canonical format.
 
-Eighteen VQs from a one-line governed query to multi-step plans, covering:
+Twenty-two VQs from a one-line governed query to multi-step plans, covering:
 governed query (semantic), raw SQL, plans (steps), reuse of a signed VQ, a
 recursive step, a governed step inside a plan, set difference (EXCEPT),
 window functions (running total, share of total, rank with ties), a period
 comparison, a to-date measure, an as-of date, top N with ties, several values
-for one filter, a masked column, a decision for each
+for one filter, a masked column, a grouping the caller picks, small groups hidden,
+an answer in parts, columns from the data, a decision for each
 ask-user rule, near misses, caveats, and a deprecated VQ replaced by a newer one.
 
 ``add(doc)`` drafts them, computes their test rows by running them with the
@@ -57,7 +58,7 @@ def step(name, purpose, text=None, **kw):
     return out
 
 
-# Each entry: the VQ draft, and its test cases as (name, bindings, principal).
+# Each entry: the VQ draft, and its test cases as (name, bindings, principal[, part]).
 VQS: list[tuple[dict, list[tuple[str, dict, str | None]]]] = [
     (dict(
         name="net_sales_by_region", question="What were net sales by region?",
@@ -288,6 +289,70 @@ VQS: list[tuple[dict, list[tuple[str, dict, str | None]]]] = [
         result=[{"name": "region", "ref": "pd.ship_to.region"}, {"name": "net_sales", "ref": "pd.order_lines.net_sales"},
                 {"name": "share", "meaning": "share of the net sales the caller may see", "unit": "ratio", "adds_up": "no"}]),
      [("fy2025", {"period": "FY2025"}, None)]),
+
+    # ---- the caller picks the grouping: a dimension offered, or a time grain
+    (dict(
+        name="net_sales_by_chosen_grouping", question="What were net sales by region, channel or month?",
+        paraphrases=["Net sales by channel", "Net sales by bill-to region", "Net sales by quarter"],
+        semantic_query={"measures": [ref("pd.order_lines.net_sales")], "group_by": [],
+                        "filters": [between("pd.order_lines.order_date", "period")]},
+        parameters=[PERIOD, {"name": "by", "type": "grouping", "default": "ship_to.region",
+                             "choices": ["pd.ship_to.region", "pd.bill_to.region", "pd.order_lines.channel"],
+                             "grains": ["month", "quarter"]}]),
+     [("fy2025_channel", {"period": "FY2025", "by": "channel"}, None),
+      ("fy2025_quarter", {"period": "FY2025", "by": "quarter"}, None),
+      ("fy2025_bill_to_rep", {"period": "FY2025", "by": "bill_to.region"}, "rep_east")]),
+
+    # ---- small groups hidden
+    (dict(
+        name="customers_by_region_and_segment", question="How many customers bought in each region and segment, and for how much?",
+        description="Ship-to customers with an order in the period and their net sales, per region and segment.",
+        sql=sql(f"""SELECT c.region, c.segment, COUNT(DISTINCT l.ship_to_customer_key) AS customers,
+                    SUM(l.net_amount_usd) AS net_sales FROM fct_order_line l {JOIN_SHIP_TO}
+                    WHERE l.order_date BETWEEN :period_start AND :period_end
+                    GROUP BY c.region, c.segment ORDER BY c.region, c.segment"""),
+        parameters=[PERIOD],
+        result=[{"name": "region", "ref": "pd.ship_to.region"}, {"name": "segment", "ref": "pd.ship_to.segment"},
+                {"name": "customers", "meaning": "ship-to customers with an order in the period", "unit": "customer",
+                 "adds_up": "no"},
+                {"name": "net_sales", "ref": "pd.order_lines.net_sales"}],
+        small_counts={"column": "customers", "minimum": 4}),
+     [("fy2025", {"period": "FY2025"}, None), ("fy2025_rep", {"period": "FY2025"}, "rep_east"),
+      ("may_2026", {"period": "2026-05"}, None)]),
+
+    # ---- an answer in several parts
+    (dict(
+        name="sales_overview", question="Give me a sales overview: net sales by region, the top products and the total.",
+        description="Three parts for one period: governed net sales per ship-to region, the three products with the "
+                    "most net sales, and total net sales.",
+        steps=[{"name": "by_region", "purpose": "governed net sales per ship-to region", "part": True,
+                "semantic_query": {"measures": [ref("pd.order_lines.net_sales")], "group_by": [ref("pd.ship_to.region")],
+                                   "filters": [between("pd.order_lines.order_date", "period")]}},
+               step("top_products", "the three products with the most net sales",
+                    """SELECT product_id, SUM(net_amount_usd) AS net_sales FROM fct_order_line
+                       WHERE order_date BETWEEN :period_start AND :period_end
+                       GROUP BY product_id ORDER BY net_sales DESC, product_id LIMIT 3""",
+                    part=True, result=[{"name": "product_id", "meaning": "product code"},
+                                       {"name": "net_sales", "ref": "pd.order_lines.net_sales"}]),
+               step("total", "total net sales",
+                    "SELECT SUM(net_amount_usd) AS net_sales FROM fct_order_line WHERE order_date BETWEEN :period_start AND :period_end")],
+        parameters=[PERIOD],
+        result=[{"name": "net_sales", "ref": "pd.order_lines.net_sales"}]),
+     [("fy2025", {"period": "FY2025"}, None), ("fy2025_regions", {"period": "FY2025"}, None, "by_region"),
+      ("fy2025_products", {"period": "FY2025"}, None, "top_products")]),
+
+    # ---- columns that come from the data
+    (dict(
+        name="net_sales_region_by_channel", question="What were net sales for each region, with a column per channel?",
+        description="Net sales per ship-to region and channel, one column per channel found in the period.",
+        sql=sql(f"""SELECT c.region, l.channel, SUM(l.net_amount_usd) AS net_sales FROM fct_order_line l {JOIN_SHIP_TO}
+                    WHERE l.order_date BETWEEN :period_start AND :period_end
+                    GROUP BY c.region, l.channel ORDER BY c.region, l.channel"""),
+        parameters=[PERIOD],
+        result=[{"name": "region", "ref": "pd.ship_to.region"}, {"name": "channel", "ref": "pd.order_lines.channel"},
+                {"name": "net_sales", "ref": "pd.order_lines.net_sales"}],
+        pivot={"column": "channel", "value": "net_sales", "max_columns": 6}),
+     [("fy2025", {"period": "FY2025"}, None)]),
 ]
 
 
@@ -337,12 +402,12 @@ def add(doc_dict: dict) -> list[dict]:
         replaced_by = spec.pop("_replaced_by", None)
         draft = VerifiedQuery(**spec)
         built[draft.name] = draft
-        for gname, binds, who in cases_spec:
+        for gname, binds, who, *part in cases_spec:
             o = rt.run(draft, binds, who, check_servable=False)
             if o.kind != "rows":
                 raise RuntimeError(f"{draft.name}/{gname}: {o.kind} {o.notes}")
-            rows = [[_round(v) for v in r] for r in o.rows]
-            case = {"query": draft.name, "name": gname, "now": NOW.isoformat(),
+            rows = [[_round(v) for v in r] for r in (o.parts[part[0]][1] if part else o.rows)]
+            case = {"query": draft.name, "name": gname, "now": NOW.isoformat(), **({"part": part[0]} if part else {}),
                     "bindings": [{"parameter": k, "value": v} for k, v in binds.items()]}
             if who:
                 case["principal"] = who

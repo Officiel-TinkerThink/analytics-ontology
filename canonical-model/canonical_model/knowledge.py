@@ -140,6 +140,7 @@ class Verification(ValueObject):
     note: str | None = None
     content_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     definitions_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    signature: _vf.Signature | None = Field(default=None, description="The signer's Ed25519 signature over both hashes.")
 
     @model_validator(mode="after")
     def _human(self) -> "Verification":
@@ -228,13 +229,16 @@ class VerifiedQuery(NamedElement, Stewarded):
     not_for: tuple[_vf.NearMiss, ...] = ()
     result: tuple[_vf.ResultColumn, ...] = Field(default=(), description="Columns of a SQL or plan answer, in order.")
     caveats: StrSet = Field(default=(), description="What an answer from this VQ must always say.")
+    small_counts: _vf.SmallCounts | None = None
+    pivot: _vf.Pivot | None = None
     answer: VerifiedAnswer | None = Field(default=None, description="v4 only.")
     uses: RefSet = link("KnowledgeSubject", default=(), inverse="example_in", description="v4 only (derived when structured).")
     domain: str | None = None
     verification: Verification | None = None
     onboarding: bool = Field(default=False, description="Show to new users as a starter question.")
 
-    _STRUCTURED: ClassVar[tuple[str, ...]] = ("parameters", "decisions", "not_for", "steps", "result", "caveats")
+    _STRUCTURED: ClassVar[tuple[str, ...]] = ("parameters", "decisions", "not_for", "steps", "result", "caveats",
+                                              "small_counts", "pivot")
 
     @property
     def structured(self) -> bool:
@@ -254,11 +258,12 @@ class VerifiedQuery(NamedElement, Stewarded):
 
     def content_hash(self) -> str:
         """sha256 of everything the signer approves: all fields but the
-        verification, stewardship, id and paraphrases (search aids, which can
-        grow without a new sign-off). Defaults are left out, so a new optional
-        field in the format never breaks an existing signature."""
+        verification, stewardship and id. Paraphrases are signed too: a
+        reworded question is answered straight away only in the wordings a
+        person approved. Defaults are left out, so a new optional field in
+        the format never breaks an existing signature."""
         data = self.model_dump(mode="json", exclude_none=True, exclude_defaults=True,
-                               exclude={"verification", "stewardship", "id", "paraphrases"})
+                               exclude={"verification", "stewardship", "id"})
         return _vf.sha256_text(_json.dumps(data, sort_keys=True, separators=(",", ":")))
 
     # -- derived views ------------------------------------------------------
@@ -282,13 +287,25 @@ class VerifiedQuery(NamedElement, Stewarded):
         other = [r for r in cols if r.ref not in seen]
         return {"measures": meas, "dimensions": dims, "columns": other}
 
-    def width(self) -> int | None:
-        """Number of result columns: stated, or derived from the governed query."""
+    @property
+    def grouping(self) -> Any:
+        """The parameter the caller groups by, if any (at most one)."""
+        return next((p for p in self.parameters if p.type == _vf.ParamType.grouping), None)
+
+    def output_names(self) -> list[str] | None:
+        """Result column names before any pivot: stated, or derived from the
+        governed query (a time grain is ``period``, a grouping its parameter)."""
         if self.result:
-            return len(self.result)
-        if self.semantic_query is not None:
-            return len(self.semantic_query.group_by) + len(self.semantic_query.measures)
-        return None
+            return [c.name for c in self.result]
+        sq = self.semantic_query
+        if sq is None:
+            return None
+        return _vf.governed_names(sq, self.grouping)
+
+    def width(self) -> int | None:
+        """Number of result columns before any pivot: stated, or derived."""
+        names = self.output_names()
+        return None if names is None else len(names)
 
     def hit(self) -> str:
         """One line for a search result list (status only when not certified)."""
@@ -318,7 +335,7 @@ class VerifiedQuery(NamedElement, Stewarded):
         for p in self.parameters:
             head = p.name if p.name == p.type.value else f"{p.name} ({p.type.value}"
             head += "" if p.name == p.type.value else ")"
-            extra = (f" {'|'.join(sorted(p.grains))}" if p.grains else "")
+            extra = (f" {'|'.join(sorted(p.grains) + [_short(r) for r in p.choices])}" if p.grains or p.choices else "")
             extra += f" vs {p.comparison.replace('_', ' ')}" if p.comparison else ""
             extra += f" of {_short(p.binds)}" if p.binds is not None else ""
             extra += f" {p.operator}" if p.operator != "eq" else ""
@@ -339,7 +356,8 @@ class VerifiedQuery(NamedElement, Stewarded):
                                                                    "refuse": "refuse"}[n.do or "agent"]
             lines.append(f"Not for {n.phrase!r} -> {to}: {n.reason}")
         for i, s in enumerate(self.steps, 1):
-            lines.append(f"Step {i} {s.name}: {s.purpose}" + (f" (reuses {_short(s.reuse)})" if s.reuse is not None else ""))
+            lines.append(f"Step {i} {s.name}{' (part)' if s.part else ''}: {s.purpose}"
+                         + (f" (reuses {_short(s.reuse)})" if s.reuse is not None else ""))
         if self.result:
             def col(c: Any) -> str:
                 if c.ref is not None:
@@ -349,6 +367,10 @@ class VerifiedQuery(NamedElement, Stewarded):
                                     c.adds_up == "not_over_time" and "not additive over time") if x]
                 return c.name + (f" ({', '.join(bits)})" if bits else "")
             lines.append("Returns: " + ", ".join(col(c) for c in self.result))
+        if self.small_counts:
+            lines.append(f"Hides: rows with {self.small_counts.column} under {self.small_counts.minimum}")
+        if self.pivot:
+            lines.append(f"Pivot: {self.pivot.column} across (at most {self.pivot.max_columns}), {self.pivot.value} in cells")
         for cv in self.caveats:
             lines.append(f"Say: {cv}")
         more = [x for x, ok in (("sql", self.sql), ("steps", self.steps)) if ok]
@@ -387,7 +409,7 @@ class VerifiedQuery(NamedElement, Stewarded):
         for sq in [self.semantic_query] + [s.semantic_query for s in self.steps]:
             if sq is not None:
                 used |= _param_names(sq.model_dump(mode="json", exclude_none=True))
-                used |= {p.name for p in self.parameters if p.type == _vf.ParamType.limit}
+                used |= {p.name for p in self.parameters if p.type in (_vf.ParamType.limit, _vf.ParamType.grouping)}
         used |= {b.from_parameter for s in self.steps for b in s.bindings if b.from_parameter}
         return used
 
@@ -437,6 +459,23 @@ class VerifiedQuery(NamedElement, Stewarded):
                 if not any(k == "filter" and q == p.name for t in [e.text for e in self.sql] +
                            [e.text for s in self.steps for e in s.sql] for k, q, _c in _vf.hooks(t)) and not sem:
                     out.append(f"parameter {p.name!r} can be all or several values: use {{{{filter:{p.name}:<column>}}}}")
+        if sum(p.type == _vf.ParamType.grouping for p in self.parameters) > 1:
+            out.append("one grouping parameter at most (it adds one output column)")
+        timed = [sq for sq in [self.semantic_query] + [x.semantic_query for x in self.steps]
+                 if sq is not None and any(g.kind == "metric_time" or getattr(g, "grain", None) for g in sq.group_by)]
+        if self.grouping is not None and self.grouping.grains and timed:
+            out.append(f"grouping {self.grouping.name!r} offers time grains but the query already groups by time")
+        if self.grouping is not None and not sem:
+            out.append(f"grouping {self.grouping.name!r} needs a governed query or a governed step to group")
+        names = [n.lower() for n in (self.output_names() or [])]
+        for what, col in (("small_counts", self.small_counts and self.small_counts.column),
+                          ("pivot column", self.pivot and self.pivot.column), ("pivot value", self.pivot and self.pivot.value)):
+            if col and names and col.lower() not in names:
+                out.append(f"{what} {col!r} is not a result column ({', '.join(names)})")
+        if self.pivot and self.pivot.column.lower() == self.pivot.value.lower():
+            out.append("a pivot spreads one column and fills cells from another")
+        if any(s.part for s in self.steps[-1:]):
+            out.append("the final step is the answer: mark earlier steps as parts")
         if len({d.rule.ref for d in self.decisions}) != len(self.decisions):
             out.append("a rule is decided twice")
         if len({n.phrase for n in self.not_for}) != len(self.not_for):

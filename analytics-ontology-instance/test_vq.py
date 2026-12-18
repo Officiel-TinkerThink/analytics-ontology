@@ -56,8 +56,9 @@ def test_vq_results_still_hold(name):
         rt = RT if g.now == RT.as_of else VQRuntime(DOC, CAT, CONN, as_of=g.now)
         o = rt.run(vq, given, g.principal, check_servable=False)
         assert o.kind == 'rows', (name, g.name, o.notes)
+        rows = o.parts[g.part][1] if g.part else o.rows
         if g.rows is not None:
-            got = sorted(tuple(r) for r in o.rows)
+            got = sorted(tuple(r) for r in rows)
             want = sorted(tuple(r) for r in g.rows)
             assert len(got) == len(want), (name, g.name)
             for a, b in zip(got, want):
@@ -67,7 +68,7 @@ def test_vq_results_still_hold(name):
                     else:
                         assert x == y, (name, g.name, a, b)
         else:
-            assert len(o.rows) == g.row_count, (name, g.name)
+            assert len(rows) == g.row_count, (name, g.name)
 
 
 def test_every_served_vq_is_signed_and_current():
@@ -244,7 +245,7 @@ def test_agent_does_not_serve_a_near_miss():
     assert o.kind == 'no_match' and 'net_sales_by_region' in o.notes[0]
     o = ask(text='net sales by bill-to region', measures=['pd.order_lines.net_sales'], dims=['pd.bill_to.region'],
             period='FY2025')
-    assert o.kind == 'no_match' and o.vq is None       # the deprecated bill-to v1 is never served
+    assert o.vq == 'net_sales_by_chosen_grouping'      # the deprecated bill-to v1 is never served; the grouping VQ is
 
 
 def test_agent_refuses_what_a_vq_says_to_refuse():
@@ -268,10 +269,11 @@ def test_agent_asks_when_the_rule_says_ask():
 def test_agent_masks_and_refuses_per_principal():
     o = ask(text='customer contacts', dims=['pd.ship_to.customer_id', 'pd.ship_to.customer_name',
                                             'pd.ship_to.segment', 'pd.ship_to.contact_email'], principal='sales_analyst')
-    assert o.kind == 'ask' and 'customer_means' in o.ask    # "customer" is ambiguous and the rule says ask
+    # "customer" is ambiguous and the rule says ask, but the signed wordings use it in this VQ's sense
+    assert o.kind == 'rows' and all(r[3].startswith('***@') for r in o.rows)
     o = ask(text='Customer contact list', dims=['pd.ship_to.customer_id', 'pd.ship_to.customer_name',
                                                 'pd.ship_to.segment', 'pd.ship_to.contact_email'], principal='sales_analyst')
-    assert o.kind == 'ask'               # a paraphrase is edited freely, so it does not carry the signed meaning
+    assert o.kind == 'rows'              # a signed paraphrase carries the signed meaning
     o = ask(text='Who are the contacts for our customers?', dims=['pd.ship_to.customer_id', 'pd.ship_to.customer_name',
                                                 'pd.ship_to.segment', 'pd.ship_to.contact_email'], principal='sales_analyst')
     assert o.kind == 'rows' and all(r[3].startswith('***@') for r in o.rows)
@@ -342,3 +344,159 @@ def test_access_refusals_are_final_and_others_fall_through():
     o = ask(text='How many days of supply do we have?', measures=['pd.days_of_supply'], dims=[], as_of='2026-06-30',
             principal='rep_east')
     assert o.kind == 'refused' and o.notes[0].startswith('ACCESS')
+
+
+# ---------------------------------------------------------------- gaps closed in round 5
+def run(name, who=None, **given):
+    return RT.run(VQS[name], given, who)
+
+
+def test_grouping_the_caller_picks():
+    by = {c: run('net_sales_by_chosen_grouping', period='FY2025', by=c) for c in
+          ('ship_to.region', 'bill_to.region', 'channel', 'month', 'quarter')}
+    assert all(o.kind == 'rows' for o in by.values()), {k: o.notes for k, o in by.items()}
+    totals = {k: round(sum(r[-1] for r in o.rows), 2) for k, o in by.items()}
+    assert len(set(totals.values())) == 1                       # every grouping splits the same total
+    assert by['month'].columns == ['by', 'net_sales'] and len(by['month'].rows) == 12
+    assert len(by['quarter'].rows) == 4 and len(by['channel'].rows) == 3
+    assert run('net_sales_by_chosen_grouping', period='FY2025').rows == by['ship_to.region'].rows   # the default
+    for bad in ('region', 'segment', 'week', 'pd.products.category'):    # ambiguous, not offered, not offered, unknown
+        assert run('net_sales_by_chosen_grouping', period='FY2025', by=bad).kind == 'no_match', bad
+    # the agent picks the grouping from the question
+    o = ask(text='net sales by channel', measures=['pd.order_lines.net_sales'], dims=['pd.order_lines.channel'], period='FY2025')
+    assert o.kind == 'rows' and o.vq == 'net_sales_by_chosen_grouping' and len(o.rows) == 3
+    o = ask(text='net sales per quarter', measures=['pd.order_lines.net_sales'], time_grain='quarter', period='FY2025')
+    assert o.kind == 'rows' and o.vq == 'net_sales_by_chosen_grouping' and len(o.rows) == 4
+    o = ask(text='net sales by region', measures=['pd.order_lines.net_sales'], dims=['pd.ship_to.region'], period='FY2025')
+    assert o.vq == 'net_sales_by_region'                          # the exact VQ still wins
+    o = ask(text='net sales by segment', measures=['pd.order_lines.net_sales'], dims=['pd.ship_to.segment'], period='FY2025')
+    assert o.vq != 'net_sales_by_chosen_grouping'                 # segment is not offered
+
+
+def test_grouping_format_rules():
+    from canonical_model.verified import VQParameter
+    with pytest.raises(Exception, match='offers nothing'):
+        VQParameter(name='by', type='grouping')
+    with pytest.raises(Exception, match='not time grains'):
+        VQParameter(name='by', type='grouping', grains=['span'])
+    with pytest.raises(Exception, match='only a grouping offers choices'):
+        VQParameter(name='r', type='member', binds='pd.ship_to.region', choices=['pd.ship_to.region'])
+    sq = dict(RAW_BY['net_sales_by_chosen_grouping'])
+    two = dict(sq, parameters=sq['parameters'] + [{'name': 'by2', 'type': 'grouping', 'grains': ['month']}])
+    with pytest.raises(Exception, match='one grouping parameter'):
+        type(VQS['net_sales_by_region'])(**{k: v for k, v in two.items() if k not in ('verification', 'stewardship')})
+    sqlvq = dict(RAW_BY['days_to_ship_by_carrier'])
+    sqlvq['parameters'] = sqlvq['parameters'] + [{'name': 'by', 'type': 'grouping', 'grains': ['month']}]
+    with pytest.raises(Exception, match='needs a governed query'):
+        type(VQS['net_sales_by_region'])(**{k: v for k, v in sqlvq.items() if k not in ('verification', 'stewardship')})
+
+
+def test_small_groups_are_hidden():
+    from canonical_model.verified import SmallCounts, hide_small
+    for period in ('FY2025', '2026-05', '2026-Q1'):
+        o = run('customers_by_region_and_segment', period=period)
+        assert o.kind == 'rows' and o.rows and all(r[2] >= 4 for r in o.rows)
+        assert any('hidden' in n for n in o.notes)
+    o = run('customers_by_region_and_segment', 'rep_east', period='FY2025')
+    assert all(r[0] == 'EAST' and r[2] >= 4 for r in o.rows)
+    # one small row alone is never hidden alone: the next smallest goes too (no total minus the rest)
+    rows = [('a', 2), ('b', 9), ('c', 5), ('d', 7)]
+    kept, n = hide_small(rows, ['k', 'n'], SmallCounts(column='n', minimum=3))
+    assert n == 2 and kept == [('b', 9), ('d', 7)]
+    kept, n = hide_small([('a', 1), ('b', 2), ('c', 8)], ['k', 'n'], SmallCounts(column='n', minimum=3))
+    assert n == 2 and kept == [('c', 8)]
+    assert hide_small([('a', 1)], ['k', 'n'], SmallCounts(column='n', minimum=3)) == ([], 1)
+    with pytest.raises(Exception):
+        SmallCounts(column='n', minimum=1)                       # hiding singletons only is no protection
+
+
+def test_answer_in_parts():
+    o = run('sales_overview', period='FY2025')
+    assert o.kind == 'rows' and set(o.parts) == {'by_region', 'top_products'}
+    cols, regions = o.parts['by_region']
+    assert cols == ['region', 'net_sales'] and len(regions) == 4
+    assert round(sum(r[1] for r in regions), 2) == round(o.rows[0][0], 2)     # the parts agree with the total
+    assert o.parts['top_products'][0] == ['product_id', 'net_sales'] and len(o.parts['top_products'][1]) == 3
+    rep = run('sales_overview', 'rep_east', period='FY2025')                    # every part is secured
+    assert [r[0] for r in rep.parts['by_region'][1]] == ['EAST']
+    assert round(rep.rows[0][0], 2) == round(rep.parts['by_region'][1][0][1], 2)
+    assert 'Step 1 by_region (part)' in VQS['sales_overview'].card()
+    bad = dict(RAW_BY['sales_overview'])
+    bad['steps'] = [dict(s) for s in bad['steps']]
+    bad['steps'][1].pop('result')
+    with pytest.raises(Exception, match='state its result'):
+        type(VQS['sales_overview'])(**{k: v for k, v in bad.items() if k not in ('verification', 'stewardship')})
+
+
+def test_columns_from_the_data():
+    from canonical_model.verified import Pivot, pivot_rows
+    o = run('net_sales_region_by_channel', period='FY2025')
+    assert o.kind == 'rows' and o.columns == ['region', 'clinic', 'hospital', 'pharmacy'] and len(o.rows) == 4
+    long = CONN.execute("SELECT ROUND(SUM(net_amount_usd), 2) FROM fct_order_line WHERE order_date BETWEEN '2025-04-01' AND '2026-03-31'").fetchone()[0]
+    assert round(sum(v for r in o.rows for v in r[1:] if v), 2) == long
+    cols, rows = pivot_rows([('E', 'x', 1), ('E', 'y', 2), ('W', 'x', 3)], ['r', 'c', 'v'], Pivot(column='c', value='v'))
+    assert cols == ['r', 'x', 'y'] and rows == [('E', 1, 2), ('W', 3, None)]       # a missing cell is empty, not 0
+    with pytest.raises(ValueError, match='at most 1'):
+        pivot_rows([('E', 'x', 1), ('E', 'y', 2)], ['r', 'c', 'v'], Pivot(column='c', value='v', max_columns=1))
+
+
+def test_field_rep_keeps_bill_to_rows_of_their_shipments():
+    ship = run('net_sales_by_region', 'rep_east', period='FY2025')
+    bill = run('net_sales_by_chosen_grouping', 'rep_east', period='FY2025', by='bill_to.region')
+    assert round(sum(r[-1] for r in bill.rows), 2) == round(sum(r[-1] for r in ship.rows), 2)
+    assert {r[0] for r in bill.rows} > {'EAST'}                  # orders shipped east, billed elsewhere, are kept
+    truth = CONN.execute("""SELECT b.region, ROUND(SUM(l.net_amount_usd), 2) FROM fct_order_line l
+        JOIN dim_customer s ON s.customer_key = l.ship_to_customer_key JOIN dim_customer b ON b.customer_key = l.bill_to_customer_key
+        WHERE s.region = 'EAST' AND l.order_date BETWEEN '2025-04-01' AND '2026-03-31' GROUP BY 1 ORDER BY 1""").fetchall()
+    assert sorted((r[0], round(r[1], 2)) for r in bill.rows) == truth
+    # raw SQL: the bill-to join keeps the rows; a plain read of the table stays limited
+    q = ("SELECT b.region, COUNT(*) FROM fct_order_line l JOIN dim_customer b ON b.customer_key = l.bill_to_customer_key "
+         "GROUP BY 1 ORDER BY 1")
+    assert secured_rows(q, 'rep_east') == CONN.execute(
+        "SELECT b.region, COUNT(*) FROM fct_order_line l JOIN dim_customer s ON s.customer_key = l.ship_to_customer_key "
+        "JOIN dim_customer b ON b.customer_key = l.bill_to_customer_key WHERE s.region = 'EAST' GROUP BY 1 ORDER BY 1").fetchall()
+    assert secured_rows('SELECT DISTINCT region FROM dim_customer', 'rep_east') == [('EAST',)]
+    # a bill-to join cannot be used to read ship-to rows of other regions
+    q2 = ("SELECT s.region, COUNT(*) FROM fct_order_line l JOIN dim_customer s ON s.customer_key = l.ship_to_customer_key "
+          "JOIN dim_customer b ON b.customer_key = l.bill_to_customer_key GROUP BY 1")
+    assert secured_rows(q2, 'rep_east') == [('EAST', CONN.execute(
+        "SELECT COUNT(*) FROM fct_order_line l JOIN dim_customer s ON s.customer_key = l.ship_to_customer_key WHERE s.region='EAST'").fetchone()[0])]
+
+
+def test_signatures_show_who_approved():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives import serialization
+    from canonical_model.verified import sign_hashes, verify_signature
+    key, other = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()      # made here, never stored
+    pub = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    vq = VQS['net_sales_by_region']
+    v = vq.verification
+    good = v.model_copy(update={'signature': sign_hashes(key, 'finance-lead-2026', v.content_hash, v.definitions_hash)})
+    assert verify_signature(good, {'finance-lead-2026': pub}) is None
+    assert 'not trusted' in verify_signature(good, {'someone-else': pub})
+    forged = v.model_copy(update={'signature': sign_hashes(other, 'finance-lead-2026', v.content_hash, v.definitions_hash)})
+    assert 'does not match' in verify_signature(forged, {'finance-lead-2026': pub})
+    moved = good.model_copy(update={'definitions_hash': '0' * 64})                # hashes swapped after signing
+    assert 'does not match' in verify_signature(moved, {'finance-lead-2026': pub})
+    # a runtime with a keyring serves only VQs signed by a trusted key
+    strict = VQRuntime(DOC, CAT, CONN, keyring={'finance-lead-2026': pub})
+    assert strict.run(vq, {'period': 'FY2025'}).kind == 'refused'                # signed by hashes only
+    signed = vq.model_copy(update={'verification': good})
+    strict.vqs = dict(strict.vqs, **{vq.name: signed})
+    assert strict.run(signed, {'period': 'FY2025'}).kind == 'rows'
+    assert RT.run(vq, {'period': 'FY2025'}).kind == 'rows'                       # no keyring: hashes only, as before
+
+
+def test_reworded_questions():
+    # a signed paraphrase is answered straight away, also when it uses an ambiguous phrase
+    for text in ('Customer contact list', 'customer contacts'):
+        o = ask(text=text, dims=['pd.ship_to.customer_id', 'pd.ship_to.customer_name', 'pd.ship_to.segment',
+                                 'pd.ship_to.contact_email'], principal='privacy_officer')
+        assert o.kind == 'rows', (text, o.notes)
+    # an ambiguous phrase none of the signed wordings uses still asks
+    o = ask(text='net sales by rep', measures=['pd.order_lines.net_sales'], dims=['pd.sales_reps.rep_name'], period='2026-Q1')
+    assert o.kind == 'ask'
+    # paraphrases are signed: adding one takes the VQ out of service until it is signed again
+    vq = VQS['net_sales_by_region']
+    edited = vq.model_copy(update={'paraphrases': vq.paraphrases + ('Sales by region, gross',)})
+    assert not edited.signed_content_current

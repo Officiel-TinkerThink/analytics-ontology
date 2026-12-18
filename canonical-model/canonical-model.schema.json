@@ -1998,7 +1998,7 @@
      "type": "array"
     },
     "signature": {
-     "$ref": "#/$defs/Signature",
+     "$ref": "#/$defs/canonical_model__functions__Signature",
      "default": {
       "kind": "signature",
       "extensions": [],
@@ -38350,7 +38350,8 @@
     "number",
     "limit",
     "boolean",
-    "text"
+    "text",
+    "grouping"
    ],
    "title": "ParamType",
    "type": "string"
@@ -41607,6 +41608,48 @@
    "title": "Pipeline",
    "type": "object",
    "x-ai-guidance": "prefer asset selections; add tasks for steps that are not assets (sensors, notifications)."
+  },
+  "Pivot": {
+   "additionalProperties": false,
+   "description": "Turn the rows into a table whose columns come from the data: the\ndistinct values of ``column`` become columns (sorted), holding\n``value``; the other result columns stay as row labels. A result with\nmore than ``max_columns`` distinct values is refused (filter first).",
+   "properties": {
+    "extensions": {
+     "default": [],
+     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
+     "items": {
+      "$ref": "#/$defs/VendorExtension"
+     },
+     "title": "Extensions",
+     "type": "array"
+    },
+    "kind": {
+     "const": "vq_pivot",
+     "default": "vq_pivot",
+     "title": "Kind",
+     "type": "string"
+    },
+    "column": {
+     "title": "Column",
+     "type": "string"
+    },
+    "value": {
+     "title": "Value",
+     "type": "string"
+    },
+    "max_columns": {
+     "default": 12,
+     "maximum": 100,
+     "minimum": 1,
+     "title": "Max Columns",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "column",
+    "value"
+   ],
+   "title": "Pivot",
+   "type": "object"
   },
   "PivotAggregate": {
    "additionalProperties": false,
@@ -48215,7 +48258,7 @@
      "type": "array"
     },
     "signature": {
-     "$ref": "#/$defs/Signature",
+     "$ref": "#/$defs/canonical_model__functions__Signature",
      "default": {
       "kind": "signature",
       "extensions": [],
@@ -51719,76 +51762,6 @@
    "type": "object",
    "x-ai-guidance": "start from the current level; alert is worse than warn."
   },
-  "Signature": {
-   "additionalProperties": false,
-   "description": "Parameters and the result-type Strategy (``types.ReturnTypeRule``:\nfixed, same as an argument, common supertype, array of an argument, or an\nengine-dependent aggregate result). v2's ``return_rule``/``return_family``\npair is migrated by ``versioning`` (D-INT-TYPES).",
-   "properties": {
-    "extensions": {
-     "default": [],
-     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
-     "items": {
-      "$ref": "#/$defs/VendorExtension"
-     },
-     "title": "Extensions",
-     "type": "array"
-    },
-    "kind": {
-     "const": "signature",
-     "default": "signature",
-     "title": "Kind",
-     "type": "string"
-    },
-    "parameters": {
-     "default": [],
-     "items": {
-      "$ref": "#/$defs/ParameterSpec"
-     },
-     "title": "Parameters",
-     "type": "array"
-    },
-    "returns": {
-     "anyOf": [
-      {
-       "discriminator": {
-        "mapping": {
-         "aggregate_result": "#/$defs/AggregateResult",
-         "array_of_argument": "#/$defs/ArrayOfArgument",
-         "common_supertype_of": "#/$defs/CommonSupertypeOf",
-         "fixed_return": "#/$defs/FixedReturn",
-         "same_as_argument": "#/$defs/SameAsArgument"
-        },
-        "propertyName": "kind"
-       },
-       "oneOf": [
-        {
-         "$ref": "#/$defs/FixedReturn"
-        },
-        {
-         "$ref": "#/$defs/SameAsArgument"
-        },
-        {
-         "$ref": "#/$defs/CommonSupertypeOf"
-        },
-        {
-         "$ref": "#/$defs/ArrayOfArgument"
-        },
-        {
-         "$ref": "#/$defs/AggregateResult"
-        }
-       ]
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "description": "How argument types decide the result type; None = unknown.",
-     "title": "Returns"
-    }
-   },
-   "title": "Signature",
-   "type": "object"
-  },
   "SimpleType": {
    "additionalProperties": false,
    "description": "A type fully identified by its name: boolean, date, uuid, json, xml,\nvariant, network addresses, null, unknown. Grouped in one class because they\nhave no parameters; their families differ and come from the catalog.\n\nAI fill-in guidance: write the canonical name, e.g. ``{kind: simple_type,\nname: uuid}`` or the shorthand text ``uuid``.",
@@ -51894,6 +51867,42 @@
    ],
    "title": "SkillKind",
    "type": "string"
+  },
+  "SmallCounts": {
+   "additionalProperties": false,
+   "description": "Hide rows that describe too few: a row whose ``column`` (a count in\nthe result, such as customers) is under ``minimum`` is not returned. If\nexactly one row would be hidden, the next smallest is hidden too, so a\nhidden row cannot be worked out from a total minus the rest.",
+   "properties": {
+    "extensions": {
+     "default": [],
+     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
+     "items": {
+      "$ref": "#/$defs/VendorExtension"
+     },
+     "title": "Extensions",
+     "type": "array"
+    },
+    "kind": {
+     "const": "vq_small_counts",
+     "default": "vq_small_counts",
+     "title": "Kind",
+     "type": "string"
+    },
+    "column": {
+     "title": "Column",
+     "type": "string"
+    },
+    "minimum": {
+     "minimum": 2,
+     "title": "Minimum",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "column",
+    "minimum"
+   ],
+   "title": "SmallCounts",
+   "type": "object"
   },
   "Snapshot": {
    "additionalProperties": false,
@@ -55568,7 +55577,7 @@
      "type": "array"
     },
     "signature": {
-     "$ref": "#/$defs/Signature",
+     "$ref": "#/$defs/canonical_model__functions__Signature",
      "default": {
       "kind": "signature",
       "extensions": [],
@@ -60588,7 +60597,7 @@
   },
   "VQParameter": {
    "additionalProperties": false,
-   "description": "A slot the question fills. One field says required or not: a\nparameter with no ``default`` is required (the agent asks \"Which\n<label>?\"); ``default: all`` on a member parameter means no filter.\n\n``binds``: the dimension a member parameter takes values from (its value\nlist is the allowed values), or the time dimension a period or date\nfilters. ``grains``: the period grains accepted (none listed: every\ngrain but to_date, see ``accepted_grains``). ``comparison``: the\nperiod is compared with the prior period or year. ``operator``: how a\nmember/number value filters. ``ties``: whether a limit keeps ties.\n\nAI fill-in guidance: one parameter per slot that varies between\nparaphrases; never hard-code a period people change.",
+   "description": "A slot the question fills. One field says required or not: a\nparameter with no ``default`` is required (the agent asks \"Which\n<label>?\"); ``default: all`` on a member parameter means no filter.\n\n``binds``: the dimension a member parameter takes values from (its value\nlist is the allowed values), or the time dimension a period or date\nfilters. ``grains``: the period grains accepted (none listed: every\ngrain but to_date, see ``accepted_grains``); for a grouping, the time\ngrains offered. ``choices``: the dimensions a grouping offers; the\ngoverned query (or every governed step) groups by the one picked, in\nan output column named like the parameter. ``comparison``: the\nperiod is compared with the prior period or year. ``operator``: how a\nmember/number value filters. ``ties``: whether a limit keeps ties.\n\nAI fill-in guidance: one parameter per slot that varies between\nparaphrases; never hard-code a period people change.",
    "properties": {
     "extensions": {
      "default": [],
@@ -60723,6 +60732,19 @@
      },
      "title": "Grains",
      "type": "array"
+    },
+    "choices": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Ref"
+     },
+     "title": "Choices",
+     "type": "array",
+     "x-link": {
+      "inverse": "choice_in",
+      "kind": "association",
+      "target": "KnowledgeSubject"
+     }
     },
     "comparison": {
      "anyOf": [
@@ -60940,6 +60962,21 @@
      "default": false,
      "title": "Recursive",
      "type": "boolean"
+    },
+    "part": {
+     "default": false,
+     "description": "Also returned as a named part of the answer.",
+     "title": "Part",
+     "type": "boolean"
+    },
+    "result": {
+     "default": [],
+     "description": "Columns of a SQL part, in order.",
+     "items": {
+      "$ref": "#/$defs/ResultColumn"
+     },
+     "title": "Result",
+     "type": "array"
     }
    },
    "required": [
@@ -61425,6 +61462,18 @@
      ],
      "default": null,
      "title": "Definitions Hash"
+    },
+    "signature": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/canonical_model__verified__Signature"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "The signer's Ed25519 signature over both hashes."
     }
    },
    "required": [
@@ -61695,6 +61744,28 @@
      },
      "title": "Caveats",
      "type": "array"
+    },
+    "small_counts": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SmallCounts"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "pivot": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Pivot"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "answer": {
      "anyOf": [
@@ -62783,7 +62854,7 @@
      "type": "array"
     },
     "signature": {
-     "$ref": "#/$defs/Signature",
+     "$ref": "#/$defs/canonical_model__functions__Signature",
      "default": {
       "kind": "signature",
       "extensions": [],
@@ -63566,6 +63637,76 @@
    "title": "WriteDisposition",
    "type": "string"
   },
+  "canonical_model__functions__Signature": {
+   "additionalProperties": false,
+   "description": "Parameters and the result-type Strategy (``types.ReturnTypeRule``:\nfixed, same as an argument, common supertype, array of an argument, or an\nengine-dependent aggregate result). v2's ``return_rule``/``return_family``\npair is migrated by ``versioning`` (D-INT-TYPES).",
+   "properties": {
+    "extensions": {
+     "default": [],
+     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
+     "items": {
+      "$ref": "#/$defs/VendorExtension"
+     },
+     "title": "Extensions",
+     "type": "array"
+    },
+    "kind": {
+     "const": "signature",
+     "default": "signature",
+     "title": "Kind",
+     "type": "string"
+    },
+    "parameters": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/ParameterSpec"
+     },
+     "title": "Parameters",
+     "type": "array"
+    },
+    "returns": {
+     "anyOf": [
+      {
+       "discriminator": {
+        "mapping": {
+         "aggregate_result": "#/$defs/AggregateResult",
+         "array_of_argument": "#/$defs/ArrayOfArgument",
+         "common_supertype_of": "#/$defs/CommonSupertypeOf",
+         "fixed_return": "#/$defs/FixedReturn",
+         "same_as_argument": "#/$defs/SameAsArgument"
+        },
+        "propertyName": "kind"
+       },
+       "oneOf": [
+        {
+         "$ref": "#/$defs/FixedReturn"
+        },
+        {
+         "$ref": "#/$defs/SameAsArgument"
+        },
+        {
+         "$ref": "#/$defs/CommonSupertypeOf"
+        },
+        {
+         "$ref": "#/$defs/ArrayOfArgument"
+        },
+        {
+         "$ref": "#/$defs/AggregateResult"
+        }
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "How argument types decide the result type; None = unknown.",
+     "title": "Returns"
+    }
+   },
+   "title": "Signature",
+   "type": "object"
+  },
   "canonical_model__physical__GeneratedColumn": {
    "additionalProperties": false,
    "description": "How a computed (generated) column gets its value: ``GENERATED ALWAYS\nAS (amount * 0.9) STORED``.\n\nAI fill-in guidance: fill only when the engine computes the column itself;\na column computed by a transformation model is an ordinary column.",
@@ -63948,6 +64089,44 @@
     "expression"
    ],
    "title": "GeneratedColumn",
+   "type": "object"
+  },
+  "canonical_model__verified__Signature": {
+   "additionalProperties": false,
+   "description": "An Ed25519 signature by the signer's key over ``content_hash:definitions_hash``.\nThe hashes show any change; the signature shows WHO approved them. Keys\nlive with the platform (a keyring of public keys by ``key_id``), never in\nthe document; ``verify_signature`` checks one.",
+   "properties": {
+    "extensions": {
+     "default": [],
+     "description": "Vendor extension bags, preserved verbatim (D-EXT). On every element (D2-20).",
+     "items": {
+      "$ref": "#/$defs/VendorExtension"
+     },
+     "title": "Extensions",
+     "type": "array"
+    },
+    "kind": {
+     "const": "vq_signature",
+     "default": "vq_signature",
+     "title": "Kind",
+     "type": "string"
+    },
+    "key_id": {
+     "minLength": 1,
+     "title": "Key Id",
+     "type": "string"
+    },
+    "value": {
+     "description": "64 bytes, hex.",
+     "pattern": "^[0-9a-f]{128}$",
+     "title": "Value",
+     "type": "string"
+    }
+   },
+   "required": [
+    "key_id",
+    "value"
+   ],
+   "title": "Signature",
    "type": "object"
   }
  },
