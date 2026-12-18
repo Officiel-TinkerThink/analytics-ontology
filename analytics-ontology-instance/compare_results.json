@@ -758,7 +758,7 @@
    "wrong": 0,
    "graph": {
     "nodes": 364,
-    "edges": 1177,
+    "edges": 1180,
     "phrases": 518,
     "node_classes": {
      "Column": 79,
@@ -828,6 +828,7 @@
      "not_to_be_confused_with": 6,
      "default_time_dimension": 4,
      "member_of": 4,
+     "redirects_to": 4,
      "measures": 3,
      "targets": 3,
      "binds": 2,
@@ -850,8 +851,7 @@
      "principals": 1,
      "except_principals": 1,
      "schemas": 1,
-     "replaced_by": 1,
-     "redirects_to": 1
+     "replaced_by": 1
     }
    },
    "audit": {

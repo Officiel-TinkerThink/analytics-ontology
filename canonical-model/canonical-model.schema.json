@@ -46236,7 +46236,7 @@
   },
   "ResultColumn": {
    "additionalProperties": false,
-   "description": "One output column of a SQL or plan answer, in order. A column that\ncarries a governed object names it in ``ref`` and says nothing else (its\nmeaning, unit and additivity come from the object). A column with no\ngoverned object says what it means; if it is a number people might add,\n``adds_up`` says whether rows can be summed (no for rates, averages,\ndistinct counts, ranks and shares; not_over_time for balances).",
+   "description": "One output column of a SQL or plan answer, in order. A column that\ncarries a governed object names it in ``ref`` and says nothing else (its\nmeaning, unit and additivity come from the object). A column with no\ngoverned object says what it means; if it is a number people might add,\n``adds_up`` says whether rows can be summed (no for rates, averages,\ndistinct counts, ranks and shares; not_over_time for balances). A\ncolumn of time rows says its ``grain`` (one row per month), which a\ngoverned query shows by itself.",
    "properties": {
     "extensions": {
      "default": [],
@@ -46326,6 +46326,19 @@
      ],
      "default": null,
      "title": "Adds Up"
+    },
+    "grain": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "For a column of time rows: one row per this grain (month).",
+     "title": "Grain"
     },
     "nullable": {
      "default": false,

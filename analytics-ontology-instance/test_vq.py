@@ -571,3 +571,88 @@ def test_reworded_questions():
     vq = VQS['net_sales_by_region']
     edited = vq.model_copy(update={'paraphrases': vq.paraphrases + ('Sales by region, gross',)})
     assert not edited.signed_content_current
+
+
+# ------------------------------------------------- second critic round (regressions)
+def test_a_step_named_like_a_table_is_refused_in_any_case():
+    mx = CONN.execute('SELECT MAX(customer_key) FROM dim_customer').fetchone()[0]
+    for name in ('dim_customer', '"DIM_CUSTOMER"'):
+        sql = (f"WITH RECURSIVE n(k) AS (SELECT 1 UNION ALL SELECT k+1 FROM n WHERE k < {mx}), "
+               f"{name} AS (SELECT k AS customer_key, 'EAST' AS region FROM n) "
+               "SELECT SUM(net_amount_usd) FROM fct_order_line")
+        with pytest.raises(Refused, match='named like the table'):
+            SourceSecurity(RT, 'rep_east', CONN).secure(sql)
+
+
+def test_small_groups_answer_finished_months_only():
+    vq = VQS['customers_by_region_and_segment']
+    mid = VQRuntime(DOC, CAT, CONN, as_of=_dt.date(2026, 5, 14)).run(vq, {'period': '2026-05'}, None)
+    assert mid.kind != 'rows' and any('not over' in n for n in mid.notes)
+    done = VQRuntime(DOC, CAT, CONN, as_of=_dt.date(2026, 6, 2)).run(vq, {'period': '2026-05'}, None)
+    assert done.kind == 'rows'
+
+
+def _reusing(inner, binds, result):
+    from canonical_model.knowledge import VerifiedQuery
+    return VerifiedQuery(name='reuser', question='A reused answer?',
+                         parameters=[VQS['sales_overview'].parameters[0].model_dump(mode='json', exclude_none=True)],
+                         steps=[{'name': 's', 'purpose': 'the inner answer', 'reuse': {'ref': inner}, 'bindings': binds}],
+                         result=result)
+
+
+def test_reuse_cannot_undo_hiding_and_groupings_reuse():
+    p = [{'parameter': 'period', 'from_parameter': 'period'}]
+    vq = _reusing('customers_by_region_and_segment', p,
+                  [{'name': 'region', 'ref': 'pd.ship_to.region'}, {'name': 'segment', 'ref': 'pd.ship_to.segment'},
+                   {'name': 'customers', 'meaning': 'customers', 'unit': 'customer', 'adds_up': 'no'},
+                   {'name': 'net_sales', 'ref': 'pd.order_lines.net_sales'}])
+    o = RT.run(vq, {'period': '2026-02'}, None, check_servable=False)
+    assert o.kind != 'rows' and any('hides small groups' in n for n in o.notes)
+    for by, n in (('quarter', 4), ('order_lines.channel', None)):
+        vq = _reusing('net_sales_by_chosen_grouping', p + [{'parameter': 'by', 'value': by}],
+                      [{'name': 'by', 'meaning': 'group'}, {'name': 'net_sales', 'ref': 'pd.order_lines.net_sales'}])
+        o = RT.run(vq, {'period': 'FY2025'}, 'rep_east', check_servable=False)
+        assert o.kind == 'rows' and o.rows, (by, o.notes)
+        assert n is None or len(o.rows) == n
+
+
+def test_no_graph_fallback_around_hidden_cells():
+    from vq_runtime import _secured_answerer
+    ag = VQAgent(DOC, CAT, CONN, graph=G, runtime=RT, fallback=_secured_answerer(CAT, CONN))
+    o = ag.answer(dict(text='net sales by ship-to region and segment, Feb 1 to Feb 28 2026',
+                       measures=['pd.order_lines.net_sales'], dims=['pd.ship_to.region', 'pd.ship_to.segment'],
+                       period='2026-02-01..2026-02-28', principal='finance_lead',
+                       agent_spec={'concepts': [RT.terms['pd.order_lines.net_sales']],
+                                   'group_by': [('pd.ship_to.region', ()), ('pd.ship_to.segment', ())],
+                                   'window': ('2026-02-01', '2026-02-28')}))
+    kept = {(r[0], r[1]) for r in run('customers_by_region_and_segment', period='2026-02').rows}
+    assert o.kind != 'rows' or {(r[0], r[1]) for r in o.rows} <= kept
+
+
+def test_time_rows_route_to_the_right_vq():
+    NS = ['pd.order_lines.net_sales']
+    for text in ('Running total of net sales by month this fiscal year', 'Cumulative net sales by month this fiscal year'):
+        o = ask(text=text, measures=NS, dims=[], time_grain='month', period='FY2025')
+        assert o.vq == 'running_net_sales_fiscal_year', (text, o.vq)
+    o = ask(text='How many orders did we get each day, including days with none?',
+            measures=['pd.order_lines.order_count'], dims=[], time_grain='day', period='2026-05')
+    assert o.kind == 'rows' and o.vq == 'orders_per_day'
+
+
+def test_bill_to_spellings_all_keep_the_reps_rows():
+    want = secured_rows('SELECT ROUND(SUM(l.net_amount_usd),2) FROM fct_order_line l '
+                        'JOIN dim_customer b ON b.customer_key = l.bill_to_customer_key', 'rep_east')
+    for on in ('b.customer_key = CAST(l.bill_to_customer_key AS INTEGER)', 'b.customer_key IS l.bill_to_customer_key',
+               'l.bill_to_customer_key = b.customer_key'):
+        sql = f'SELECT ROUND(SUM(l.net_amount_usd),2) FROM fct_order_line l JOIN dim_customer b ON {on}'
+        assert secured_rows(sql, 'rep_east') == want, on
+    sql = ('SELECT ROUND(SUM(l.net_amount_usd),2) FROM fct_order_line l WHERE EXISTS '
+           '(SELECT 1 FROM dim_customer b WHERE b.customer_key = l.bill_to_customer_key)')
+    assert secured_rows(sql, 'rep_east') == want
+
+
+def test_wordings_in_other_scripts_are_read_whole():
+    C = ['pd.ship_to.customer_id', 'pd.ship_to.customer_name', 'pd.ship_to.segment', 'pd.ship_to.contact_email']
+    for text in ('customer emails (請求先)', 'customer emails — für Rechnungskunden'):
+        assert ask(text=text, dims=C, principal='privacy_officer').kind == 'ask', text
+    assert ask(text='customer-emails?!', dims=C, principal='privacy_officer').kind == 'rows'

@@ -4321,6 +4321,10 @@ verified_queries:
     phrase: cumulative
     reason: this gives each month on its own
     instead: running_net_sales_fiscal_year
+  - kind: near_miss
+    phrase: running total
+    reason: this gives each month on its own
+    instead: running_net_sales_fiscal_year
   verification:
     kind: verification
     verified_by:
@@ -4330,7 +4334,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 1bcd84d24bf96e2c542db062695fd7cc21652482a5d218179a0cb49dcd3da8b1
+    content_hash: 2579a17c25ccb1a442e526944e8980007a9e76e5054c22608e495ef31ae670bb
     definitions_hash: 969cf0fe55c4dacdf4575c625bc60558fc4117e68bf90d4c2a5b27ea5f4bb71c
 - kind: verified_query
   stewardship:
@@ -4994,6 +4998,7 @@ verified_queries:
   - kind: result_column
     name: month
     meaning: calendar month
+    grain: month
   - kind: result_column
     name: net_sales
     ref: pd.order_lines.net_sales
@@ -5011,7 +5016,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: d3b820e1022d0daa55cdc0d8eb2b132476fe1dff3ce325dc7557ad0307b1992f
+    content_hash: c4d0105e7e0e72f9bf33ee31eedae62f519dd2241adbda57002b068295ff5407
     definitions_hash: 7ad63cd4fa223284b7d0640d03a25bfe39f977ccd7298b4ebfda2a1c0ecf5912
 - kind: verified_query
   stewardship:
@@ -5323,6 +5328,7 @@ verified_queries:
   - kind: result_column
     name: day
     meaning: calendar day
+    grain: day
   - kind: result_column
     name: orders
     ref: pd.order_lines.order_count
@@ -5335,7 +5341,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 4789c71d9e69c1540b5a2ce2770da2358dc0a3297c9396867ad13ffe56583160
+    content_hash: d6240f0760a65f46a32098ab8269e6ffbde66ea87c51a70aba36ec20b5d8da98
     definitions_hash: c0a5c4d9a532c8478303a6647ad5ad9f9ba0e7718c2ee7774bf561dd1201b1fb
 - kind: verified_query
   stewardship:
@@ -5490,6 +5496,15 @@ verified_queries:
     choices:
     - pd.bill_to.region
     - pd.order_lines.channel
+  not_for:
+  - kind: near_miss
+    phrase: cumulative
+    reason: this gives each group on its own
+    instead: running_net_sales_fiscal_year
+  - kind: near_miss
+    phrase: running total
+    reason: this gives each group on its own
+    instead: running_net_sales_fiscal_year
   verification:
     kind: verification
     verified_by:
@@ -5499,7 +5514,7 @@ verified_queries:
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 2f177953a6babc1a4c4e395bda9ddb78240cf2bbe9e171d828e10f14bc41cd5d
+    content_hash: e3230cd1683c9ea0ff4c2c1cc81d0896232ebf4d9eba90604536036cfea7096e
     definitions_hash: 969cf0fe55c4dacdf4575c625bc60558fc4117e68bf90d4c2a5b27ea5f4bb71c
 - kind: verified_query
   stewardship:

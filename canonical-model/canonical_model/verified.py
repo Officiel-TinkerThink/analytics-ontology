@@ -469,7 +469,9 @@ class ResultColumn(ValueObject):
     meaning, unit and additivity come from the object). A column with no
     governed object says what it means; if it is a number people might add,
     ``adds_up`` says whether rows can be summed (no for rates, averages,
-    distinct counts, ranks and shares; not_over_time for balances)."""
+    distinct counts, ranks and shares; not_over_time for balances). A
+    column of time rows says its ``grain`` (one row per month), which a
+    governed query shows by itself."""
 
     kind: Literal["result_column"] = "result_column"
     name: str
@@ -478,6 +480,7 @@ class ResultColumn(ValueObject):
     unit: str | None = None
     unit_from: str | None = Field(default=None, description="The column holding each row's unit (currency_code).")
     adds_up: Literal["yes", "no", "not_over_time"] | None = None
+    grain: str | None = Field(default=None, description="For a column of time rows: one row per this grain (month).")
     nullable: bool = False
 
     @model_validator(mode="after")
@@ -490,6 +493,8 @@ class ResultColumn(ValueObject):
             raise ValueError(f"column {self.name!r}: a fixed unit or unit_from, not both")
         if (self.unit or self.unit_from) and self.adds_up is None:
             raise ValueError(f"column {self.name!r} is a quantity: say whether rows add up")
+        if self.grain is not None and (self.grain not in GROUPING_GRAINS or self.adds_up is not None):
+            raise ValueError(f"column {self.name!r}: a grain is one of {sorted(GROUPING_GRAINS)}, on a time column")
         return self
 
     @property

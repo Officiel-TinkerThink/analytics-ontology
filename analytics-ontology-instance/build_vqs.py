@@ -86,7 +86,8 @@ VQS: list[tuple[dict, list[tuple[str, dict, str | None]]]] = [
         semantic_query={"measures": [ref("pd.order_lines.net_sales")], "group_by": [{"kind": "metric_time", "grain": "month"}],
                         "filters": [between("pd.order_lines.order_date", "period")]},
         parameters=[dict(PERIOD, default="trailing_12_months", grains=["year", "fiscal_year", "span", "trailing", "quarter"])],
-        not_for=[{"phrase": "cumulative", "reason": "this gives each month on its own", "instead": "running_net_sales_fiscal_year"}]),
+        not_for=[{"phrase": "cumulative", "reason": "this gives each month on its own", "instead": "running_net_sales_fiscal_year"},
+                 {"phrase": "running total", "reason": "this gives each month on its own", "instead": "running_net_sales_fiscal_year"}]),
      [("fy2025", {"period": "FY2025"}, None)]),
 
     (dict(
@@ -219,7 +220,7 @@ VQS: list[tuple[dict, list[tuple[str, dict, str | None]]]] = [
                     FROM fct_order_line l
                     WHERE l.order_date BETWEEN :fy_start AND :fy_end GROUP BY 1 ORDER BY 1"""),
         parameters=[{"name": "fy", "label": "fiscal year", "type": "period", "default": "fytd", "grains": ["fiscal_year", "to_date"]}],
-        result=[{"name": "month", "meaning": "calendar month"}, {"name": "net_sales", "ref": "pd.order_lines.net_sales"},
+        result=[{"name": "month", "meaning": "calendar month", "grain": "month"}, {"name": "net_sales", "ref": "pd.order_lines.net_sales"},
                 {"name": "running_net_sales", "meaning": "net sales from the start of the period through the month",
                  "unit": "USD", "adds_up": "no"}]),
      [("fy2025", {"fy": "FY2025"}, None)]),
@@ -274,7 +275,7 @@ VQS: list[tuple[dict, list[tuple[str, dict, str | None]]]] = [
                     f"""SELECT d.day, COUNT(o.order_id) AS orders FROM days d LEFT JOIN
                         fct_order o ON o.order_date = d.day GROUP BY d.day ORDER BY d.day""")],
         parameters=[dict(PERIOD, default="last_full_week", grains=["week", "day", "span", "month"])],
-        result=[{"name": "day", "meaning": "calendar day"}, {"name": "orders", "ref": "pd.order_lines.order_count"}]),
+        result=[{"name": "day", "meaning": "calendar day", "grain": "day"}, {"name": "orders", "ref": "pd.order_lines.order_count"}]),
      [("week", {"period": "2026-06-22..2026-06-28"}, None)]),
 
     (dict(
@@ -298,7 +299,9 @@ VQS: list[tuple[dict, list[tuple[str, dict, str | None]]]] = [
                         "filters": [between("pd.order_lines.order_date", "period")]},
         parameters=[PERIOD, {"name": "by", "type": "grouping",
                              "choices": ["pd.bill_to.region", "pd.order_lines.channel"],
-                             "grains": ["month", "quarter"]}]),
+                             "grains": ["month", "quarter"]}],
+        not_for=[{"phrase": "cumulative", "reason": "this gives each group on its own", "instead": "running_net_sales_fiscal_year"},
+                 {"phrase": "running total", "reason": "this gives each group on its own", "instead": "running_net_sales_fiscal_year"}]),
      [("fy2025_channel", {"period": "FY2025", "by": "order_lines.channel"}, None),
       ("fy2025_quarter", {"period": "FY2025", "by": "quarter"}, None),
       ("fy2025_bill_to_rep", {"period": "FY2025", "by": "bill_to.region"}, "rep_east")]),

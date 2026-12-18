@@ -59,7 +59,7 @@ def _lit(v: Any) -> str:
 
 
 def _norm(t: str) -> str:
-    return " ".join(re.sub(r"[^a-z0-9 ]", " ", t.lower().replace("-", " ")).split())
+    return " ".join(re.sub(r"[^\w ]|_", " ", t.lower().replace("-", " ")).split())   # letters of any script kept
 
 
 def _status(obj: Any) -> str:
@@ -236,6 +236,9 @@ class VQRuntime:
                 if a > self.as_of:
                     raise _Stop("refused", f"{p.name} {v} starts after the last complete day {self.as_of}")
                 if b > self.as_of:
+                    if vq.small_counts is not None:     # a period still growing: two days' answers could be subtracted
+                        raise _Stop("refused", f"{p.name} {v} is not over, and this VQ hides small groups: "
+                                               "it answers finished periods only")
                     notes.append(f"{p.name} {v} is not over: counted to {self.as_of}")
                     b = self.as_of
                 sqlp.update({f"{p.name}_start": a.isoformat(), f"{p.name}_end": b.isoformat(),
@@ -297,6 +300,9 @@ class VQRuntime:
             for s in steps:
                 if s.reuse is not None:
                     inner = self.vq(s.reuse)
+                    if inner.small_counts is not None:
+                        raise _Stop("refused", f"step {s.name}: {inner.name} hides small groups; its rows are not "
+                                               "reused, as the step would see them all")
                     names = {p.name for p in inner.parameters}
                     for b in s.bindings:
                         if b.parameter not in names or (b.value is None and b.from_parameter not in vals):
@@ -429,9 +435,13 @@ class VQRuntime:
         from canonical_model.verified import governed_names
         if len(sq.measures) != 1:
             raise _Stop("no_match", "a governed step with several measures cannot be renamed safely here")
-        names = governed_names(sq, vq.grouping)
-        timed = "period" in names
-        aliases = [f"g{i}" for i in range(len(names) - 1 - timed)] + (["t"] if timed else []) + ["v"]
+        gp = vq.grouping
+        names = governed_names(sq, gp)
+        by_grain = gp is not None and gp.choice(vals[gp.name])[0] == "grain"
+        # the compiler returns dimensions (g0..), then the time column (t), then the measure (v)
+        aliases = [("t" if (n == "period" or (by_grain and n == gp.name)) else None) for n in names[:-1]]
+        k = iter(range(len(names)))
+        aliases = [a or f"g{next(k)}" for a in aliases] + ["v"]
         return f"SELECT {', '.join(f'{a} AS {n}' for a, n in zip(aliases, names))} FROM ({o.sql})"
 
     # -------------------------------------------------------------- checks
@@ -718,8 +728,9 @@ class VQAgent:
         return out
 
     def _time_grains(self, vq: Any) -> set[str]:
-        """The time grains the VQ's governed queries group by."""
-        out = set()
+        """The time grains the VQ's rows run by: its governed queries' time
+        grouping, or a result column's stated grain (SQL and plans)."""
+        out = {c.grain for c in vq.result if c.grain}
         for sq in [vq.semantic_query] + [s.semantic_query for s in vq.steps]:
             for g in (sq.group_by if sq is not None else ()):
                 gr = getattr(g, "grain", None)
@@ -775,6 +786,9 @@ class VQAgent:
                 opts = "; ".join(f"{c.alias}: {c.when}" for c in rule.candidates)
                 return VQOutcome("ask", vq.name, ask=f"{rule.name} is ambiguous: {opts}", notes=[f"rule {rule.name} says ask"])
             o = self._run(vq, intent, [])
+            if vq.small_counts is not None and o.kind != "rows":   # its figures are not looked up another way
+                return VQOutcome("refused", vq.name, notes=[f"{vq.name} hides small groups and cannot take this case: "
+                                                            + "; ".join(o.notes)])
             # a VQ that cannot take this case falls through; any other refusal (access, a future period) is final
             if o.kind == "no_match" or (o.kind == "refused" and any(n.startswith("not served") for n in o.notes)):
                 why_not.append(f"{vq.name}: " + "; ".join(o.notes))

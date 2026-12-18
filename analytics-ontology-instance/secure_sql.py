@@ -221,9 +221,11 @@ class SourceSecurity:
             node = node.parent
         own = t.find_ancestor(exp.Select)
         out, pairs = [], []
-        for eq in tree.find_all(exp.EQ):
-            if isinstance(eq.this, exp.Column) and isinstance(eq.expression, exp.Column):
-                pairs += [(eq.this, eq.expression), (eq.expression, eq.this)]
+        bare = lambda e: e.this if isinstance(e, (exp.Cast, exp.TryCast, exp.Paren)) else e   # CAST(l.fk AS INT)
+        for eq in tree.find_all(exp.EQ, exp.Is, exp.NullSafeEQ):
+            a, b = bare(eq.this), bare(eq.expression)
+            if isinstance(a, exp.Column) and isinstance(b, exp.Column):
+                pairs += [(a, b), (b, a)]
         for i in tree.find_all(exp.In):            # b.customer_key IN (SELECT bill_to_customer_key FROM ...)
             q = i.args.get("query")
             q = q.this if isinstance(q, exp.Subquery) else q
@@ -253,6 +255,9 @@ class SourceSecurity:
         if not self.applies:
             return sql
         ctes = {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)}
+        shadow = sorted(ctes & self.known)
+        if shadow:     # the filters name real tables; a step named like one would be read in their place
+            raise Refused(f"a step is named like the table {shadow[0]}; rename it")
         applied: set[str] = set()
         reads = self._reads(sql, dialect)
         for t in list(tree.find_all(exp.Table)):
