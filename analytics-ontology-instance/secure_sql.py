@@ -57,7 +57,7 @@ class SourceSecurity:
         self.applies = rt.policies_for(principal)
         self.where: dict[str, list[str]] = {}      # table -> predicates (ANDed)
         self.masks: dict[str, dict[str, str]] = {}  # table -> column -> expression
-        self.role_where: dict[str, list[tuple[str, str, str, str]]] = {}  # table -> (fact, fk, pk, extra predicate)
+        self.role_where: dict[str, list[tuple[str, str, str]]] = {}  # table -> (fact, fk, pk) of its other roles
         self.refused: dict[str, str] = {}           # table -> reason
         self.used: set[str] = set()
         self.applied: set[str] = set()              # policies applied so far, across calls
@@ -185,7 +185,6 @@ class SourceSecurity:
         # rows in the governed role. A read joined to an allowed fact through the other role's key (bill-to)
         # also sees the rows those facts point to, so "by bill-to region" keeps every order shipped into the
         # caller's region; any other read stays limited (see secure).
-        roles: dict[str, list[tuple[str, str, str, str]]] = {}
         for m in models:
             t = rt.table_of(m)
             for other in self.doc.projects[0].models:
@@ -197,36 +196,47 @@ class SourceSecurity:
                     if b == op and a in gov_models and r.cardinality.value in ("many_to_one", "one_to_one") \
                             and rt.table_of(a) in where:
                         for k in r.keys:
-                            fk, pk = self._key_col(k.from_key), self._key_col(k.to_key)
-                            roles.setdefault(t, []).append(
-                                (rt.table_of(a), fk, pk, f"{pk} IN (SELECT {fk} FROM {rt.table_of(a)} WHERE {where[rt.table_of(a)]})"))
-        for t, extra in roles.items():
-            self.role_where.setdefault(t, []).extend(extra)
+                            role = (rt.table_of(a), self._key_col(k.from_key), self._key_col(k.to_key))
+                            if role not in self.role_where.setdefault(t, []):
+                                self.role_where[t].append(role)
         for t, p in where.items():
             self.where.setdefault(t, []).append(p)
         self.used.add(name)
 
-    def _role_extra(self, t: Any, name: str, names: dict[str, str]) -> list[str]:
-        """Extra predicates for this read of ``name`` when the SQL joins it to a
-        fact through another role's key (b.customer_key = l.bill_to_customer_key).
-        At worst a wrong match shows rows the caller's allowed facts point to."""
+    def _role_extra(self, t: Any, name: str, tree: Any) -> list[str]:
+        """Extra predicates for this read of ``name`` when the SQL equates its
+        key with another role's key (b.customer_key = l.bill_to_customer_key),
+        in an ON or a WHERE, also through a CTE or subquery that holds the
+        read. Each extra admits only the rows that facts passing EVERY policy
+        on the fact table point to, so at worst a loose match shows rows the
+        caller's allowed facts point to anyway."""
         opts = self.role_where.get(name)
         if not opts:
             return []
-        alias = t.alias_or_name.lower()
-        sel = t.find_ancestor(exp.Select)
-        out = []
-        for j in (sel.args.get("joins") or []) if sel is not None else []:
-            on = j.args.get("on")
-            for eq in (on.find_all(exp.EQ) if on is not None else []):
-                a, b = eq.this, eq.expression
-                if not (isinstance(a, exp.Column) and isinstance(b, exp.Column)):
-                    continue
-                for x, y in ((a, b), (b, a)):
-                    for fact, fk, pk, extra in opts:
-                        if x.table.lower() == alias and x.name.lower() == pk.lower() and \
-                                names.get(y.table.lower()) == fact and y.name.lower() == fk.lower() and extra not in out:
-                            out.append(extra)
+        quals = {t.alias_or_name.lower()}
+        node = t.parent
+        while node is not None:
+            if isinstance(node, (exp.CTE, exp.Subquery)) and node.alias_or_name:
+                quals.add(node.alias_or_name.lower())
+            node = node.parent
+        own = t.find_ancestor(exp.Select)
+        out, pairs = [], []
+        for eq in tree.find_all(exp.EQ):
+            if isinstance(eq.this, exp.Column) and isinstance(eq.expression, exp.Column):
+                pairs += [(eq.this, eq.expression), (eq.expression, eq.this)]
+        for i in tree.find_all(exp.In):            # b.customer_key IN (SELECT bill_to_customer_key FROM ...)
+            q = i.args.get("query")
+            q = q.this if isinstance(q, exp.Subquery) else q
+            if isinstance(i.this, exp.Column) and isinstance(q, exp.Select):
+                pairs += [p for c in q.expressions if isinstance(c, exp.Column) for p in ((i.this, c), (c, i.this))]
+        for x, y in pairs:
+            mine = x.table.lower() in quals if x.table else x.find_ancestor(exp.Select) is own
+            for fact, fk, pk in opts:
+                if mine and x.name.lower() == pk.lower() and y.name.lower() == fk.lower():
+                    preds = " AND ".join(f"({p})" for p in self.where.get(fact, [])) or "1=1"
+                    extra = f"{pk} IN (SELECT {fk} FROM {fact} WHERE {preds})"
+                    if extra not in out:
+                        out.append(extra)
         return out
 
     # -------------------------------------------------------------- rewrite
@@ -245,7 +255,6 @@ class SourceSecurity:
         ctes = {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)}
         applied: set[str] = set()
         reads = self._reads(sql, dialect)
-        aliases = {x.alias_or_name.lower(): x.name.lower() for x in tree.find_all(exp.Table)}   # before any rewrite
         for t in list(tree.find_all(exp.Table)):
             name = t.name.lower()
             if name in ctes and not t.args.get("db"):
@@ -259,7 +268,7 @@ class SourceSecurity:
             if name in self.refused:
                 raise Refused(self.refused[name])
             preds = self.where.get(name, [])
-            role = self._role_extra(t, name, aliases)
+            role = self._role_extra(t, name, tree)
             if role and preds:
                 preds = [" OR ".join([f"({' AND '.join(f'({p})' for p in preds)})"] + role)]
             masks = self.masks.get(name, {})

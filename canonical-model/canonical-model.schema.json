@@ -51870,7 +51870,7 @@
   },
   "SmallCounts": {
    "additionalProperties": false,
-   "description": "Hide rows that describe too few: a row whose ``column`` (a count in\nthe result, such as customers) is under ``minimum`` is not returned. If\nexactly one row would be hidden, the next smallest is hidden too, so a\nhidden row cannot be worked out from a total minus the rest.",
+   "description": "Hide rows that describe too few: a row whose ``column`` (a count in\nthe result, such as customers) is under ``minimum`` is not returned.\nWherever a group of rows (all rows, or rows sharing one label value)\nwould have exactly one row hidden, its next smallest row is hidden too,\nso a hidden row cannot be worked out as a group total minus the rest.\nThe VQ takes no parameter but one period of one grain, so two answers\ncannot be subtracted either (see VerifiedQuery.problems). Another VQ\nthat shows the same figures unhidden would still defeat it: keep the\nfigures behind one VQ.",
    "properties": {
     "extensions": {
      "default": [],
@@ -64093,7 +64093,7 @@
   },
   "canonical_model__verified__Signature": {
    "additionalProperties": false,
-   "description": "An Ed25519 signature by the signer's key over ``content_hash:definitions_hash``.\nThe hashes show any change; the signature shows WHO approved them. Keys\nlive with the platform (a keyring of public keys by ``key_id``), never in\nthe document; ``verify_signature`` checks one.",
+   "description": "An Ed25519 signature by the signer's key over who signed, when, the\nstatus signed and both hashes (``signed_message``). The hashes show any\nchange; the signature shows WHO approved it. Keys live with the platform\n(a keyring: key_id -> (principal, 32-byte public key)), never in the\ndocument; ``verify_signature`` checks one. A malformed value is not a\nload error: it simply does not verify.",
    "properties": {
     "extensions": {
      "default": [],
@@ -64117,7 +64117,7 @@
     },
     "value": {
      "description": "64 bytes, hex.",
-     "pattern": "^[0-9a-f]{128}$",
+     "minLength": 1,
      "title": "Value",
      "type": "string"
     }

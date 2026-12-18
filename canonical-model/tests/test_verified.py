@@ -311,7 +311,7 @@ def test_results_are_tests_outside_the_vq():
     with pytest.raises(ValidationError):                       # a VQ cannot carry results
         K.VerifiedQuery(**SIMPLE, golden=[SIMPLE_TEST])
     vq = K.VerifiedQuery(**SIMPLE)
-    assert "golden" not in vq.card() and "EAST" not in vq.card()
+    assert "golden" not in vq.card() and "fy2025" not in vq.card() and "rows" not in vq.model_dump()
     ok = V.VQTestSuite(cases=[SIMPLE_TEST])
     assert ok.problems({vq.name: vq}) == [] and len(ok.for_query(vq.name)) == 1
     wide = V.VQTestSuite(cases=[dict(SIMPLE_TEST, rows=[["EAST", 1.0, 3]])])
@@ -370,3 +370,77 @@ def test_card_is_small():
     assert "carrier" in sign(SQLVQ).detail("sql")
     with pytest.raises(ValueError):
         sign(SIMPLE).detail("pins")
+
+
+# --------------------------------------------------------------------------- round 5: the gaps closed
+
+GROUPED = dict(
+    name="net_sales_by_chosen_grouping", question="What were net sales by channel or month?",
+    semantic_query={"measures": [ref("pd.order_lines.net_sales")], "filters": [period_filter("period")]},
+    parameters=[{"name": "period", "type": "period", "default": "last_full_month"},
+                {"name": "by", "type": "grouping", "choices": ["pd.order_lines.channel", "pd.bill_to.region"],
+                 "grains": ["month", "quarter"]}])
+
+
+def test_grouping_rules():
+    vq = K.VerifiedQuery(**GROUPED)
+    by = vq.grouping
+    assert by.required and vq.output_names() == ["by", "net_sales"]
+    assert by.choice("month") == ("grain", "month")
+    assert by.choice("order_lines.channel") == ("dimension", "pd.order_lines.channel")
+    assert by.choice("channel") is None and by.choice("region") is None      # a bare member could be another model's
+    assert by.choice("week") is None
+    assert "one of the groupings offered" in by.check_value("ship_to.region")[0]
+    with pytest.raises(ValidationError, match="already groups by time"):
+        K.VerifiedQuery(**dict(GROUPED, semantic_query=dict(GROUPED["semantic_query"], group_by=[
+            {"kind": "semantic_ref", "target": "pd.order_lines.order_date", "grain": {"unit": "month"}}])))
+    with pytest.raises(ValidationError):
+        V.VQParameter(name="by", type="grouping", choices=["pd.ship_to.region"], binds="pd.ship_to.region")
+    with pytest.raises(ValidationError, match="needs a governed query"):
+        K.VerifiedQuery(**dict(SQLVQ, parameters=SQLVQ["parameters"] + [{"name": "by", "type": "grouping", "grains": ["month"]}]))
+
+
+def test_small_counts_and_pivot_rules():
+    counted = dict(SQLVQ, result=SQLVQ["result"] + [{"name": "n", "meaning": "orders", "unit": "order", "adds_up": "yes"}])
+    with pytest.raises(ValidationError, match="not a result column"):
+        K.VerifiedQuery(**dict(SQLVQ, small_counts={"column": "n", "minimum": 3}))
+    with pytest.raises(ValidationError, match="one period of one grain"):   # a carrier filter and three grains
+        K.VerifiedQuery(**dict(counted, small_counts={"column": "n", "minimum": 3}))
+    one = dict(counted, parameters=[{"name": "period", "type": "period", "grains": ["month"]}],
+               sql=[{"text": SQL_TEXT.replace(" AND {{filter:carrier:carrier}}", ""), "dialect": "sqlite"}])
+    assert K.VerifiedQuery(**dict(one, small_counts={"column": "n", "minimum": 3})).small_counts.minimum == 3
+    with pytest.raises(ValidationError, match="not a result column"):
+        K.VerifiedQuery(**dict(SQLVQ, pivot={"column": "region", "value": "days_to_ship"}))
+    with pytest.raises(ValidationError, match="spreads one column"):
+        K.VerifiedQuery(**dict(SQLVQ, pivot={"column": "carrier", "value": "carrier"}))
+    cols, rows = V.pivot_rows([("E", None, 1), ("E", "x", 2)], ["r", "c", "v"], V.Pivot(column="c", value="v"))
+    assert cols == ["r", "x", "(none)"] and rows == [("E", 2, 1)]
+    for bad, why in (([("E", "x", 1), ("E", "x", 2)], "two rows for one cell"),
+                     ([("E", "r", 1)], "name a column twice"),
+                     ([("E", 1, 1), ("E", "1", 2)], "name a column twice")):
+        with pytest.raises(ValueError, match=why):
+            V.pivot_rows(bad, ["r", "c", "v"], V.Pivot(column="c", value="v"))
+    with pytest.raises(ValueError, match="at most 1"):
+        V.pivot_rows([("E", "x", 1), ("E", "y", 2)], ["r", "c", "v"], V.Pivot(column="c", value="v", max_columns=1))
+
+
+def test_parts_rules():
+    steps = [{"name": "a", "purpose": "orders per carrier", "part": True,
+              "sql": [{"text": "SELECT carrier, COUNT(*) AS n FROM fct_shipment GROUP BY 1"}],
+              "result": [{"name": "carrier", "ref": "pd.shipments.carrier"},
+                         {"name": "n", "meaning": "shipments", "unit": "shipment", "adds_up": "yes"}]},
+             {"name": "b", "purpose": "all shipments", "sql": [{"text": "SELECT COUNT(*) AS n FROM fct_shipment"}]}]
+    plan = dict(name="ship_overview", question="How many shipments, and per carrier?", steps=steps,
+                result=[{"name": "n", "meaning": "shipments", "unit": "shipment", "adds_up": "yes"}])
+    vq = K.VerifiedQuery(**plan)
+    assert "Step 1 a (part)" in vq.card()
+    with pytest.raises(ValidationError, match="final step is the answer"):
+        K.VerifiedQuery(**dict(plan, steps=[steps[0], dict(steps[1], part=True, result=plan["result"])]))
+    with pytest.raises(ValidationError, match="state its result"):
+        K.VerifiedQuery(**dict(plan, steps=[{k: v for k, v in steps[0].items() if k != "result"}, steps[1]]))
+    with pytest.raises(ValidationError, match="only a SQL part states its result"):
+        K.VerifiedQuery(**dict(plan, steps=[dict(steps[0], part=False), steps[1]]))
+    case = V.VQTestCase(query="ship_overview", name="x", now=NOW, part="b", row_count=1)
+    assert any("not a part" in m for m in case.problems(vq))
+    case = V.VQTestCase(query="ship_overview", name="x", now=NOW, part="a", rows=[["UPS"]])
+    assert any("must have 2 values" in m for m in case.problems(vq))

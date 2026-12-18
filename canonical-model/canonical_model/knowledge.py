@@ -472,6 +472,20 @@ class VerifiedQuery(NamedElement, Stewarded):
                           ("pivot column", self.pivot and self.pivot.column), ("pivot value", self.pivot and self.pivot.value)):
             if col and names and col.lower() not in names:
                 out.append(f"{what} {col!r} is not a result column ({', '.join(names)})")
+        if self.small_counts:
+            # two answers must not be subtractable: one period, of one grain, and nothing else to vary
+            per = [q for q in self.parameters if q.type == _vf.ParamType.period]
+            if any(q.type != _vf.ParamType.period for q in self.parameters) or len(per) > 1 or \
+                    any(len(q.accepted_grains) != 1 or set(q.accepted_grains) & {"to_date", "span", "trailing"} for q in per):
+                out.append("a VQ that hides small counts takes no parameter but one period of one grain "
+                           "(not to_date, span or trailing), so two answers cannot be subtracted")
+            for st in self.steps:
+                if st.part:
+                    cols = [c.name for c in st.result] or (_vf.governed_names(st.semantic_query, self.grouping)
+                                                           if st.semantic_query is not None else [])
+                    if self.small_counts.column.lower() not in [c.lower() for c in cols]:
+                        out.append(f"part {st.name!r} has no {self.small_counts.column!r} column, so its small "
+                                   "groups cannot be hidden")
         if self.pivot and self.pivot.column.lower() == self.pivot.value.lower():
             out.append("a pivot spreads one column and fills cells from another")
         if any(s.part for s in self.steps[-1:]):

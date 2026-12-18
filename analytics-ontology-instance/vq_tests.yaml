@@ -19,7 +19,6 @@ cases:
     - 491850.37
   - - WEST
     - 453348.36
-  tolerance: 0.0005
 - kind: vq_test_case
   query: net_sales_by_region
   name: fy2025_rep
@@ -32,7 +31,6 @@ cases:
   rows:
   - - EAST
     - 523588.84
-  tolerance: 0.0005
 - kind: vq_test_case
   query: net_sales_by_region_v1
   name: fy2025
@@ -50,7 +48,6 @@ cases:
     - 475219.86
   - - WEST
     - 478864.12
-  tolerance: 0.0005
 - kind: vq_test_case
   query: monthly_net_sales_trend
   name: fy2025
@@ -84,7 +81,6 @@ cases:
     - 160460.98
   - - '2026-03-01'
     - 163129.52
-  tolerance: 0.0005
 - kind: vq_test_case
   query: top_customers_by_net_sales
   name: fy2025_top5
@@ -117,7 +113,6 @@ cases:
     - Customer 14
     - 61331.63
     - 5
-  tolerance: 0.0005
 - kind: vq_test_case
   query: fill_rate_by_channel
   name: fy2025
@@ -133,7 +128,6 @@ cases:
     - 0.885944
   - - pharmacy
     - 0.900727
-  tolerance: 0.0005
 - kind: vq_test_case
   query: aov_by_segment
   name: fy2025
@@ -149,7 +143,6 @@ cases:
     - 1838.514758
   - - pharmacy
     - 1693.066853
-  tolerance: 0.0005
 - kind: vq_test_case
   query: net_sales_fiscal_ytd
   name: end_fy2025
@@ -160,14 +153,12 @@ cases:
   now: '2026-06-30'
   rows:
   - - 1947232.8
-  tolerance: 0.0005
 - kind: vq_test_case
   query: net_sales_fiscal_ytd
   name: now
   now: '2026-06-30'
   rows:
   - - 607228.51
-  tolerance: 0.0005
 - kind: vq_test_case
   query: net_sales_vs_prior_year_by_channel
   name: 2026q2
@@ -189,7 +180,6 @@ cases:
     - 197355.37
     - 173689.48
     - 13.63
-  tolerance: 0.0005
 - kind: vq_test_case
   query: category_share_at_sale
   name: fy2025
@@ -211,13 +201,11 @@ cases:
   - - antibiotic
     - 417623.34
     - 0.2145
-  tolerance: 0.0005
 - kind: vq_test_case
   query: customer_first_order
   name: now
   now: '2026-06-30'
   row_count: 37
-  tolerance: 0.0005
 - kind: vq_test_case
   query: cohort_retention_90d
   name: now
@@ -232,7 +220,6 @@ cases:
   - - 2025-03
     - 1
     - 1.0
-  tolerance: 0.0005
 - kind: vq_test_case
   query: lapsed_customers
   name: may2026
@@ -243,7 +230,6 @@ cases:
   now: '2026-06-30'
   rows:
   - - C014
-  tolerance: 0.0005
 - kind: vq_test_case
   query: running_net_sales_fiscal_year
   name: fy2025
@@ -289,7 +275,6 @@ cases:
   - - 2026-03
     - 163129.52
     - 1947232.8
-  tolerance: 0.0005
 - kind: vq_test_case
   query: net_sales_by_rep_allocated
   name: 2026q2
@@ -311,7 +296,6 @@ cases:
     - 62735.184
   - - Rep 6
     - 135314.556
-  tolerance: 0.0005
 - kind: vq_test_case
   query: days_of_supply_as_of
   name: end_fy2025
@@ -322,7 +306,6 @@ cases:
   now: '2026-06-30'
   rows:
   - - 29.628733
-  tolerance: 0.0005
 - kind: vq_test_case
   query: days_to_ship_by_carrier
   name: fy2025
@@ -338,7 +321,6 @@ cases:
     - 1.46
   - - CARGO
     - 1.42
-  tolerance: 0.0005
 - kind: vq_test_case
   query: days_to_ship_by_carrier
   name: fy2025_two
@@ -357,7 +339,6 @@ cases:
     - 1.41
   - - BOLT
     - 1.46
-  tolerance: 0.0005
 - kind: vq_test_case
   query: customer_contacts
   name: west_analyst
@@ -405,7 +386,6 @@ cases:
     - Customer 37
     - pharmacy
     - '***@medshop.test'
-  tolerance: 0.0005
 - kind: vq_test_case
   query: customer_contacts
   name: west_privacy
@@ -453,7 +433,6 @@ cases:
     - Customer 37
     - pharmacy
     - buyer37@medshop.test
-  tolerance: 0.0005
 - kind: vq_test_case
   query: orders_per_day
   name: week
@@ -477,7 +456,6 @@ cases:
     - 5
   - - '2026-06-28'
     - 4
-  tolerance: 0.0005
 - kind: vq_test_case
   query: net_sales_share_by_region
   name: fy2025
@@ -499,7 +477,6 @@ cases:
   - - WEST
     - 453348.36
     - 0.2328
-  tolerance: 0.0005
 - kind: vq_test_case
   query: net_sales_by_chosen_grouping
   name: fy2025_channel
@@ -509,7 +486,7 @@ cases:
     value: FY2025
   - kind: param_binding
     parameter: by
-    value: channel
+    value: order_lines.channel
   now: '2026-06-30'
   rows:
   - - clinic
@@ -518,7 +495,6 @@ cases:
     - 606709.87
   - - pharmacy
     - 634900.07
-  tolerance: 0.0005
 - kind: vq_test_case
   query: net_sales_by_chosen_grouping
   name: fy2025_quarter
@@ -539,7 +515,6 @@ cases:
     - 418728.75
   - - '2026-01-01'
     - 488171.6
-  tolerance: 0.0005
 - kind: vq_test_case
   query: net_sales_by_chosen_grouping
   name: fy2025_bill_to_rep
@@ -557,48 +532,45 @@ cases:
     - 396519.35
   - - SOUTH
     - 127069.49
-  tolerance: 0.0005
 - kind: vq_test_case
   query: customers_by_region_and_segment
-  name: fy2025
+  name: feb_2026
   bindings:
   - kind: param_binding
     parameter: period
-    value: FY2025
+    value: 2026-02
   now: '2026-06-30'
   rows:
   - - EAST
     - pharmacy
     - 4
-    - 178164.74
+    - 16014.75
   - - NORTH
     - clinic
     - 4
-    - 216471.75
+    - 13547.62
   - - SOUTH
     - hospital
     - 4
-    - 199405.87
+    - 14955.37
   - - WEST
     - pharmacy
     - 4
-    - 173987.22
-  tolerance: 0.0005
+    - 21450.75
 - kind: vq_test_case
   query: customers_by_region_and_segment
-  name: fy2025_rep
+  name: feb_2026_rep
   bindings:
   - kind: param_binding
     parameter: period
-    value: FY2025
+    value: 2026-02
   now: '2026-06-30'
   principal: rep_east
   rows:
   - - EAST
     - pharmacy
     - 4
-    - 178164.74
-  tolerance: 0.0005
+    - 16014.75
 - kind: vq_test_case
   query: customers_by_region_and_segment
   name: may_2026
@@ -620,7 +592,6 @@ cases:
     - pharmacy
     - 4
     - 13236.75
-  tolerance: 0.0005
 - kind: vq_test_case
   query: sales_overview
   name: fy2025
@@ -631,26 +602,6 @@ cases:
   now: '2026-06-30'
   rows:
   - - 1947232.8
-  tolerance: 0.0005
-- kind: vq_test_case
-  query: sales_overview
-  name: fy2025_regions
-  bindings:
-  - kind: param_binding
-    parameter: period
-    value: FY2025
-  now: '2026-06-30'
-  part: by_region
-  rows:
-  - - EAST
-    - 523588.84
-  - - NORTH
-    - 478445.23
-  - - SOUTH
-    - 491850.37
-  - - WEST
-    - 453348.36
-  tolerance: 0.0005
 - kind: vq_test_case
   query: sales_overview
   name: fy2025_products
@@ -667,7 +618,6 @@ cases:
     - 255538.5
   - - P10
     - 239319.0
-  tolerance: 0.0005
 - kind: vq_test_case
   query: net_sales_region_by_channel
   name: fy2025
@@ -693,4 +643,3 @@ cases:
     - 136499.26
     - 142861.88
     - 173987.22
-  tolerance: 0.0005

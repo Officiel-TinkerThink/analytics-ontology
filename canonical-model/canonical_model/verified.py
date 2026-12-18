@@ -302,12 +302,13 @@ class VQParameter(NamedElement):
 
     def choice(self, value: Any) -> tuple[str, str] | None:
         """("grain", g) or ("dimension", ref) for a grouping value; a dimension
-        is named by its ref or a dotted tail of it (region, ship_to.region).
-        None when the value is not exactly one offered choice."""
+        is named by its ref or its model and member (ship_to.region): a bare
+        member name (region) could mean another model's member, so it is no
+        choice. None when the value is not exactly one offered choice."""
         v = str(value)
         if v in self.grains:
             return ("grain", v)
-        hits = [r.ref for r in self.choices if r.ref == v or r.ref.endswith("." + v)]
+        hits = [r.ref for r in self.choices if r.ref == v or ("." in v and r.ref.endswith("." + v))]
         return ("dimension", hits[0]) if len(hits) == 1 else None
 
     @property
@@ -634,41 +635,55 @@ def assemble_plan_sql(steps: tuple[VQStep, ...], dialect: str | None = None,
 
 
 class Signature(ValueObject):
-    """An Ed25519 signature by the signer's key over ``content_hash:definitions_hash``.
-    The hashes show any change; the signature shows WHO approved them. Keys
-    live with the platform (a keyring of public keys by ``key_id``), never in
-    the document; ``verify_signature`` checks one."""
+    """An Ed25519 signature by the signer's key over who signed, when, the
+    status signed and both hashes (``signed_message``). The hashes show any
+    change; the signature shows WHO approved it. Keys live with the platform
+    (a keyring: key_id -> (principal, 32-byte public key)), never in the
+    document; ``verify_signature`` checks one. A malformed value is not a
+    load error: it simply does not verify."""
 
     kind: Literal["vq_signature"] = "vq_signature"
     key_id: str = Field(min_length=1)
-    value: str = Field(pattern=r"^[0-9a-f]{128}$", description="64 bytes, hex.")
+    value: str = Field(min_length=1, description="64 bytes, hex.")
 
 
-def signed_message(content_hash: str, definitions_hash: str) -> bytes:
-    return f"{content_hash}:{definitions_hash}".encode()
+def signed_message(signer: str, verified_at: Any, status: str, content_hash: str, definitions_hash: str) -> bytes:
+    return f"{signer}|{verified_at.isoformat()}|{status}|{content_hash}|{definitions_hash}".encode()
 
 
-def sign_hashes(private_key: Any, key_id: str, content_hash: str, definitions_hash: str) -> Signature:
-    """Sign with an Ed25519 private key (``cryptography``); for signing tools and tests."""
-    return Signature(key_id=key_id, value=private_key.sign(signed_message(content_hash, definitions_hash)).hex())
+def _signer(verification: Any) -> str:
+    p = verification.verified_by.principal
+    return getattr(p, "ref", p)
 
 
-def verify_signature(verification: Any, keyring: dict[str, bytes]) -> str | None:
-    """None when ``verification`` carries a valid signature by a key in the
-    keyring (key_id -> 32-byte Ed25519 public key); otherwise why not."""
+def sign_hashes(private_key: Any, key_id: str, verification: Any, status: str) -> Signature:
+    """Sign a verification with an Ed25519 private key (``cryptography``); for signing tools and tests."""
+    v = verification
+    return Signature(key_id=key_id, value=private_key.sign(
+        signed_message(_signer(v), v.verified_at, status, v.content_hash, v.definitions_hash)).hex())
+
+
+def verify_signature(verification: Any, keyring: dict[str, tuple[str, bytes]], status: str) -> str | None:
+    """None when ``verification`` carries a valid signature, by a trusted key
+    that belongs to the principal named as signer, over the VQ's current
+    ``status``; otherwise why not."""
     sig = getattr(verification, "signature", None)
     if sig is None:
         return "it is not signed"
     if sig.key_id not in keyring:
         return f"its key {sig.key_id!r} is not trusted"
+    owner, public = keyring[sig.key_id]
+    if owner != _signer(verification):
+        return f"its key belongs to {owner!r}, not to the signer {_signer(verification)!r}"
     if not (verification.content_hash and verification.definitions_hash):
         return "it signs no hashes"
     try:
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-        Ed25519PublicKey.from_public_bytes(keyring[sig.key_id]).verify(
-            bytes.fromhex(sig.value), signed_message(verification.content_hash, verification.definitions_hash))
+        Ed25519PublicKey.from_public_bytes(public).verify(bytes.fromhex(sig.value), signed_message(
+            _signer(verification), verification.verified_at, status, verification.content_hash,
+            verification.definitions_hash))
     except Exception:                                   # noqa: BLE001 - any failure is not a valid signature
-        return "its signature does not match"
+        return "its signature does not match (edited, re-dated, status changed or malformed)"
     return None
 
 
@@ -678,9 +693,14 @@ def verify_signature(verification: Any, keyring: dict[str, bytes]) -> str | None
 
 class SmallCounts(ValueObject):
     """Hide rows that describe too few: a row whose ``column`` (a count in
-    the result, such as customers) is under ``minimum`` is not returned. If
-    exactly one row would be hidden, the next smallest is hidden too, so a
-    hidden row cannot be worked out from a total minus the rest."""
+    the result, such as customers) is under ``minimum`` is not returned.
+    Wherever a group of rows (all rows, or rows sharing one label value)
+    would have exactly one row hidden, its next smallest row is hidden too,
+    so a hidden row cannot be worked out as a group total minus the rest.
+    The VQ takes no parameter but one period of one grain, so two answers
+    cannot be subtracted either (see VerifiedQuery.problems). Another VQ
+    that shows the same figures unhidden would still defeat it: keep the
+    figures behind one VQ."""
 
     kind: Literal["vq_small_counts"] = "vq_small_counts"
     column: str
@@ -710,30 +730,52 @@ def governed_names(sq: Any, grouping: Any = None) -> list[str]:
         [m.target.ref.rsplit(".", 1)[-1] for m in sq.measures]
 
 
-def hide_small(rows: list[tuple], cols: list[str], rule: SmallCounts) -> tuple[list[tuple], int]:
-    """(rows kept, rows hidden) under ``rule`` (see SmallCounts)."""
-    i = [c.lower() for c in cols].index(rule.column.lower())
-    low = [j for j, r in enumerate(rows) if r[i] is not None and r[i] < rule.minimum]
-    if len(low) == 1 and len(rows) > 1:
-        rest = sorted((j for j in range(len(rows)) if j not in low), key=lambda j: (rows[j][i] is None, rows[j][i]))
-        low.append(rest[0])
-    return [r for j, r in enumerate(rows) if j not in low], len(low)
+def hide_small(rows: list[tuple], cols: list[str], rule: SmallCounts,
+               labels: tuple[str, ...] = ()) -> tuple[list[tuple], int]:
+    """(rows kept, rows hidden) under ``rule`` (see SmallCounts). ``labels``
+    are the columns that group rows (the result's dimensions)."""
+    low_cols = [c.lower() for c in cols]
+    i = low_cols.index(rule.column.lower())
+    groups = [list(range(len(rows)))]
+    for lab in labels:
+        li = low_cols.index(lab.lower())
+        by: dict[Any, list[int]] = {}
+        for j, r in enumerate(rows):
+            by.setdefault(r[li], []).append(j)
+        groups += list(by.values())
+    hidden = {j for j, r in enumerate(rows) if r[i] is not None and r[i] < rule.minimum}
+    grew = bool(hidden)
+    while grew:
+        grew = False
+        for g in groups:
+            shown = [j for j in g if j not in hidden]
+            if len(g) - len(shown) == 1 and shown:
+                hidden.add(min(shown, key=lambda j: (rows[j][i] is None, rows[j][i], j)))
+                grew = True
+    return [r for j, r in enumerate(rows) if j not in hidden], len(hidden)
 
 
 def pivot_rows(rows: list[tuple], cols: list[str], rule: Pivot) -> tuple[list[str], list[tuple]]:
     """(columns, rows) after ``rule`` (see Pivot). Raises ValueError when the
-    data has more distinct values than ``max_columns``."""
+    data has more distinct values than ``max_columns``, when two rows fill
+    one cell, or when a value would name a column twice. An empty value
+    becomes the column ``(none)``."""
     low = [c.lower() for c in cols]
     ci, vi = low.index(rule.column.lower()), low.index(rule.value.lower())
     keys = [j for j in range(len(cols)) if j not in (ci, vi)]
     across = sorted({r[ci] for r in rows}, key=lambda x: (x is None, str(x)))
     if len(across) > rule.max_columns:
         raise ValueError(f"{len(across)} values of {rule.column} to pivot; at most {rule.max_columns}: filter first")
+    names = [cols[j] for j in keys] + ["(none)" if a is None else str(a) for a in across]
+    if len({n.lower() for n in names}) < len(names):
+        raise ValueError(f"values of {rule.column} would name a column twice: {names}")
     table: dict[tuple, dict[Any, Any]] = {}
     for r in rows:
-        table.setdefault(tuple(r[j] for j in keys), {})[r[ci]] = r[vi]
-    out = [k + tuple(cells.get(a) for a in across) for k, cells in table.items()]
-    return [cols[j] for j in keys] + [str(a) for a in across], out
+        cells = table.setdefault(tuple(r[j] for j in keys), {})
+        if r[ci] in cells:
+            raise ValueError(f"two rows for one cell ({r[ci]!r}): the query must give one row per cell")
+        cells[r[ci]] = r[vi]
+    return names, [k + tuple(cells.get(a) for a in across) for k, cells in table.items()]
 
 
 # ---------------------------------------------------------------------------
@@ -899,7 +941,7 @@ def vq_dependencies(vq: Any, cat: Any, vqs: dict[str, Any] | None = None) -> dic
         except LookupError:
             out[d.rule.ref] = "missing"
     try:
-        for rname, _c, _s in vq_decisions(vq, cat):
+        for rname, _c, _s in vq_decisions(vq, cat, vqs=vqs):
             r = cat.resolve(rname)
             out[cat.path_of(r)] = definition_fingerprint(r)
     except LookupError:
@@ -1075,13 +1117,14 @@ def _conformed(cat: Any, path: str) -> set[str]:
     return out
 
 
-def vq_decisions(vq: Any, cat: Any, _seen: frozenset[str] = frozenset()) -> list[tuple[str, str, str]]:
+def vq_decisions(vq: Any, cat: Any, _seen: frozenset[str] = frozenset(),
+                 vqs: dict[str, Any] | None = None) -> list[tuple[str, str, str]]:
     """The meaning the VQ picks for each disambiguation rule it touches, as
     (rule, candidate, source). source is "derived" (exactly one candidate's
     target is among what the VQ touches), "stated" (in ``decisions``: only
     where its parts cannot show it), or "reused <vq>" (picked by a VQ it
-    reuses). Never stored twice: a stated decision its parts already make is
-    finding VQ04."""
+    reuses; ``vqs`` resolves those not yet in the catalog). Never stored
+    twice: a stated decision its parts already make is finding VQ04."""
     touched = vq_touches(vq, cat)
     out: dict[str, tuple[str, str]] = {}
     for r in getattr(cat.doc, "disambiguation_rules", ()):
@@ -1095,13 +1138,14 @@ def vq_decisions(vq: Any, cat: Any, _seen: frozenset[str] = frozenset()) -> list
     for s in vq.steps:
         if s.reuse is None:
             continue
+        name = s.reuse.ref.split(".")[-1]
         try:
-            inner = cat.resolve(s.reuse.ref)
+            inner = vqs[name] if vqs and name in vqs else cat.resolve(s.reuse.ref)
         except LookupError:
             continue
         if inner.name in _seen or inner.name == vq.name:
             continue
-        for rule, cand, _src in vq_decisions(inner, cat, _seen | {vq.name}):
+        for rule, cand, _src in vq_decisions(inner, cat, _seen | {vq.name}, vqs):
             out.setdefault(rule, (cand, f"reused {inner.name}"))
     return [(k, v[0], v[1]) for k, v in sorted(out.items())]
 

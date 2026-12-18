@@ -302,10 +302,17 @@ class VQRuntime:
                         if b.parameter not in names or (b.value is None and b.from_parameter not in vals):
                             raise _Stop("no_match", f"step {s.name}: binding {b.parameter} names no parameter")
                     ig = {b.parameter: (b.value if b.value is not None else vals[b.from_parameter]) for b in s.bindings}
-                    t, ip, inotes, _ = self.compile(inner, ig, principal, prefix=f"{prefix}{s.name}__",
-                                                    seen=seen + (vq.name,))
-                    compiled[s.name] = t
-                    sqlp.update(ip)
+                    if inner.mode == "semantic":        # a governed VQ: compiled by the graph agent, values inline
+                        if inner.semantic_query.order_by or inner.semantic_query.limit is not None or \
+                                any(p.type == ParamType.limit for p in inner.parameters):
+                            raise _Stop("no_match", f"step {s.name}: {inner.name} orders or limits, which a step cannot keep")
+                        ivals, isqlp, inotes = self.bind(inner, ig)
+                        compiled[s.name] = self._semantic_sql(inner, inner.semantic_query, ivals, isqlp)
+                    else:
+                        t, ip, inotes, _ = self.compile(inner, ig, principal, prefix=f"{prefix}{s.name}__",
+                                                        seen=seen + (vq.name,))
+                        compiled[s.name] = t
+                        sqlp.update(ip)
                     notes += [f"step {s.name} reuses {inner.name}: {n}" for n in inotes]
                 elif s.semantic_query is not None:
                     compiled[s.name] = self._semantic_sql(vq, s.semantic_query, vals, sqlp)
@@ -354,7 +361,7 @@ class VQRuntime:
                 continue
             group_by.append((self.path(g.target), tuple(self.path(v) for v in g.via)))
         gp = vq.grouping
-        if gp is not None and vals.get(gp.name) is not None:
+        if gp is not None:                      # always bound: a grouping has a default or is required
             how, what = gp.choice(vals[gp.name])
             if how == "grain":
                 if grain is not None:
@@ -422,7 +429,7 @@ class VQRuntime:
         from canonical_model.verified import governed_names
         if len(sq.measures) != 1:
             raise _Stop("no_match", "a governed step with several measures cannot be renamed safely here")
-        names = governed_names(sq, vq.grouping if vals.get(getattr(vq.grouping, "name", None)) is not None else None)
+        names = governed_names(sq, vq.grouping)
         timed = "period" in names
         aliases = [f"g{i}" for i in range(len(names) - 1 - timed)] + (["t"] if timed else []) + ["v"]
         return f"SELECT {', '.join(f'{a} AS {n}' for a, n in zip(aliases, names))} FROM ({o.sql})"
@@ -449,7 +456,7 @@ class VQRuntime:
                 vq.stewardship.lifecycle.deprecation and vq.stewardship.lifecycle.deprecation.replaced_by else None
             out.append(f"{vq.name} is {st}" + (f": use {rb}" if rb else ""))
         if self.keyring is not None:
-            bad = verify_signature(vq.verification, self.keyring) if vq.verification is not None else "it is not signed"
+            bad = verify_signature(vq.verification, self.keyring, st) if vq.verification is not None else "it is not signed"
             if bad:
                 out.append(f"{vq.name}: {bad}")
         if vq.verification is not None and vq.verification.definitions_hash and \
@@ -489,9 +496,8 @@ class VQRuntime:
                 if o.kind != "rows":
                     kind = "ask" if o.kind == "clarify" else "refused"
                     return VQOutcome(kind, vq.name, ask=str(o.clarify) if o.clarify else None, notes=list(o.notes or []))
-                rows, text = self._order_limit(vq, list(o.rows), vals), o.sql
-                cols = vq.output_names() if vals.get(getattr(vq.grouping, "name", None)) is not None else \
-                    [c for c in vq.output_names() if c != getattr(vq.grouping, "name", None)]
+                cols = vq.output_names()
+                rows, text = self._order_limit(vq, list(o.rows), vals, cols), o.sql
             else:
                 text, sqlp, notes, vals = self.compile(vq, given, principal)
                 text = sec.secure(text, DIALECT)
@@ -517,8 +523,6 @@ class VQRuntime:
             if self._answerer is not None:
                 self._answerer.sec = None
         n = vq.width()
-        if vq.grouping is not None and vals.get(vq.grouping.name) is None and vq.mode == "semantic":
-            n -= 1                                  # no grouping picked: no grouping column
         if n is not None and len(cols) != n:
             return VQOutcome("refused", vq.name, notes=[f"{len(cols)} columns, the VQ has {n}"], sql=text)
         named = [r.name.lower() for r in vq.result]
@@ -527,10 +531,11 @@ class VQRuntime:
         if vq.small_counts is not None:
             hidden = 0
             for name, (pc, pr) in list(parts.items()):
-                if vq.small_counts.column.lower() in [c.lower() for c in pc]:
-                    pr, h = hide_small(list(pr), pc, vq.small_counts)
-                    parts[name], hidden = (pc, pr), hidden + h
-            rows, h = hide_small(list(rows), cols, vq.small_counts)
+                if vq.small_counts.column.lower() not in [c.lower() for c in pc]:
+                    return VQOutcome("refused", vq.name, notes=[f"part {name} has no {vq.small_counts.column} column"])
+                pr, h = hide_small(list(pr), pc, vq.small_counts, self._labels(pc, next(x for x in vq.steps if x.name == name).result))
+                parts[name], hidden = (pc, pr), hidden + h
+            rows, h = hide_small(list(rows), cols, vq.small_counts, self._labels(cols, vq.result))
             if hidden + h:
                 notes.append(f"{hidden + h} rows hidden: fewer than {vq.small_counts.minimum} {vq.small_counts.column}")
         if vq.pivot is not None:
@@ -546,13 +551,33 @@ class VQRuntime:
         return VQOutcome("rows", vq.name, rows=rows, columns=cols, notes=notes + list(vq.caveats), provenance=prov, sql=text,
                          parts=parts)
 
-    def _order_limit(self, vq: Any, rows: list[tuple], vals: dict[str, Any]) -> list[tuple]:
+    def _labels(self, cols: list[str], result: Any) -> tuple[str, ...]:
+        """The columns that group rows: the dimensions among them (from the
+        stated result, or the catalog when a column names a governed object).
+        A column the runtime cannot place counts as a label (hiding more)."""
+        stated = {c.name.lower(): c for c in result}
+        out = []
+        for c in cols:
+            rc = stated.get(c.lower())
+            if rc is not None and rc.ref is None:
+                measure = bool(rc.is_measure)
+            elif rc is not None:
+                measure = "measure" in _category(self.cat.resolve(self.path(rc.ref)))
+            else:
+                measure = False
+            if not measure:
+                out.append(c)
+        return tuple(out)
+
+    def _order_limit(self, vq: Any, rows: list[tuple], vals: dict[str, Any], cols: list[str]) -> list[tuple]:
         sq = vq.semantic_query
-        heads = [self.path(g.target) if g.kind != "metric_time" else "metric_time" for g in sq.group_by] + \
-                [self.path(m.target) for m in sq.measures]
+        heads = [n.lower() for n in cols]                       # output names, the grouping column included
         for k in reversed(sq.order_by):
-            key = self.path(k.target) if k.target.kind != "metric_time" else "metric_time"
-            i = heads.index(key)
+            t = getattr(k.target, "target", k.target)           # a SemanticRef: the governed object it names
+            name = "period" if getattr(k.target, "kind", None) == "metric_time" else t.ref.rsplit(".", 1)[-1]
+            if name.lower() not in heads:
+                raise _Stop("no_match", f"orders by {name}, which is not a result column")
+            i = heads.index(name.lower())
             rows.sort(key=lambda r: (r[i] is None, r[i]), reverse=k.direction.value == "desc")
         lim = next((p for p in vq.parameters if p.type == ParamType.limit), None)
         n = int(vals[lim.name]) if lim else sq.limit
@@ -652,8 +677,11 @@ class VQAgent:
             out.append(f"groups by {sorted(d)}" + (f" and one of {sorted(offered)}" if offered else "")
                        + f", asked {sorted(intent.get('dims', ()))}")
         tg = intent.get("time_grain")
-        if tg and not self._groups_by_time(vq) and not (gp is not None and tg in gp.grains):
-            out.append(f"asks for a row per {tg}; this VQ does not group by time")
+        own = self._time_grains(vq)
+        if tg and tg not in own and (picked or gp is None or tg not in gp.grains):
+            out.append(f"asks for a row per {tg}; this VQ groups by " +
+                       (", ".join(sorted(own)) if own else "no time") +
+                       (" (its grouping takes one choice)" if picked and gp is not None and tg in gp.grains else ""))
         binds = {self.rt.path(p.binds): p for p in vq.parameters if p.type == ParamType.member}
         for dim in intent.get("filters", {}):
             if dim not in binds:
@@ -672,9 +700,10 @@ class VQAgent:
             out.append("asks for an as-of date; this VQ has none")
         picks = intent.get("picks", {})
         text = _norm(intent.get("text", ""))
-        # its signed wordings (question and paraphrases, both in the content hash): a phrase they use was
-        # read by the signer in this VQ's sense, so a rewording that uses it needs no question
-        signed = [f" {_norm(t)} " for t in (vq.question, *vq.paraphrases)]
+        # its signed wordings (question and paraphrases, both in the content hash): the signer read each one
+        # whole, so asking one of them word for word needs no question. A phrase is read in its sentence,
+        # so a rewording that only shares the ambiguous phrase still asks.
+        signed = text in {_norm(t) for t in (vq.question, *vq.paraphrases)}
         # a phrase inside a longer phrase another rule owns belongs to that rule ("our customers")
         hits = [(r.name, _norm(ph)) for r in getattr(self.doc, "disambiguation_rules", ()) for ph in r.phrases
                 if _norm(ph) and f" {_norm(ph)} " in f" {text} "]
@@ -684,15 +713,19 @@ class VQAgent:
             if rule.name in picks and picks[rule.name] != cand:
                 out.append(f"the question means {rule.name}={picks[rule.name]}; this VQ answers {cand}")
             elif rule.name not in picks and getattr(rule.on_ambiguity, "value", rule.on_ambiguity) == "ask_user" \
-                    and any((rule.name, _norm(ph)) in owned and not any(f" {_norm(ph)} " in w for w in signed)
-                            for ph in rule.phrases):
+                    and not signed and any((rule.name, _norm(ph)) in owned for ph in rule.phrases):
                 out.append(f"ask:{rule.name}")
         return out
 
-    def _groups_by_time(self, vq: Any) -> bool:
-        return any(g.kind == "metric_time" or getattr(g, "grain", None) is not None
-                   for sq in [vq.semantic_query] + [s.semantic_query for s in vq.steps] if sq is not None
-                   for g in sq.group_by)
+    def _time_grains(self, vq: Any) -> set[str]:
+        """The time grains the VQ's governed queries group by."""
+        out = set()
+        for sq in [vq.semantic_query] + [s.semantic_query for s in vq.steps]:
+            for g in (sq.group_by if sq is not None else ()):
+                gr = getattr(g, "grain", None)
+                if gr is not None:
+                    out.add(gr.custom.ref if getattr(gr, "custom", None) is not None else getattr(gr.unit, "value", gr.unit))
+        return out
 
     def params(self, vq: Any, intent: dict[str, Any]) -> dict[str, Any]:
         given = dict(intent.get("params", {}))

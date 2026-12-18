@@ -4138,7 +4138,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -4149,14 +4148,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: net_sales_by_region
   question: What were net sales by region?
   paraphrases:
@@ -4187,20 +4180,15 @@ verified_queries:
           style: named
           name: period_end
           prefix: ':'
-        symmetric: false
-    bridge_mode: allocate
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -4208,7 +4196,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: b89f9369b40386408e41e10d34e8eb3ad9cc207c380300705df6d92eba65c5ce
     definitions_hash: 20d877a901b000f9365d52be355eeeb975efab21f8adc9509852adc850a3ccc4
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -4223,7 +4210,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -4234,14 +4220,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: net_sales_by_region_v1
   description: 'First version: grouped by bill-to region. Replaced by net_sales_by_region.'
   question: What were net sales by region?
@@ -4249,29 +4229,23 @@ verified_queries:
   - kind: expression_text
     text: SELECT b.region, SUM(l.net_amount_usd) AS net_sales FROM fct_order_line l JOIN dim_customer b ON b.customer_key = l.bill_to_customer_key
       WHERE l.order_date BETWEEN :period_start AND :period_end GROUP BY b.region
-    language: sql
     dialect: sqlite
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   result:
   - kind: result_column
     name: region
     ref: pd.bill_to.region
-    nullable: false
   - kind: result_column
     name: net_sales
     ref: pd.order_lines.net_sales
-    nullable: false
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -4279,7 +4253,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: faf53df16aee5ccc9c0cae100db637f7e4f8a910d80287112e315ea9beeee129
     definitions_hash: 19640c49a309a1c60849774589ec4d3222491db497859cd0fd5b787cbd416625
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -4290,7 +4263,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -4301,14 +4273,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: monthly_net_sales_trend
   question: How did net sales trend month by month?
   paraphrases:
@@ -4339,8 +4305,6 @@ verified_queries:
           style: named
           name: period_end
           prefix: ':'
-        symmetric: false
-    bridge_mode: allocate
   parameters:
   - kind: vq_parameter
     name: period
@@ -4352,8 +4316,6 @@ verified_queries:
     - span
     - trailing
     - quarter
-    multiple: false
-    operator: eq
   not_for:
   - kind: near_miss
     phrase: cumulative
@@ -4363,7 +4325,6 @@ verified_queries:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -4371,7 +4332,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 1bcd84d24bf96e2c542db062695fd7cc21652482a5d218179a0cb49dcd3da8b1
     definitions_hash: 969cf0fe55c4dacdf4575c625bc60558fc4117e68bf90d4c2a5b27ea5f4bb71c
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -4382,7 +4342,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -4393,14 +4352,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: top_customers_by_net_sales
   description: Ship-to customers ranked by net sales in a period; customers tied at the cut-off are all kept.
   question: Who were our top customers by net sales?
@@ -4412,21 +4365,16 @@ verified_queries:
     text: WITH s AS (SELECT c.customer_id, c.customer_name, SUM(l.net_amount_usd) AS net_sales FROM fct_order_line l JOIN dim_customer c ON c.customer_key
       = l.ship_to_customer_key WHERE l.order_date BETWEEN :period_start AND :period_end GROUP BY c.customer_id, c.customer_name) SELECT customer_id,
       customer_name, net_sales, rnk FROM (SELECT *, RANK() OVER (ORDER BY net_sales DESC) AS rnk FROM s) WHERE rnk <= :n ORDER BY rnk, customer_id
-    language: sql
     dialect: sqlite
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   - kind: vq_parameter
     name: n
     type: limit
     default: 10
-    multiple: false
-    operator: eq
     minimum: 1.0
     maximum: 100.0
     ties: included
@@ -4434,24 +4382,19 @@ verified_queries:
   - kind: result_column
     name: customer_id
     ref: pd.ship_to.customer_id
-    nullable: false
   - kind: result_column
     name: customer_name
     ref: pd.ship_to.customer_name
-    nullable: false
   - kind: result_column
     name: net_sales
     ref: pd.order_lines.net_sales
-    nullable: false
   - kind: result_column
     name: rnk
     meaning: rank by net sales; ties share a rank
-    nullable: false
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -4459,7 +4402,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 671852ddd5bdc5ca11d77f84efc33fc1822d66bd9cdc9a3eac7e04a19fa049dd
     definitions_hash: 5cb1221133448d7b40787cc8adae9913c2a538b43ce808fe838dc519b62e6fc4
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -4470,7 +4412,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -4481,14 +4422,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: fill_rate_by_channel
   question: What was the fill rate by channel?
   semantic_query:
@@ -4516,15 +4451,11 @@ verified_queries:
           style: named
           name: period_end
           prefix: ':'
-        symmetric: false
-    bridge_mode: allocate
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   not_for:
   - kind: near_miss
     phrase: on time
@@ -4534,7 +4465,6 @@ verified_queries:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -4542,7 +4472,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: a6d89483af0fc82e324dfba5b50a01fce18b3da4916ae4e4a68621194671f3b3
     definitions_hash: 0f85b7aa6c472334f2f3acf324ceca0b8e740cb0cbb3dbd252b098b793da6229
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -4553,7 +4482,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -4564,14 +4492,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: aov_by_segment
   question: What was the average order value by customer segment?
   semantic_query:
@@ -4599,20 +4521,15 @@ verified_queries:
           style: named
           name: period_end
           prefix: ':'
-        symmetric: false
-    bridge_mode: allocate
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -4620,7 +4537,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: d3cf37237c77ff1869f578192a2a8705256a27d3b2e729c6492646724be112de
     definitions_hash: 452648c2679afe2a9ff293db645baea1f31d55c8fb76cf4817b7355d05ada008
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -4631,7 +4547,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -4642,14 +4557,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: net_sales_fiscal_ytd
   question: What are net sales fiscal year to date?
   paraphrases:
@@ -4673,19 +4582,15 @@ verified_queries:
           style: named
           name: as_of
           prefix: ':'
-    bridge_mode: allocate
   parameters:
   - kind: vq_parameter
     name: as_of
     type: date
     default: today
-    multiple: false
-    operator: eq
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -4693,7 +4598,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 2242331275e2200a9c806b4893fd1266344c86a3a8abc1d8449911756c5edf50
     definitions_hash: 290edbf31be19942d058cd65ec1597db049ae72686f8544f43410f3316c25f1c
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -4704,7 +4608,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -4715,14 +4618,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: net_sales_vs_prior_year_by_channel
   description: Net sales per channel in a period and in the same days a year earlier, with the change in percent.
   question: How did net sales by channel compare with the same period last year?
@@ -4736,7 +4633,6 @@ verified_queries:
       l.order_date BETWEEN :period_start AND :period_end THEN l.net_amount_usd END) / SUM(CASE WHEN l.order_date BETWEEN :period_cmp_start AND
       :period_cmp_end THEN l.net_amount_usd END) - 1), 2) AS change_pct FROM fct_order_line l WHERE (l.order_date BETWEEN :period_start AND :period_end
       OR l.order_date BETWEEN :period_cmp_start AND :period_cmp_end) GROUP BY l.channel ORDER BY l.channel
-    language: sql
     dialect: sqlite
   parameters:
   - kind: vq_parameter
@@ -4749,23 +4645,18 @@ verified_queries:
     - fiscal_quarter
     - to_date
     comparison: prior_year
-    multiple: false
-    operator: eq
   result:
   - kind: result_column
     name: channel
     ref: pd.order_lines.channel
-    nullable: false
   - kind: result_column
     name: net_sales
     ref: pd.order_lines.net_sales
-    nullable: false
   - kind: result_column
     name: net_sales_prior
     meaning: net sales in the same days a year earlier
     unit: USD
     adds_up: 'yes'
-    nullable: false
   - kind: result_column
     name: change_pct
     meaning: change against the year before
@@ -4778,7 +4669,6 @@ verified_queries:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -4786,7 +4676,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 526e61f72925a61ac6d728844f5cd2c62fbd3c94823a575ca96a309ed2c7f33d
     definitions_hash: 56781eccd833f3d9f8d274d1ff7ef089209af30c9cc3b29fc492537c70a0c29e
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -4797,7 +4686,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -4808,14 +4696,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: category_share_at_sale
   description: Net sales per product category as recorded at the time of sale, and its share of the total the caller may see.
   question: What share of net sales came from each product category?
@@ -4824,35 +4706,28 @@ verified_queries:
     text: SELECT pv.category, SUM(l.net_amount_usd) AS net_sales, ROUND(SUM(l.net_amount_usd) / SUM(SUM(l.net_amount_usd)) OVER (), 4) AS share
       FROM fct_order_line l JOIN dim_product pv ON pv.product_key = l.product_key WHERE l.order_date BETWEEN :period_start AND :period_end GROUP
       BY pv.category ORDER BY share DESC, pv.category
-    language: sql
     dialect: sqlite
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   result:
   - kind: result_column
     name: category
     ref: pd.product_versions.category
-    nullable: false
   - kind: result_column
     name: net_sales
     ref: pd.order_lines.net_sales
-    nullable: false
   - kind: result_column
     name: share
     meaning: share of the net sales the caller may see
     unit: ratio
     adds_up: 'no'
-    nullable: false
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -4860,7 +4735,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 388b418d107e1fbc9a2d0832a9b952870a2db17e611ad4ef041b2d6b7adc52a7
     definitions_hash: 1c3507294317c9ba5c65b7a123a477f5e86f308d789f0746d70b38434b29e7b2
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -4871,7 +4745,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -4882,14 +4755,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: customer_first_order
   description: First order day of each external ship-to customer, up to the as-of date.
   question: When did each customer place their first order?
@@ -4897,31 +4764,25 @@ verified_queries:
   - kind: expression_text
     text: SELECT c.customer_id, MIN(o.order_date) AS first_order_date FROM fct_order o JOIN dim_customer c ON c.customer_key = o.ship_to_customer_key
       WHERE o.order_date <= :as_of AND c.is_internal = 0 GROUP BY c.customer_id
-    language: sql
     dialect: sqlite
   parameters:
   - kind: vq_parameter
     name: as_of
     type: date
     default: today
-    multiple: false
-    operator: eq
   result:
   - kind: result_column
     name: customer_id
     ref: pd.ship_to.customer_id
-    nullable: false
   - kind: result_column
     name: first_order_date
     meaning: day of the customer's first order
-    nullable: false
   caveats:
   - Excludes internal accounts.
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -4929,7 +4790,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: c9695d36dfd60ecb6c8ea3f2be078ef8693f3103104efa1f06ed0e2794130af9
     definitions_hash: c231999cf110f66b5cc3b912669131c51d0871c3e2a0de249a11bdd96955b8d9
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -4940,7 +4800,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -4951,14 +4810,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: cohort_retention_90d
   description: Customers grouped by the month of their first order; the share that ordered again within 90 days.
   question: What share of each first-order cohort ordered again within 90 days?
@@ -4974,8 +4827,6 @@ verified_queries:
     - kind: param_binding
       parameter: as_of
       from_parameter: as_of
-    recursive: false
-    part: false
   - kind: vq_step
     name: final
     purpose: share of each monthly cohort with another order within 90 days
@@ -4985,34 +4836,26 @@ verified_queries:
         c ON c.customer_key = o.ship_to_customer_key WHERE c.customer_id = f.customer_id AND o.order_date > f.first_order_date AND o.order_date
         <= date(f.first_order_date, '+90 days') AND o.order_date <= :as_of)), 4) AS retained_90d FROM firsts f WHERE f.first_order_date <= date(:as_of,
         '-90 days') GROUP BY 1 ORDER BY 1
-      language: sql
       dialect: sqlite
-    recursive: false
-    part: false
   parameters:
   - kind: vq_parameter
     name: as_of
     type: date
     default: today
-    multiple: false
-    operator: eq
   result:
   - kind: result_column
     name: cohort_month
     meaning: month of the first order
-    nullable: false
   - kind: result_column
     name: customers
     meaning: customers in the cohort
     unit: customer
     adds_up: 'yes'
-    nullable: false
   - kind: result_column
     name: retained_90d
     meaning: share of the cohort with another order within 90 days
     unit: ratio
     adds_up: 'no'
-    nullable: false
   caveats:
   - Cohorts less than 90 days old are left out.
   - Excludes internal accounts.
@@ -5020,7 +4863,6 @@ verified_queries:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -5028,7 +4870,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: a0dd9bf463c2c2f50f7c5e360caac39d39fce991127b1ef0527d8c0b8fb6719a
     definitions_hash: 59d45c13a9cacc3693d048ef62ee48928b88daf59866a48f94e22a501f258a44
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -5039,7 +4880,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -5050,14 +4890,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: lapsed_customers
   description: External ship-to customers with an order in the prior period and none in the period.
   question: Which customers ordered in the previous period but not in this one?
@@ -5072,10 +4906,7 @@ verified_queries:
     - kind: expression_text
       text: SELECT DISTINCT c.customer_id FROM fct_order o JOIN dim_customer c ON c.customer_key = o.ship_to_customer_key WHERE o.order_date BETWEEN
         :period_cmp_start AND :period_cmp_end AND c.is_internal = 0
-      language: sql
       dialect: sqlite
-    recursive: false
-    part: false
   - kind: vq_step
     name: during
     purpose: customers with an order in the period
@@ -5083,20 +4914,14 @@ verified_queries:
     - kind: expression_text
       text: SELECT DISTINCT c.customer_id FROM fct_order o JOIN dim_customer c ON c.customer_key = o.ship_to_customer_key WHERE o.order_date BETWEEN
         :period_start AND :period_end AND c.is_internal = 0
-      language: sql
       dialect: sqlite
-    recursive: false
-    part: false
   - kind: vq_step
     name: final
     purpose: customers in the first list and not the second
     sql:
     - kind: expression_text
       text: SELECT customer_id FROM before EXCEPT SELECT customer_id FROM during ORDER BY customer_id
-      language: sql
       dialect: sqlite
-    recursive: false
-    part: false
   parameters:
   - kind: vq_parameter
     name: period
@@ -5107,20 +4932,16 @@ verified_queries:
     - quarter
     - fiscal_quarter
     comparison: prior_period
-    multiple: false
-    operator: eq
   result:
   - kind: result_column
     name: customer_id
     ref: pd.ship_to.customer_id
-    nullable: false
   caveats:
   - Excludes internal accounts.
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -5128,7 +4949,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 98403c49dc3444b894bfe28f4526bdd6fe63fb882765e169613549df1b7caf3d
     definitions_hash: c231999cf110f66b5cc3b912669131c51d0871c3e2a0de249a11bdd96955b8d9
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -5139,7 +4959,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -5150,14 +4969,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: running_net_sales_fiscal_year
   description: Net sales per month and the running total from the start of the fiscal year.
   question: What is the running total of net sales through the fiscal year?
@@ -5167,7 +4980,6 @@ verified_queries:
   - kind: expression_text
     text: SELECT strftime('%Y-%m', l.order_date) AS month, SUM(l.net_amount_usd) AS net_sales, SUM(SUM(l.net_amount_usd)) OVER (ORDER BY strftime('%Y-%m',
       l.order_date)) AS running_net_sales FROM fct_order_line l WHERE l.order_date BETWEEN :fy_start AND :fy_end GROUP BY 1 ORDER BY 1
-    language: sql
     dialect: sqlite
   parameters:
   - kind: vq_parameter
@@ -5178,28 +4990,22 @@ verified_queries:
     grains:
     - fiscal_year
     - to_date
-    multiple: false
-    operator: eq
   result:
   - kind: result_column
     name: month
     meaning: calendar month
-    nullable: false
   - kind: result_column
     name: net_sales
     ref: pd.order_lines.net_sales
-    nullable: false
   - kind: result_column
     name: running_net_sales
     meaning: net sales from the start of the period through the month
     unit: USD
     adds_up: 'no'
-    nullable: false
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -5207,7 +5013,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: d3b820e1022d0daa55cdc0d8eb2b132476fe1dff3ce325dc7557ad0307b1992f
     definitions_hash: 7ad63cd4fa223284b7d0640d03a25bfe39f977ccd7298b4ebfda2a1c0ecf5912
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -5218,7 +5023,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -5229,14 +5033,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: net_sales_by_rep_allocated
   question: What were net sales by sales rep, allocated?
   paraphrases:
@@ -5266,15 +5064,11 @@ verified_queries:
           style: named
           name: period_end
           prefix: ':'
-        symmetric: false
-    bridge_mode: allocate
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   decisions:
   - kind: vq_decision
     rule: rep_credit_means
@@ -5283,7 +5077,6 @@ verified_queries:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -5291,7 +5084,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 8c918e5ad628fb2f6375376526ffdf9d29aaa195a5b610bbb0c2823017ebef55
     definitions_hash: 7ddf2e5730d63177d22194a4245403a1fbe169ada93951b2ae42dd72adc0d0d4
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -5302,7 +5094,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -5313,14 +5104,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: days_of_supply_as_of
   question: How many days of supply do we have?
   semantic_query:
@@ -5341,19 +5126,15 @@ verified_queries:
           style: named
           name: as_of
           prefix: ':'
-    bridge_mode: allocate
   parameters:
   - kind: vq_parameter
     name: as_of
     type: date
     default: today
-    multiple: false
-    operator: eq
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -5361,7 +5142,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 79665b2a8d95d141e13cc2c5f299ba1abfd3efae355967f8b4f247042a791069
     definitions_hash: d9c7de51fc0e2af2029ef1ee64ed5a661d62331799107cf5ca8a6b5afc64a0a8
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -5372,7 +5152,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -5383,14 +5162,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: days_to_ship_by_carrier
   description: Average days from order date to ship date per carrier, for orders placed in a period. No governed measure exists for this.
   question: How many days does it take from order to shipment, by carrier?
@@ -5399,38 +5172,31 @@ verified_queries:
     text: SELECT s.carrier, ROUND(AVG(julianday(s.ship_date) - julianday(o.order_date)), 2) AS days_to_ship FROM fct_shipment s JOIN fct_order
       o ON o.order_id = s.order_id WHERE o.order_date BETWEEN :period_start AND :period_end AND {{filter:carrier:s.carrier}} GROUP BY s.carrier
       ORDER BY s.carrier
-    language: sql
     dialect: sqlite
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   - kind: vq_parameter
     name: carrier
     type: member
     binds: pd.shipments.carrier
     default: all
     multiple: true
-    operator: eq
   result:
   - kind: result_column
     name: carrier
     ref: pd.shipments.carrier
-    nullable: false
   - kind: result_column
     name: days_to_ship
     meaning: average days from order date to ship date
     unit: day
     adds_up: 'no'
-    nullable: false
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -5438,7 +5204,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 91a6914e0f18ea78cfc2bc0c0be4909bf0cf3766b207f74b953544763c7590da
     definitions_hash: b3beb71e595d6016c4b4ff91db6d7d83e520543ce811e9d500b3447dd754f6a2
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -5449,7 +5214,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -5460,14 +5224,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: customer_contacts
   description: External ship-to customers with segment and contact email.
   question: Who are the contacts for our customers?
@@ -5478,7 +5236,6 @@ verified_queries:
   - kind: expression_text
     text: SELECT c.customer_id, c.customer_name, c.segment, c.contact_email FROM dim_customer c WHERE c.is_internal = 0 AND {{filter:region:c.region}}
       ORDER BY c.customer_id
-    language: sql
     dialect: sqlite
   parameters:
   - kind: vq_parameter
@@ -5487,29 +5244,23 @@ verified_queries:
     binds: pd.ship_to.region
     default: all
     multiple: true
-    operator: eq
   result:
   - kind: result_column
     name: customer_id
     ref: pd.ship_to.customer_id
-    nullable: false
   - kind: result_column
     name: customer_name
     ref: pd.ship_to.customer_name
-    nullable: false
   - kind: result_column
     name: segment
     ref: pd.ship_to.segment
-    nullable: false
   - kind: result_column
     name: contact_email
     ref: pd.ship_to.contact_email
-    nullable: false
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -5517,7 +5268,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: a0a29c99d400c0aaadba152231646808765338f5ce7aed54c43a7f3ba3cf9e51
     definitions_hash: 9d280dc58b68f47624e8e2a54470f277f9e2cbe4e6bc941aff284370aae222dd
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -5528,7 +5278,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -5539,14 +5288,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: orders_per_day
   description: Orders per calendar day over a short period, with a row for every day.
   question: How many orders did we get each day, including days with none?
@@ -5557,20 +5300,15 @@ verified_queries:
     sql:
     - kind: expression_text
       text: SELECT :period_start AS day UNION ALL SELECT date(day, '+1 day') FROM days WHERE day < :period_end
-      language: sql
       dialect: sqlite
     recursive: true
-    part: false
   - kind: vq_step
     name: final
     purpose: count orders on each day, zero when none
     sql:
     - kind: expression_text
       text: SELECT d.day, COUNT(o.order_id) AS orders FROM days d LEFT JOIN fct_order o ON o.order_date = d.day GROUP BY d.day ORDER BY d.day
-      language: sql
       dialect: sqlite
-    recursive: false
-    part: false
   parameters:
   - kind: vq_parameter
     name: period
@@ -5581,22 +5319,17 @@ verified_queries:
     - day
     - span
     - month
-    multiple: false
-    operator: eq
   result:
   - kind: result_column
     name: day
     meaning: calendar day
-    nullable: false
   - kind: result_column
     name: orders
     ref: pd.order_lines.order_count
-    nullable: false
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -5604,7 +5337,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 4789c71d9e69c1540b5a2ce2770da2358dc0a3297c9396867ad13ffe56583160
     definitions_hash: c0a5c4d9a532c8478303a6647ad5ad9f9ba0e7718c2ee7774bf561dd1201b1fb
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -5615,7 +5347,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -5626,14 +5357,8 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: net_sales_share_by_region
   description: Governed net sales per ship-to region, then each region's share of the total the caller may see.
   question: What share of net sales did each region bring in?
@@ -5666,47 +5391,34 @@ verified_queries:
             style: named
             name: period_end
             prefix: ':'
-          symmetric: false
-      bridge_mode: allocate
-    recursive: false
-    part: false
   - kind: vq_step
     name: final
     purpose: each region's share of the total
     sql:
     - kind: expression_text
       text: SELECT region, net_sales, ROUND(net_sales / SUM(net_sales) OVER (), 4) AS share FROM regional ORDER BY region
-      language: sql
       dialect: sqlite
-    recursive: false
-    part: false
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   result:
   - kind: result_column
     name: region
     ref: pd.ship_to.region
-    nullable: false
   - kind: result_column
     name: net_sales
     ref: pd.order_lines.net_sales
-    nullable: false
   - kind: result_column
     name: share
     meaning: share of the net sales the caller may see
     unit: ratio
     adds_up: 'no'
-    nullable: false
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
@@ -5714,7 +5426,6 @@ verified_queries:
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
     content_hash: 8e27492b4716383edd9319ae9bac53b4ed93678b0b4dbd8168763ca2fab47a98
     definitions_hash: 20d877a901b000f9365d52be355eeeb975efab21f8adc9509852adc850a3ccc4
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -5725,7 +5436,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -5736,16 +5446,10 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: net_sales_by_chosen_grouping
-  question: What were net sales by region, channel or month?
+  question: What were net sales by channel, bill-to region, month or quarter?
   paraphrases:
   - Net sales by channel
   - Net sales by bill-to region
@@ -5772,41 +5476,31 @@ verified_queries:
           style: named
           name: period_end
           prefix: ':'
-        symmetric: false
-    bridge_mode: allocate
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   - kind: vq_parameter
     name: by
     type: grouping
-    default: ship_to.region
     grains:
     - month
     - quarter
     choices:
-    - pd.ship_to.region
     - pd.bill_to.region
     - pd.order_lines.channel
-    multiple: false
-    operator: eq
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 12a3ef70ff40f6b38cc73aed7aedfe3364904ea486bf103da891963bf5f572f9
+    content_hash: 2f177953a6babc1a4c4e395bda9ddb78240cf2bbe9e171d828e10f14bc41cd5d
     definitions_hash: 969cf0fe55c4dacdf4575c625bc60558fc4117e68bf90d4c2a5b27ea5f4bb71c
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -5817,7 +5511,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -5828,50 +5521,38 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: customers_by_region_and_segment
-  description: Ship-to customers with an order in the period and their net sales, per region and segment.
-  question: How many customers bought in each region and segment, and for how much?
+  question: How many customers bought in each region and segment in a month, and for how much?
   sql:
   - kind: expression_text
     text: SELECT c.region, c.segment, COUNT(DISTINCT l.ship_to_customer_key) AS customers, SUM(l.net_amount_usd) AS net_sales FROM fct_order_line
       l JOIN dim_customer c ON c.customer_key = l.ship_to_customer_key WHERE l.order_date BETWEEN :period_start AND :period_end GROUP BY c.region,
       c.segment ORDER BY c.region, c.segment
-    language: sql
     dialect: sqlite
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
+    grains:
+    - month
   result:
   - kind: result_column
     name: region
     ref: pd.ship_to.region
-    nullable: false
   - kind: result_column
     name: segment
     ref: pd.ship_to.segment
-    nullable: false
   - kind: result_column
     name: customers
     meaning: ship-to customers with an order in the period
     unit: customer
     adds_up: 'no'
-    nullable: false
   - kind: result_column
     name: net_sales
     ref: pd.order_lines.net_sales
-    nullable: false
   small_counts:
     kind: vq_small_counts
     column: customers
@@ -5880,15 +5561,13 @@ verified_queries:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: ce80f81a6a0f87fa0bc66bad63bad3847282f711326c28ba82b619bdbffcc9c7
+    content_hash: 8ce56a699c64bdd211eefb27ecf2bef4121ea8088470e5106045d25f1a9c385e
     definitions_hash: ed5ebda7fd277b3c7f1b26472fbf022586bb98e3502894c04aed1226f9d949de
-  onboarding: false
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -5899,7 +5578,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -5910,49 +5588,19 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: sales_overview
-  description: 'Three parts for one period: governed net sales per ship-to region, the three products with the most net sales, and total net sales.'
   question: 'Give me a sales overview: net sales by region, the top products and the total.'
   steps:
   - kind: vq_step
     name: by_region
-    purpose: governed net sales per ship-to region
-    semantic_query:
-      kind: semantic_query
-      measures:
-      - kind: semantic_ref
-        target: pd.order_lines.net_sales
-      group_by:
-      - kind: semantic_ref
-        target: pd.ship_to.region
-      filters:
-      - kind: filter
-        predicate:
-          kind: between
-          value:
-            kind: semantic_ref
-            target: pd.order_lines.order_date
-          low:
-            kind: parameter
-            style: named
-            name: period_start
-            prefix: ':'
-          high:
-            kind: parameter
-            style: named
-            name: period_end
-            prefix: ':'
-          symmetric: false
-      bridge_mode: allocate
-    recursive: false
+    purpose: net sales per ship-to region
+    reuse: net_sales_by_region
+    bindings:
+    - kind: param_binding
+      parameter: period
+      from_parameter: period
     part: true
   - kind: vq_step
     name: top_products
@@ -5961,54 +5609,42 @@ verified_queries:
     - kind: expression_text
       text: SELECT product_id, SUM(net_amount_usd) AS net_sales FROM fct_order_line WHERE order_date BETWEEN :period_start AND :period_end GROUP
         BY product_id ORDER BY net_sales DESC, product_id LIMIT 3
-      language: sql
       dialect: sqlite
-    recursive: false
     part: true
     result:
     - kind: result_column
       name: product_id
       meaning: product code
-      nullable: false
     - kind: result_column
       name: net_sales
       ref: pd.order_lines.net_sales
-      nullable: false
   - kind: vq_step
     name: total
     purpose: total net sales
     sql:
     - kind: expression_text
       text: SELECT SUM(net_amount_usd) AS net_sales FROM fct_order_line WHERE order_date BETWEEN :period_start AND :period_end
-      language: sql
       dialect: sqlite
-    recursive: false
-    part: false
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   result:
   - kind: result_column
     name: net_sales
     ref: pd.order_lines.net_sales
-    nullable: false
   verification:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: f8942c0e52c85665f7cddf3b5be7542339f755a5a5e2ac279550b180b43af207
-    definitions_hash: 2e17f0bc2497c0c2ef2885339a721026179ad593fcae560a7b341a8a1bc81c68
-  onboarding: false
+    content_hash: e7ab20d606586ca65faed39c1a490a7e2c7585c10b4fdf4f56e4be630f36ee1d
+    definitions_hash: 691aee162868760d219441f2eda7e8e458ae50374f08783740b05cc919ed6a71
 - kind: verified_query
   stewardship:
     kind: stewardship
@@ -6019,7 +5655,6 @@ verified_queries:
     authorship:
       kind: authorship
       definition_origin: ai_drafted
-      documentation_origin: human
       drafted_by:
         kind: actor
         actor_type: ai_agent
@@ -6030,43 +5665,30 @@ verified_queries:
       - kind: approval
         by:
           kind: actor
-          actor_type: human
           principal: finance_lead
         at: '2026-12-17T09:00:00Z'
-        decision: approved
-        round: 1
-        evidence: recorded
-    classification:
-      kind: classification
   name: net_sales_region_by_channel
-  description: Net sales per ship-to region and channel, one column per channel found in the period.
   question: What were net sales for each region, with a column per channel?
   sql:
   - kind: expression_text
     text: SELECT c.region, l.channel, SUM(l.net_amount_usd) AS net_sales FROM fct_order_line l JOIN dim_customer c ON c.customer_key = l.ship_to_customer_key
       WHERE l.order_date BETWEEN :period_start AND :period_end GROUP BY c.region, l.channel ORDER BY c.region, l.channel
-    language: sql
     dialect: sqlite
   parameters:
   - kind: vq_parameter
     name: period
     type: period
     default: last_full_month
-    multiple: false
-    operator: eq
   result:
   - kind: result_column
     name: region
     ref: pd.ship_to.region
-    nullable: false
   - kind: result_column
     name: channel
     ref: pd.order_lines.channel
-    nullable: false
   - kind: result_column
     name: net_sales
     ref: pd.order_lines.net_sales
-    nullable: false
   pivot:
     kind: vq_pivot
     column: channel
@@ -6076,12 +5698,10 @@ verified_queries:
     kind: verification
     verified_by:
       kind: actor
-      actor_type: human
       principal: finance_lead
       display_name: Synthetic finance lead
     verified_at: '2026-12-17T09:00:00Z'
     method: recomputed
     note: 'Synthetic sign-off for the test instance: results recomputed on the synthetic data (tests in vq_tests.yaml).'
-    content_hash: 56a4c8a73205c79835a1d6269058caed3708ae7acbb78bfa6bc9e9d057d0e1bf
+    content_hash: 36def5728cf78a9872828b69ff840ebaa23091889edd80d56e70dd0d0ec48a0d
     definitions_hash: c32150743eb69360ce74134126c1f1ee59deb0060de30d57b7fc1ed4adad55d5
-  onboarding: false

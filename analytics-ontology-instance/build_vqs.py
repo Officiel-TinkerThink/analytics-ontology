@@ -292,42 +292,39 @@ VQS: list[tuple[dict, list[tuple[str, dict, str | None]]]] = [
 
     # ---- the caller picks the grouping: a dimension offered, or a time grain
     (dict(
-        name="net_sales_by_chosen_grouping", question="What were net sales by region, channel or month?",
+        name="net_sales_by_chosen_grouping", question="What were net sales by channel, bill-to region, month or quarter?",
         paraphrases=["Net sales by channel", "Net sales by bill-to region", "Net sales by quarter"],
         semantic_query={"measures": [ref("pd.order_lines.net_sales")], "group_by": [],
                         "filters": [between("pd.order_lines.order_date", "period")]},
-        parameters=[PERIOD, {"name": "by", "type": "grouping", "default": "ship_to.region",
-                             "choices": ["pd.ship_to.region", "pd.bill_to.region", "pd.order_lines.channel"],
+        parameters=[PERIOD, {"name": "by", "type": "grouping",
+                             "choices": ["pd.bill_to.region", "pd.order_lines.channel"],
                              "grains": ["month", "quarter"]}]),
-     [("fy2025_channel", {"period": "FY2025", "by": "channel"}, None),
+     [("fy2025_channel", {"period": "FY2025", "by": "order_lines.channel"}, None),
       ("fy2025_quarter", {"period": "FY2025", "by": "quarter"}, None),
       ("fy2025_bill_to_rep", {"period": "FY2025", "by": "bill_to.region"}, "rep_east")]),
 
     # ---- small groups hidden
     (dict(
-        name="customers_by_region_and_segment", question="How many customers bought in each region and segment, and for how much?",
-        description="Ship-to customers with an order in the period and their net sales, per region and segment.",
+        name="customers_by_region_and_segment",
+        question="How many customers bought in each region and segment in a month, and for how much?",
         sql=sql(f"""SELECT c.region, c.segment, COUNT(DISTINCT l.ship_to_customer_key) AS customers,
                     SUM(l.net_amount_usd) AS net_sales FROM fct_order_line l {JOIN_SHIP_TO}
                     WHERE l.order_date BETWEEN :period_start AND :period_end
                     GROUP BY c.region, c.segment ORDER BY c.region, c.segment"""),
-        parameters=[PERIOD],
+        parameters=[dict(PERIOD, grains=["month"])],
         result=[{"name": "region", "ref": "pd.ship_to.region"}, {"name": "segment", "ref": "pd.ship_to.segment"},
                 {"name": "customers", "meaning": "ship-to customers with an order in the period", "unit": "customer",
                  "adds_up": "no"},
                 {"name": "net_sales", "ref": "pd.order_lines.net_sales"}],
         small_counts={"column": "customers", "minimum": 4}),
-     [("fy2025", {"period": "FY2025"}, None), ("fy2025_rep", {"period": "FY2025"}, "rep_east"),
+     [("feb_2026", {"period": "2026-02"}, None), ("feb_2026_rep", {"period": "2026-02"}, "rep_east"),
       ("may_2026", {"period": "2026-05"}, None)]),
 
     # ---- an answer in several parts
     (dict(
         name="sales_overview", question="Give me a sales overview: net sales by region, the top products and the total.",
-        description="Three parts for one period: governed net sales per ship-to region, the three products with the "
-                    "most net sales, and total net sales.",
-        steps=[{"name": "by_region", "purpose": "governed net sales per ship-to region", "part": True,
-                "semantic_query": {"measures": [ref("pd.order_lines.net_sales")], "group_by": [ref("pd.ship_to.region")],
-                                   "filters": [between("pd.order_lines.order_date", "period")]}},
+        steps=[step("by_region", "net sales per ship-to region", reuse="net_sales_by_region", part=True,
+                    bindings=[{"parameter": "period", "from_parameter": "period"}]),
                step("top_products", "the three products with the most net sales",
                     """SELECT product_id, SUM(net_amount_usd) AS net_sales FROM fct_order_line
                        WHERE order_date BETWEEN :period_start AND :period_end
@@ -338,13 +335,11 @@ VQS: list[tuple[dict, list[tuple[str, dict, str | None]]]] = [
                     "SELECT SUM(net_amount_usd) AS net_sales FROM fct_order_line WHERE order_date BETWEEN :period_start AND :period_end")],
         parameters=[PERIOD],
         result=[{"name": "net_sales", "ref": "pd.order_lines.net_sales"}]),
-     [("fy2025", {"period": "FY2025"}, None), ("fy2025_regions", {"period": "FY2025"}, None, "by_region"),
-      ("fy2025_products", {"period": "FY2025"}, None, "top_products")]),
+     [("fy2025", {"period": "FY2025"}, None), ("fy2025_products", {"period": "FY2025"}, None, "top_products")]),
 
     # ---- columns that come from the data
     (dict(
         name="net_sales_region_by_channel", question="What were net sales for each region, with a column per channel?",
-        description="Net sales per ship-to region and channel, one column per channel found in the period.",
         sql=sql(f"""SELECT c.region, l.channel, SUM(l.net_amount_usd) AS net_sales FROM fct_order_line l {JOIN_SHIP_TO}
                     WHERE l.order_date BETWEEN :period_start AND :period_end
                     GROUP BY c.region, l.channel ORDER BY c.region, l.channel"""),
@@ -368,13 +363,21 @@ def _stewardship(status: str, replaced_by: str | None = None) -> dict:
     return st
 
 
-def _compact(x):
-    """Drop empty lists and dicts (their defaults) so the YAML stays short."""
-    if isinstance(x, dict):
-        return {k: _compact(v) for k, v in x.items() if v not in ([], {})}
-    if isinstance(x, list):
-        return [_compact(v) for v in x]
-    return x
+def _lean(full, lean):
+    """``lean`` (a dump without defaults) with the ``kind`` labels of ``full``
+    put back: a value stored at its default is left out, a label stays."""
+    if isinstance(full, dict) and isinstance(lean, dict):
+        out = {k: _lean(full[k], v) for k, v in lean.items()}
+        return {"kind": full["kind"], **out} if "kind" in full else out
+    if isinstance(full, list) and isinstance(lean, list) and len(full) == len(lean):
+        return [_lean(f, x) for f, x in zip(full, lean)]
+    return lean
+
+
+def _compact(model):
+    """The model as stored: no defaults, no empty lists, kind labels kept."""
+    return _lean(model.model_dump(mode="json", exclude_none=True),
+                 model.model_dump(mode="json", exclude_none=True, exclude_defaults=True))
 
 
 def _round(v):
@@ -419,7 +422,7 @@ def add(doc_dict: dict) -> list[dict]:
                         "content_hash": draft.content_hash(), "definitions_hash": rt.definitions_hash(draft)}
         final = VerifiedQuery(**spec, verification=verification, stewardship=_stewardship(status, replaced_by))
         built[final.name] = final
-        out.append(_compact(final.model_dump(mode="json", exclude_none=True)))
+        out.append(_compact(final))
     doc_dict["verified_queries"] = out
     from canonical_model.verified import VQTestSuite
     suite = VQTestSuite(cases=tests)
@@ -429,7 +432,7 @@ def add(doc_dict: dict) -> list[dict]:
     (pathlib.Path(__file__).resolve().parent / "vq_tests.yaml").write_text(
         "# Test fixtures for the verified queries: expected rows at a fixed date.\n"
         "# Used only by test_vq.py; never part of a VQ, its card or the graph.\n"
-        + yaml.safe_dump(_compact(suite.model_dump(mode="json", exclude_none=True)), sort_keys=False, width=120))
+        + yaml.safe_dump(_compact(suite), sort_keys=False, width=120))
     return out
 
 
